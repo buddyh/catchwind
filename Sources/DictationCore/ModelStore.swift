@@ -159,16 +159,19 @@ public final class ModelStore: @unchecked Sendable {
         try update { s in
             guard s.activeID != model.id else { throw ModelStoreError.isActive(model.id) }
             let url = fileURL(for: model)
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
-                // Only delete the exact file that was verified: never a folder
-                // or a file that was swapped in since.
-                guard !isDirectory.boolValue,
+            if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) {
+                // Only delete the exact file that was verified: never a folder,
+                // a link or a file that was swapped in since.
+                guard attributes[.type] as? FileAttributeType == .typeRegular,
                       let recorded = s.verified[model.id],
                       VerifiedFile.current(at: url, sha256: model.sha256) == recorded else {
                     throw ModelStoreError.changedOnDisk(model.id)
                 }
-                try FileManager.default.removeItem(at: url)
+                // unlink removes one file and fails on a folder, so a folder
+                // swapped in after the check is never deleted recursively.
+                guard unlink(url.path) == 0 || errno == ENOENT else {
+                    throw ModelStoreError.changedOnDisk(model.id)
+                }
             }
             s.verified[model.id] = nil
             if s.previousID == model.id { s.previousID = nil }

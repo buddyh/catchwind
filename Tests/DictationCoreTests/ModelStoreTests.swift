@@ -276,3 +276,23 @@ private func tempDir() -> URL {
         #expect(catalog.models.allSatisfy { $0.sha256.count == 64 })
     }
 }
+
+@Suite struct ModelStoreRemoveLinkTests {
+    @Test func removeRefusesASymlink() async throws {
+        let payload = Data("model-a-weights".utf8)
+        let hex = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+        let a = CatalogModel(id: "a", leaderboardId: "org/a", displayName: "a", license: "MIT", languages: ["en"],
+                             minEngine: "0.6.0", quant: "Q8_0", file: "a.gguf", revision: "abc",
+                             url: URL(string: "https://example.invalid/a.gguf")!, sha256: hex, bytes: Int64(payload.count))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("modelstore-link-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: payload))
+        try await store.install(a)
+        let url = store.fileURL(for: a)
+        let target = dir.appendingPathComponent("elsewhere.gguf")
+        try FileManager.default.moveItem(at: url, to: target)
+        try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
+        #expect(throws: ModelStoreError.changedOnDisk("a")) { try store.remove(a) }
+        #expect(FileManager.default.fileExists(atPath: target.path))
+    }
+}
