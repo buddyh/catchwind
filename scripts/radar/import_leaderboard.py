@@ -61,7 +61,7 @@ class ValidationError(Exception):
 
 def normalize_header(header: str) -> str:
     """Drop arrows, emoji and extra spaces: 'Average WER ⬇️' -> 'average wer'."""
-    ascii_only = re.sub(r"[^\x20-\x7e]", "", header)
+    ascii_only = re.sub(r"[^\x20-\x7e]", "", header.replace("Δ", " delta"))
     return re.sub(r"\s+", " ", ascii_only).strip().lower()
 
 

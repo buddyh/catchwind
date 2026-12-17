@@ -41,6 +41,15 @@ class BuildManifestTests(unittest.TestCase):
         self.assertIsNone(by_id["FermionResearch/Phonon-2.5-English"]["runtime"])
         self.assertEqual(sum(1 for x in m["models"] if x["runtime"]), len(CATALOG["models"]))
 
+    def test_source_rank_survives_rank_delta_and_sorting(self):
+        config = copy.deepcopy(FIXTURE)
+        t = table(config)
+        t["data"][0][t["headers"].index("Rank")] = 12
+        t["data"][0][t["headers"].index("Rank Δ")] = "+3"
+        models = imp.build_manifest(config, CATALOG, NOW)["models"]
+        self.assertEqual(models[0]["rank"], 12)
+        self.assertCountEqual([m["rank"] for m in models], [r[0] for r in t["data"]])
+
     def test_missing_column_fails(self):
         broken = copy.deepcopy(FIXTURE)
         t = table(broken)
