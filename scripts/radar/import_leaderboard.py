@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Build radar/v1.json from the Open ASR Leaderboard.
+
+Reads the leaderboard Space's public Gradio config, finds the English results
+table by its column names, validates every row, joins the hand-reviewed
+runtime catalog, and writes one manifest. Any validation failure exits non-zero
+and leaves the existing manifest untouched, so a broken upstream never reaches
+users.
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import logging
+import os
+import re
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
+SPACE_ID = "hf-audio/open_asr_leaderboard"
+
+# Leaderboard column -> manifest key. All nine are required.
+DATASETS = {
+    "AMI-Cleaned": "ami",
+    "Earnings22-Cleaned-AA-chunked": "earnings22",
+    "Gigaspeech-Cleaned": "gigaspeech",
+    "SPGISpeech": "spgispeech",
+    "URGENT24": "urgent24",
+    "Voice Arena Monsoon": "monsoon",
+    "Voxpopuli-AA-Cleaned": "voxpopuli",
+    "Private (scripted)": "private_scripted",
+    "Private (conversational)": "private_conversational",
+}
+# Noisy/reverberant and accented sets: an upgrade must not regress these.
+GUARD_SETS = ["urgent24", "monsoon"]
+
+MIN_ROWS = 50
+AVERAGE_TOLERANCE = 0.02  # the board rounds per-set scores to 2 decimals
+MAX_BAD_ROW_FRACTION = 0.05
+
+log = logging.getLogger("radar")
+
+
+class ValidationError(Exception):
+    pass
+
+
+def normalize_header(header: str) -> str:
+    """Drop arrows, emoji and extra spaces: 'Average WER ⬇️' -> 'average wer'."""
+    ascii_only = re.sub(r"[^\x20-\x7e]", "", header)
+    return re.sub(r"\s+", " ", ascii_only).strip().lower()
+
+
+def fetch_config(url: str = CONFIG_URL, attempts: int = 3) -> dict:
+    last: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "dictation-radar-importer"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.load(resp)
+        except Exception as exc:  # network errors are retried, then reported
+            last = exc
+            log.warning("fetch attempt %d failed: %s", attempt, exc)
+            time.sleep(2 * attempt)
+    raise ValidationError(f"could not fetch leaderboard config: {last}")
+
+
+def find_english_table(config: dict) -> tuple[list[str], list[list]]:
+    required = {"model", "average wer", "rtfx"} | {normalize_header(h) for h in DATASETS}
+    matches = []
+    for comp in config.get("components", []):
+        value = comp.get("props", {}).get("value")
+        if not isinstance(value, dict) or "headers" not in value or "data" not in value:
+            continue
+        headers = [normalize_header(str(h)) for h in value["headers"]]
+        if required <= set(headers):
+            matches.append((value["headers"], value["data"]))
+    if len(matches) != 1:
+        raise ValidationError(f"expected exactly one English results table, found {len(matches)}")
+    return matches[0]
+
+
+def find_version(config: dict) -> tuple[str | None, str | None]:
+    for comp in config.get("components", []):
+        value = comp.get("props", {}).get("value")
+        if isinstance(value, str):
+            m = re.search(r"Last updated on ([^<(]+?)\s*\(v(\d+\.\d+\.\d+)\)", value)
+            if m:
+                return m.group(2), m.group(1).strip()
+    return None, None
+
+
+def model_id_from_cell(cell: str) -> str:
+    m = re.search(r'href="([^"]+)"', cell)
+    href = m.group(1) if m else cell.strip()
+    hf = re.match(r"https://huggingface\.co/([^/\s]+/[^/\s?#]+)", href)
+    return hf.group(1) if hf else href
+
+
+def to_float(value) -> float | None:
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f if f == f else None  # drop NaN
+
+
+def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
+    index = {normalize_header(str(h)): i for i, h in enumerate(headers)}
+    rows, bad = [], 0
+    for raw in data:
+        model_id = model_id_from_cell(str(raw[index["model"]]))
+        average = to_float(raw[index["average wer"]])
+        scores = {key: to_float(raw[index[normalize_header(col)]]) for col, key in DATASETS.items()}
+        reasons = []
+        if average is None or not 0 < average < 100:
+            reasons.append("average missing or out of range")
+        if any(v is None or not 0 <= v < 100 for v in scores.values()):
+            reasons.append("a per-set score is missing or out of range")
+        elif average is not None and abs(sum(scores.values()) / len(scores) - average) > AVERAGE_TOLERANCE:
+            reasons.append("average does not match the nine sets")
+        if reasons:
+            bad += 1
+            log.warning("skipping %s: %s", model_id, "; ".join(reasons))
+            continue
+        rank = to_float(raw[index["rank"]]) if "rank" in index else None
+        rows.append({
+            "leaderboardId": model_id,
+            "rank": int(rank) if rank is not None else None,
+            "averageWER": average,
+            "rtfx": to_float(raw[index["rtfx"]]),
+            "scores": scores,
+        })
+    if len(rows) < MIN_ROWS:
+        raise ValidationError(f"only {len(rows)} valid rows, expected at least {MIN_ROWS}")
+    if bad > MAX_BAD_ROW_FRACTION * len(data):
+        raise ValidationError(f"{bad} of {len(data)} rows failed validation")
+    return rows
+
+
+def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
+    by_id: dict[str, list[dict]] = {}
+    for row in rows:
+        by_id.setdefault(row["leaderboardId"], []).append(row)
+    models = []
+    seen = set()
+    for entry in catalog["models"]:
+        matches = by_id.get(entry["leaderboardId"], [])
+        if len(matches) != 1:
+            raise ValidationError(
+                f"catalog model {entry['id']} matched {len(matches)} leaderboard rows (expected 1)")
+        seen.add(entry["leaderboardId"])
+        runtime = {k: entry[k] for k in ("id", "displayName", "license", "languages", "minEngine",
+                                         "quant", "file", "revision", "url", "sha256", "bytes")}
+        models.append({**matches[0], "runtime": runtime})
+    # Rows with no runnable artifact stay in the manifest so the app can tell
+    # "better model exists but can't run yet" apart from "nothing better".
+    for row in rows:
+        if row["leaderboardId"] not in seen:
+            models.append({**row, "runtime": None})
+    models.sort(key=lambda m: (m["averageWER"], m["leaderboardId"]))
+    return models
+
+
+def build_manifest(config: dict, catalog: dict, now: dt.datetime) -> dict:
+    headers, data = find_english_table(config)
+    version, updated = find_version(config)
+    if version is None:
+        raise ValidationError("leaderboard version not found")
+    rows = parse_rows(headers, data)
+    return {
+        "schema": 1,
+        "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": {
+            "name": "Open ASR Leaderboard",
+            "space": SPACE_ID,
+            "leaderboardVersion": version,
+            "lastUpdated": updated,
+            "rowsRead": len(data),
+            "rowsValid": len(rows),
+        },
+        "engine": {"name": catalog["engine"], "version": catalog["engineVersion"]},
+        "datasets": list(DATASETS.values()),
+        "guardSets": GUARD_SETS,
+        "models": join_catalog(rows, catalog),
+    }
+
+
+def same_content(a: dict, b: dict) -> bool:
+    strip = lambda m: {k: v for k, v in m.items() if k != "generatedAt"}
+    return strip(a) == strip(b)
+
+
+def write_atomic(path: Path, manifest: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".radar-", suffix=".json")
+    with os.fdopen(fd, "w") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", type=Path, default=root / "radar/v1.json")
+    parser.add_argument("--catalog", type=Path, default=root / "data/runtime-catalog.json")
+    parser.add_argument("--config-file", type=Path, help="read a saved Space config instead of fetching")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+    try:
+        config = json.loads(args.config_file.read_text()) if args.config_file else fetch_config()
+        catalog = json.loads(args.catalog.read_text())
+        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc))
+    except (ValidationError, KeyError, ValueError, OSError) as exc:
+        log.error("not writing %s: %s", args.out, exc)
+        return 1
+
+    if args.out.exists():
+        try:
+            if same_content(json.loads(args.out.read_text()), manifest):
+                log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
+                return 0
+        except ValueError:
+            log.warning("existing manifest is unreadable; replacing it")
+    write_atomic(args.out, manifest)
+    log.info("wrote %s: %d models, leaderboard v%s",
+             args.out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
