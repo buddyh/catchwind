@@ -119,10 +119,24 @@ public struct TranscriptHistoryFile: Sendable {
     public func remove() throws {
         let fm = FileManager.default
         var firstError: Error?
-        for file in [url] + setAsideFiles() + leftoverTempFiles() where fm.fileExists(atPath: file.path) {
+        // List the folder with errors on: a folder that can't be read must not
+        // pass as "nothing left to delete".
+        let directory = url.deletingLastPathComponent()
+        var names: [String] = []
+        if fm.fileExists(atPath: directory.path) {
+            names = try fm.contentsOfDirectory(atPath: directory.path)
+        }
+        let extras = names.filter { isSetAside($0) || isLeftoverTemp($0) }.map { directory.appendingPathComponent($0) }
+        for file in [url] + extras where fm.fileExists(atPath: file.path) {
             do { try fm.removeItem(at: file) } catch { firstError = firstError ?? error }
         }
         if let firstError { throw firstError }
+    }
+
+    private func isSetAside(_ name: String) -> Bool { name.hasPrefix(asidePrefix) }
+
+    private func isLeftoverTemp(_ name: String) -> Bool {
+        name.hasPrefix("." + url.lastPathComponent + ".") && name.hasSuffix(".tmp")
     }
 
     /// Temporary files from `writeAtomically` that a crash left behind.

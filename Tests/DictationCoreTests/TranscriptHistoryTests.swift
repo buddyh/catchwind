@@ -163,4 +163,27 @@ private func mode(of url: URL) throws -> Int {
         #expect(!FileManager.default.fileExists(atPath: url.path))
         #expect(!FileManager.default.fileExists(atPath: leftover.path))
     }
+
+    @Test func removeReportsAFileItCannotDelete() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("history-locked-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("history.json")
+        let file = TranscriptHistoryFile(url: url)
+        var history = TranscriptHistory()
+        _ = history.append(TranscriptEntry(text: "private", audioSeconds: 1, modelName: nil, milliseconds: 10))
+        try file.save(history)
+        // A folder that can't be written: deleting inside it fails.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+        #expect(throws: (any Error).self) { try file.remove() }
+    }
+
+    @Test func removeReportsAFolderItCannotList() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("history-unlisted-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = TranscriptHistoryFile(url: dir.appendingPathComponent("history.json"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+        #expect(throws: (any Error).self) { try file.remove() }
+    }
 }
