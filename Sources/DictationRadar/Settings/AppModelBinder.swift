@@ -34,6 +34,7 @@ final class AppModelBinder {
         bindActions()
         bindLeaderboard()
         bindHistory()
+        bindVoice()
         // Permissions change in System Settings; re-read them when the user comes back.
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
