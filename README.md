@@ -171,6 +171,17 @@ manifest untouched, when:
   or an average that differs from the nine-set mean by more than 0.02),
 - or a catalog model does not match exactly one leaderboard row.
 
+The importer marks URL entries as `api` and Hugging Face repositories as
+`open`. For each repository it reads the public model API once. `released`
+uses the repository creation date, which can differ from the public launch
+date. The license comes from the model card or a license tag. The parameter
+count comes from `safetensors.total`. A failed lookup logs a warning and
+leaves those fields null. Download counts are omitted so daily fluctuations
+do not trigger commits.
+
+To build a local manifest offline, run
+`python3 scripts/radar/import_leaderboard.py --config-file scripts/radar/fixtures/space-config.json --no-metadata --out /tmp/radar-offline.json`.
+
 ### Joining rows to the catalog
 
 Each catalog entry has a `leaderboardId`, the Hugging Face repo in the row's
