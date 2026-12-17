@@ -16,9 +16,13 @@ extension AppModelBinder {
 
 @MainActor
 final class VoiceSampleRecorder {
+    /// A sentence takes about 5 seconds. Anything past this was left running.
+    static let maximumSeconds = 30.0
+
     private let model: AppModel
     private let store: VoiceSampleStore
     private let audio = AudioRecorder()
+    private var limit: Task<Void, Never>?
 
     init(model: AppModel, store: VoiceSampleStore) {
         self.model = model
@@ -28,6 +32,7 @@ final class VoiceSampleRecorder {
     func refresh() {
         let recorded = Set(store.samples().map(\.prompt))
         if model.voiceRecorded != recorded { model.voiceRecorded = recorded }
+        if model.voiceHasFiles != store.hasFiles { model.voiceHasFiles = store.hasFiles }
     }
 
     func start(prompt: Int) {
@@ -39,29 +44,52 @@ final class VoiceSampleRecorder {
         }
         do {
             try audio.start()
+            model.voicePromptIndex = prompt
             model.voiceRecordingPrompt = prompt
+            limit = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.maximumSeconds))
+                guard !Task.isCancelled, let self, self.model.voiceRecordingPrompt == prompt else { return }
+                self.stop()
+                if self.model.voiceMessage == nil {
+                    self.model.voiceMessage = "Recording stopped after \(Int(Self.maximumSeconds)) seconds."
+                }
+            }
         } catch {
             model.voiceMessage = (error as? LocalizedError)?.errorDescription ?? "Couldn't start recording."
         }
     }
 
+    /// Saves the recording. On success, moves to the next sentence that has no recording yet.
     func stop() {
         guard let prompt = model.voiceRecordingPrompt else { return }
+        limit?.cancel()
+        limit = nil
         let pcm = audio.stop()
         model.voiceRecordingPrompt = nil
         do {
             try store.save(prompt: prompt, pcm: pcm)
+            refresh()
+            let next = prompt + 1
+            if model.voicePrompts.indices.contains(next), !model.voiceRecorded.contains(next) {
+                model.voicePromptIndex = next
+            }
         } catch {
             model.voiceMessage = (error as? LocalizedError)?.errorDescription ?? "Couldn't save the recording."
+            refresh()
         }
-        refresh()
     }
 
     func deleteAll() {
-        if model.voiceRecordingPrompt != nil { _ = audio.stop(); model.voiceRecordingPrompt = nil }
+        if model.voiceRecordingPrompt != nil {
+            limit?.cancel()
+            limit = nil
+            _ = audio.stop()
+            model.voiceRecordingPrompt = nil
+        }
         do {
             try store.deleteAll()
             model.voiceMessage = nil
+            model.voicePromptIndex = 0
         } catch {
             model.voiceMessage = "Couldn't delete the recordings. Remove the Voice folder in Finder."
         }

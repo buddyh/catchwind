@@ -113,6 +113,10 @@ final class AppModel {
     var voiceRecorded: Set<Int> = []
     /// The prompt being recorded right now.
     var voiceRecordingPrompt: Int?
+    /// The prompt on screen. Kept here so it survives switching panes.
+    var voicePromptIndex = 0
+    /// True when the recordings folder exists, even if its index can't be read.
+    var voiceHasFiles = false
     /// A short note after a recording fails, e.g. "That recording was too short."
     var voiceMessage: String?
 

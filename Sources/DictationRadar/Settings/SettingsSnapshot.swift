@@ -115,6 +115,7 @@ enum SettingsSnapshot {
             model.waitingOnRuntimeCount = 2
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]
             model.voiceRecorded = [0, 1, 2]
+            model.voiceHasFiles = true
         case .quiet:
             settings.hotkey = .fn
             settings.hotkeyMode = .toggle

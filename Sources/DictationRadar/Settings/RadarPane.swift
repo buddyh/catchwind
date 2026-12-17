@@ -203,11 +203,12 @@ private struct SuggestionCard: View {
 /// each model's mistakes on their own voice.
 private struct VoiceSection: View {
     let model: AppModel
-    @State private var index = 0
 
     var body: some View {
+        @Bindable var model = model
         let prompts = model.voicePrompts
         let recording = model.voiceRecordingPrompt
+        let index = min(max(0, model.voicePromptIndex), max(0, prompts.count - 1))
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -229,13 +230,9 @@ private struct VoiceSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 8) {
-                    if recording == index {
+                    if recording != nil {
                         Button {
                             model.stopVoiceRecording()
-                            if index + 1 < prompts.count, !model.voiceRecorded.contains(index + 1),
-                               model.voiceRecorded.contains(index) {
-                                index += 1
-                            }
                         } label: {
                             Label("Stop", systemImage: "stop.fill")
                         }
@@ -253,15 +250,18 @@ private struct VoiceSection: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.radar)
-                        .disabled(recording != nil)
                     }
                     Spacer()
-                    Button { index -= 1 } label: { Image(systemName: "chevron.left") }
-                        .disabled(index == 0 || recording != nil)
-                        .accessibilityLabel("Previous sentence")
-                    Button { index += 1 } label: { Image(systemName: "chevron.right") }
-                        .disabled(index + 1 >= prompts.count || recording != nil)
-                        .accessibilityLabel("Next sentence")
+                    Button { model.voicePromptIndex = index - 1; model.voiceMessage = nil } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .disabled(index == 0 || recording != nil)
+                    .accessibilityLabel("Previous sentence")
+                    Button { model.voicePromptIndex = index + 1; model.voiceMessage = nil } label: {
+                        Image(systemName: "chevron.right")
+                    }
+                    .disabled(index + 1 >= prompts.count || recording != nil)
+                    .accessibilityLabel("Next sentence")
                 }
                 if let message = model.voiceMessage {
                     Text(message)
@@ -270,11 +270,10 @@ private struct VoiceSection: View {
                 }
             }
             .padding(.vertical, 6)
-            if !model.voiceRecorded.isEmpty {
+            if model.voiceHasFiles || !model.voiceRecorded.isEmpty {
                 HStack {
                     Spacer()
                     Button("Delete Recordings", role: .destructive) { model.deleteVoiceRecordings() }
-                        .disabled(recording != nil)
                 }
             }
         } header: {
@@ -282,5 +281,7 @@ private struct VoiceSection: View {
         } footer: {
             FormFooter("Read these once. Download and Test then runs both models on your recordings and counts each one's word errors. The recordings stay in a private folder on this Mac and are never uploaded.")
         }
+        // Leaving the pane or closing the window ends a recording, so the mic never stays on unseen.
+        .onDisappear { if model.voiceRecordingPrompt != nil { model.stopVoiceRecording() } }
     }
 }
