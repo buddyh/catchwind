@@ -28,6 +28,10 @@ final class DictationController {
         hotkey.onRelease = { [weak self] held in self?.send(.hotkeyUp(heldFor: held)) }
         hotkey.onCancel = { [weak self] in self?.send(.cancel) }
         hotkey.isDictating = { [weak self] in self?.machine.state != .idle }
+        let pill = self.pill
+        recorder.onLevel = { rms in
+            Task { @MainActor in pill.setLevel(rms: rms) }
+        }
         hotkey.isRecording = { [weak self] in
             if case .recording = self?.machine.state { return true }
             return false
