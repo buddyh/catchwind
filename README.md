@@ -181,12 +181,16 @@ manifest untouched, when:
   or an average that differs from the nine-set mean by more than 0.02),
 - or a catalog model does not match exactly one leaderboard row.
 
-The importer marks URL entries as `api` and Hugging Face repositories as
-`open`. For each repository it reads the public model API once. `released`
-uses the repository creation date, which can differ from the public launch
-date. The license comes from the model card or a license tag. The parameter
-count comes from `safetensors.total`. A failed lookup logs a warning and
-leaves those fields null. Download counts are omitted so daily fluctuations
+Each entry keeps the name the leaderboard shows (its link text), because
+several entries can share one link. The importer marks an entry `open` when
+it is a Hugging Face repository or the leaderboard badges it "Open weights",
+and `api` otherwise. For each repository it reads the public model API once.
+`released` uses the repository creation date, which can differ from the public
+launch date. The license comes from the model card or a license tag. The
+parameter count comes from `safetensors.total`. Values that are not short,
+printable text, valid dates or sane counts are dropped. A failed lookup logs a
+warning and keeps the values already published for that model, so an outage
+does not change the file. Download counts are omitted so daily fluctuations
 do not trigger commits.
 
 To build a local manifest offline, run
