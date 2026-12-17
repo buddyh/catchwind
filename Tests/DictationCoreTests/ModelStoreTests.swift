@@ -85,11 +85,9 @@ private func tempDir() -> URL {
         try await store.install(b)
         try store.activate(a)
         try store.activate(b)
-        #expect(store.selection == {
-            var s = ModelSelection(activeID: "b", previousID: "a")
-            s.verified = ["a": a.sha256, "b": b.sha256]
-            return s
-        }())
+        #expect(store.selection.activeID == "b")
+        #expect(store.selection.previousID == "a")
+        #expect(store.selection.verified.mapValues(\.sha256) == ["a": a.sha256, "b": b.sha256])
         #expect(try store.revert() == "a")
         #expect(store.selection.activeID == "a")
         #expect(store.selection.previousID == "b")
@@ -120,6 +118,39 @@ private func tempDir() -> URL {
         let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
         #expect(store.selection == ModelSelection())
         #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("selection.json.unreadable").path))
+    }
+
+    @Test func fileSwappedAfterInstallIsNotInstalled() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        try store.activate(a)
+        // Same size, different bytes, written by hand after install.
+        try Data("model-a-weightZ".utf8).write(to: store.fileURL(for: a))
+        #expect(!store.isInstalled(a))
+        #expect(store.hasUnverifiedFile(a))
+        #expect(throws: ModelStoreError.notInstalled("a")) { try store.activate(a) }
+        #expect(throws: ModelStoreError.self) { try store.adoptExisting(a) }
+    }
+
+    @Test func reverifyingAnUnchangedCopyRestoresIt() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try good.write(to: store.fileURL(for: a)) // copied in by hand
+        #expect(store.hasUnverifiedFile(a))
+        try store.adoptExisting(a)
+        #expect(store.isInstalled(a))
+    }
+
+    @Test func selectionWithoutVerifiedKeyKeepsActiveModel() throws {
+        let dir = tempDir()
+        try Data(#"{"activeID":"a","previousID":"b"}"#.utf8).write(to: dir.appendingPathComponent("selection.json"))
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        #expect(store.selection.activeID == "a")
+        #expect(store.selection.previousID == "b")
+        #expect(store.selection.verified.isEmpty)
     }
 
     @Test func bundledCatalogDecodes() throws {
