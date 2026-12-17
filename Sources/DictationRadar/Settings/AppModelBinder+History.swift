@@ -17,10 +17,10 @@ extension AppModelBinder {
         model.clearHistory = { recorder.clear() }
 
         let transcript = controller.onTranscript
-        controller.onTranscript = { [weak self] text, seconds, ms in
-            transcript?(text, seconds, ms)
+        controller.onTranscript = { [weak self] text, seconds, ms, modelPath in
+            transcript?(text, seconds, ms, modelPath)
             recorder.record(text: text, audioSeconds: seconds, milliseconds: ms,
-                            modelName: self?.models.activeModel?.displayName)
+                            modelName: self?.modelName(forPath: modelPath))
         }
 
         let settingsChanged = model.settings.onChange
@@ -28,6 +28,14 @@ extension AppModelBinder {
             settingsChanged?()
             recorder.settingsChanged()
         }
+    }
+}
+
+extension AppModelBinder {
+    /// The catalog name of the model whose file is at `path`.
+    func modelName(forPath path: String?) -> String? {
+        guard let path else { return nil }
+        return models.catalog.models.first { models.store.fileURL(for: $0).path == path }?.displayName
     }
 }
 

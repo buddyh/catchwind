@@ -16,7 +16,7 @@ final class DictationController {
     private var focusAtKeyDown: FocusSnapshot?
     /// Audio length and transcription time of the latest transcript, kept
     /// until its session reaches the insert step.
-    private var lastMeasure: (session: UInt64, seconds: Double, ms: Double)?
+    private var lastMeasure: (session: UInt64, seconds: Double, ms: Double, modelPath: String?)?
 
     /// Called after every state change, so the menu can show what's happening.
     var onStateChange: ((DictationStateMachine.State) -> Void)?
@@ -25,7 +25,9 @@ final class DictationController {
     /// Called once per transcript that goes on to be inserted, with the
     /// trimmed text, the audio length in seconds and the transcription time in
     /// milliseconds. Called whether or not the paste then succeeds.
-    var onTranscript: ((String, Double, Double) -> Void)?
+    /// Text, audio seconds, milliseconds, and the path of the model file
+    /// that produced it.
+    var onTranscript: ((String, Double, Double, String?) -> Void)?
 
     init(engine: TranscriptionEngine, settings: SettingsStore = .shared) {
         self.engine = engine
@@ -125,13 +127,14 @@ final class DictationController {
             let pcm = recorder.stop()
             pill.show(.transcribing)
             let seconds = Double(pcm.count) / 16_000
+            let modelPath = engine.loadedPath // the model this audio goes to, even if a switch follows
             Task {
                 let started = ContinuousClock.now
                 do {
                     let text = try await engine.transcribe(pcm)
                     let ms = (ContinuousClock.now - started) / .milliseconds(1)
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
-                    lastMeasure = (session, seconds, ms)
+                    lastMeasure = (session, seconds, ms, modelPath)
                     send(.transcriptReady(session: session, text: text))
                     if machine.state == .idle { pill.hide() }
                 } catch {
@@ -149,7 +152,7 @@ final class DictationController {
                 // Text refused for a password field or secure input is never
                 // kept anywhere, including the history.
                 if outcome.isRefused == false, let measure {
-                    onTranscript?(text, measure.seconds, measure.ms)
+                    onTranscript?(text, measure.seconds, measure.ms, measure.modelPath)
                 }
                 switch outcome {
                 case .pasted: break
