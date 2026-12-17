@@ -33,14 +33,20 @@ extension AppModelBinder {
                                 catalog: RuntimeCatalog) -> [AppModel.LeaderboardRow] {
         let best = entries.enumerated()
             .filter { $0.element.averageWER.isFinite && (0...100).contains($0.element.averageWER) }
-            .sorted { ($0.element.averageWER, $0.offset) < ($1.element.averageWER, $1.offset) }
+            // Ties keep the leaderboard's own order.
+            .sorted { ($0.element.averageWER, $0.element.rank ?? .max, $0.offset)
+                < ($1.element.averageWER, $1.element.rank ?? .max, $1.offset) }
             .map(\.element)
+        // IDs that stay the same when rows move, so SwiftUI keeps each row's
+        // state across refreshes: the link plus the board name, with a
+        // counter only when both repeat.
+        var used: [String: Int] = [:]
 
         return best.enumerated().map { index, entry in
             let (name, maker) = entry.name.flatMap(nameAndMaker(fromBoardName:))
                 ?? nameAndMaker(for: entry.leaderboardId)
             return AppModel.LeaderboardRow(
-                id: "\(index)|\(entry.leaderboardId)",
+                id: stableID(for: entry, used: &used),
                 name: name,
                 maker: maker,
                 rank: entry.rank ?? index + 1, // the leaderboard's own rank when it gives one
@@ -53,6 +59,13 @@ extension AppModelBinder {
                 availability: availability(of: entry, active: active, catalog: catalog)
             )
         }
+    }
+
+    private static func stableID(for entry: RadarManifest.Entry, used: inout [String: Int]) -> String {
+        let base = "\(entry.leaderboardId)|\(entry.name ?? "")"
+        let n = used[base, default: 0]
+        used[base] = n + 1
+        return n == 0 ? base : "\(base)#\(n + 1)"
     }
 
     private static func availability(of entry: RadarManifest.Entry, active: CatalogModel?,
