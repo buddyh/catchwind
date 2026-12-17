@@ -49,6 +49,12 @@ class BuildManifestTests(unittest.TestCase):
             models = imp.build_manifest(config, CATALOG, NOW)["models"]
             self.assertTrue(all(m["rank"] is None or 1 <= m["rank"] <= imp.MAX_RANK for m in models), bad)
 
+    def test_tied_scores_keep_board_order(self):
+        models = imp.build_manifest(FIXTURE, CATALOG, NOW)["models"]
+        for a, b in zip(models, models[1:]):
+            if a["averageWER"] == b["averageWER"] and a["rank"] and b["rank"]:
+                self.assertLess(a["rank"], b["rank"])
+
     def test_link_text_names_models_that_share_a_link(self):
         m = imp.build_manifest(FIXTURE, CATALOG, NOW)
         by_id = {x["leaderboardId"]: x for x in m["models"]}

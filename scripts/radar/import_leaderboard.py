@@ -204,7 +204,9 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
     for row in rows:
         if row["leaderboardId"] not in seen:
             models.append({**row, "runtime": None})
-    models.sort(key=lambda m: (m["averageWER"], m["leaderboardId"]))
+    # Ties keep the leaderboard's own order.
+    models.sort(key=lambda m: (m["averageWER"], m["rank"] if m["rank"] is not None else MAX_RANK + 1,
+                               m["leaderboardId"]))
     return models
 
 
