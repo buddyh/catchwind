@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import logging
 import math
@@ -114,6 +115,13 @@ def model_id_from_cell(cell: str) -> str:
     return hf.group(1) if hf else href
 
 
+def model_name_from_cell(cell: str) -> str | None:
+    """The link text, which names the model even when several share one link."""
+    m = re.search(r"<a\b[^>]*>(.*?)</a>", cell, re.S)
+    text = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
+    return metadata_text(text) if text else None
+
+
 def model_kind(model_id: str, cell: str = "") -> str:
     """The Space badges open weights even when they link outside the Hub."""
     if 'title="Open weights"' in cell:
@@ -156,6 +164,7 @@ def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
             "rtfx": to_float(raw[index["rtfx"]]),
             "scores": scores,
             "kind": model_kind(model_id, cell),
+            "name": model_name_from_cell(cell),
         })
     if len(rows) < MIN_ROWS:
         raise ValidationError(f"only {len(rows)} valid rows, expected at least {MIN_ROWS}")

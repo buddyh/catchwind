@@ -41,6 +41,19 @@ class BuildManifestTests(unittest.TestCase):
         self.assertIsNone(by_id["FermionResearch/Phonon-2.5-English"]["runtime"])
         self.assertEqual(sum(1 for x in m["models"] if x["runtime"]), len(CATALOG["models"]))
 
+    def test_link_text_names_models_that_share_a_link(self):
+        m = imp.build_manifest(FIXTURE, CATALOG, NOW)
+        by_id = {x["leaderboardId"]: x for x in m["models"]}
+        self.assertEqual(by_id["https://yoob.com/speech-to-text/"]["name"], "yoob/yoob-asr-pro-v1")
+        self.assertEqual(by_id["nvidia/parakeet-tdt-0.6b-v3"]["name"], "nvidia/parakeet-tdt-0.6b-v3")
+        self.assertIsNone(imp.model_name_from_cell("no link"))
+        self.assertEqual(imp.model_name_from_cell('<a href="x">a &amp; b</a>'), "a & b")
+        shared = {}
+        for x in m["models"]:
+            shared.setdefault(x["leaderboardId"], set()).add(x["name"])
+        for names in shared.values():
+            self.assertNotIn(None, names)
+
     def test_source_rank_survives_rank_delta_and_sorting(self):
         config = copy.deepcopy(FIXTURE)
         t = table(config)
