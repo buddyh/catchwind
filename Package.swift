@@ -4,6 +4,9 @@ import PackageDescription
 let package = Package(
     name: "dictation-radar",
     platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "DictationRadar", targets: ["DictationRadar"]),
+    ],
     targets: [
         // transcribe.cpp v0.6.0, fetched and checksum-verified by scripts/fetch-engine.sh.
         .binaryTarget(name: "CTranscribe", path: "vendor/TranscribeCpp.xcframework"),
@@ -27,6 +30,11 @@ let package = Package(
         // Pure logic with no AppKit: state machine, insertion and clipboard rules,
         // and later the benchmark radar. Everything here is unit tested.
         .target(name: "DictationCore"),
+
+        .executableTarget(
+            name: "DictationRadar",
+            dependencies: ["DictationCore", "TranscribeCpp"]
+        ),
 
         .testTarget(name: "DictationCoreTests", dependencies: ["DictationCore"]),
     ]
