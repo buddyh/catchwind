@@ -165,6 +165,8 @@ private struct HistoryRow: View {
     let toggleExpanded: () -> Void
 
     @State private var hovering = false
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
 
     private static let collapsedLines = 3
 
@@ -181,6 +183,24 @@ private struct HistoryRow: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // Measure the text as shown and in full at the same width,
+                    // so "Show more" appears exactly when lines are cut off.
+                    .background(GeometryReader { shown in
+                        Color.clear
+                            .onAppear { shownHeight = shown.size.height }
+                            .onChange(of: shown.size.height) { _, h in shownHeight = h }
+                    })
+                    .background(alignment: .topLeading) {
+                        Text(highlighted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .hidden()
+                            .background(GeometryReader { full in
+                                Color.clear
+                                    .onAppear { fullHeight = full.size.height }
+                                    .onChange(of: full.size.height) { _, h in fullHeight = h }
+                            })
+                            .accessibilityHidden(true)
+                    }
                 HStack(spacing: 10) {
                     Text(meta)
                         .font(.caption)
@@ -233,9 +253,10 @@ private struct HistoryRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// A rough guess, so short transcripts don't get a "Show more" that does nothing.
+    /// True when the collapsed text is cut off. While expanded, the full and
+    /// shown heights match, so remember that it needed expanding.
     private var isLong: Bool {
-        item.text.count > 260 || item.text.filter(\.isNewline).count >= Self.collapsedLines
+        expanded || fullHeight > shownHeight + 1
     }
 
     private var meta: String {
