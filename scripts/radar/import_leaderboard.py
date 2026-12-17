@@ -137,6 +137,17 @@ def to_float(value) -> float | None:
     return f if math.isfinite(f) else None
 
 
+MAX_RANK = 10_000
+
+
+def valid_rank(value) -> int | None:
+    """A whole number from 1 to MAX_RANK, else None (the app ranks by position)."""
+    f = to_float(value)
+    if f is None or f != int(f) or not 1 <= f <= MAX_RANK:
+        return None
+    return int(f)
+
+
 def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
     index = {normalize_header(str(h)): i for i, h in enumerate(headers)}
     rows, bad = [], 0
@@ -156,10 +167,10 @@ def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
             bad += 1
             log.warning("skipping %s: %s", model_id, "; ".join(reasons))
             continue
-        rank = to_float(raw[index["rank"]]) if "rank" in index else None
+        rank = valid_rank(raw[index["rank"]]) if "rank" in index else None
         rows.append({
             "leaderboardId": model_id,
-            "rank": int(rank) if rank is not None else None,
+            "rank": rank,
             "averageWER": average,
             "rtfx": to_float(raw[index["rtfx"]]),
             "scores": scores,

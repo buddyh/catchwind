@@ -41,6 +41,14 @@ class BuildManifestTests(unittest.TestCase):
         self.assertIsNone(by_id["FermionResearch/Phonon-2.5-English"]["runtime"])
         self.assertEqual(sum(1 for x in m["models"] if x["runtime"]), len(CATALOG["models"]))
 
+    def test_out_of_range_rank_is_dropped(self):
+        for bad in (1e25, 0, -3, 2.5, "x"):
+            config = copy.deepcopy(FIXTURE)
+            t = table(config)
+            t["data"][0][t["headers"].index("Rank")] = bad
+            models = imp.build_manifest(config, CATALOG, NOW)["models"]
+            self.assertTrue(all(m["rank"] is None or 1 <= m["rank"] <= imp.MAX_RANK for m in models), bad)
+
     def test_link_text_names_models_that_share_a_link(self):
         m = imp.build_manifest(FIXTURE, CATALOG, NOW)
         by_id = {x["leaderboardId"]: x for x in m["models"]}
