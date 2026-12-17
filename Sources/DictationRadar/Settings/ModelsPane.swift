@@ -40,6 +40,8 @@ struct ModelsPane: View {
                     }
                 }
             }
+
+            LeaderboardSection(model: model)
         }
         .settingsForm()
         .confirmationDialog(
