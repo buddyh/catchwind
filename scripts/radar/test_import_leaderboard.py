@@ -82,6 +82,15 @@ class BuildManifestTests(unittest.TestCase):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_open_weights_badge_overrides_url_without_hub_lookup(self):
+        fetch = Mock(return_value={})
+        models = imp.build_manifest(FIXTURE, CATALOG, NOW, fetcher=fetch)["models"]
+        open_urls = [m for m in models if "://" in m["leaderboardId"] and m["kind"] == "open"]
+        self.assertCountEqual([m["rank"] for m in open_urls], [47, 50, 66, 79])
+        self.assertTrue(all("github.com" in m["leaderboardId"] for m in open_urls))
+        self.assertFalse(any("://" in call.args[0] for call in fetch.call_args_list))
+        self.assertEqual(imp.model_kind(open_urls[0]["leaderboardId"], "no badge"), "api")
+
     def test_only_fetches_distinct_repositories(self):
         models = [{"leaderboardId": name} for name in ("org/model", "https://otter.ai/", "org/model")]
         fetch = Mock(return_value={

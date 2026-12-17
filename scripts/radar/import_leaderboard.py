@@ -111,6 +111,13 @@ def model_id_from_cell(cell: str) -> str:
     return hf.group(1) if hf else href
 
 
+def model_kind(model_id: str, cell: str = "") -> str:
+    """The Space badges open weights even when they link outside the Hub."""
+    if 'title="Open weights"' in cell:
+        return "open"
+    return "api" if "://" in model_id else "open"
+
+
 def to_float(value) -> float | None:
     try:
         f = float(value)
@@ -123,7 +130,8 @@ def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
     index = {normalize_header(str(h)): i for i, h in enumerate(headers)}
     rows, bad = [], 0
     for raw in data:
-        model_id = model_id_from_cell(str(raw[index["model"]]))
+        cell = str(raw[index["model"]])
+        model_id = model_id_from_cell(cell)
         average = to_float(raw[index["average wer"]])
         scores = {key: to_float(raw[index[normalize_header(col)]]) for col, key in DATASETS.items()}
         reasons = []
@@ -144,6 +152,7 @@ def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
             "averageWER": average,
             "rtfx": to_float(raw[index["rtfx"]]),
             "scores": scores,
+            "kind": model_kind(model_id, cell),
         })
     if len(rows) < MIN_ROWS:
         raise ValidationError(f"only {len(rows)} valid rows, expected at least {MIN_ROWS}")
@@ -217,9 +226,9 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
     by_id: dict[str, list[dict]] = {}
     for model in models:
         model_id = model["leaderboardId"]
-        kind = "api" if "://" in model_id else "open"
+        kind = model.pop("kind", None) or model_kind(model_id)
         model.update(kind=kind, released=None, license=None, parameters=None)
-        if kind == "open":
+        if kind == "open" and "://" not in model_id:
             by_id.setdefault(model_id, []).append(model)
     if fetcher is None:
         return
