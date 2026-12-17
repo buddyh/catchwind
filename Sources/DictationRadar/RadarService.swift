@@ -9,6 +9,7 @@ import DictationCore
 @MainActor
 final class RadarService: NSObject {
     private let models: ModelManager
+    private let settings: SettingsStore
     private var pacer: AlertPacer
     private var manifest: RadarManifest?
     private(set) var lastChecked: Date?
@@ -18,6 +19,7 @@ final class RadarService: NSObject {
         didSet { if checking != oldValue { onChange?() } }
     }
     private var timer: Timer?
+    /// The upgrade on screen. Always nil while upgrade alerts are off in Settings.
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
 
@@ -51,8 +53,9 @@ final class RadarService: NSObject {
             || UserDefaults.standard.bool(forKey: "RadarDemo")
     }
 
-    init(models: ModelManager) {
+    init(models: ModelManager, settings: SettingsStore = .shared) {
         self.models = models
+        self.settings = settings
         let saved = (try? Data(contentsOf: Self.pacerURL)).flatMap { try? JSONDecoder().decode(AlertPacer.State.self, from: $0) }
         self.pacer = AlertPacer(state: saved ?? .init())
         super.init()
@@ -143,8 +146,11 @@ final class RadarService: NSObject {
         if let next, pacer.state.shownKey != AlertPacer.key(next) {
             NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
         }
-        if let next { pacer.markShown(next, now: Date()) }
-        shown = next
+        // With alerts off, keep tracking candidates but put nothing on screen,
+        // so no cooldown is spent on an alert the user never saw.
+        let visible = settings.upgradeAlerts ? next : nil
+        if let visible { pacer.markShown(visible, now: Date()) }
+        shown = visible
         if pacer.state != before { savePacer() }
         onChange?()
     }
