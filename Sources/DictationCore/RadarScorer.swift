@@ -101,9 +101,13 @@ public enum RadarScorer {
     }
 
     /// Semantic version compare on dot-separated integers: is `installed` >= `required`?
+    /// A version that doesn't parse (e.g. "0.6.1-rc1") never counts as satisfied.
     static func versionAtLeast(_ installed: String, _ required: String) -> Bool {
-        let a = installed.split(separator: ".").map { Int($0) ?? 0 }
-        let b = required.split(separator: ".").map { Int($0) ?? 0 }
+        let parse = { (v: String) -> [Int]? in
+            let parts = v.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return parts.isEmpty || parts.contains(nil) ? nil : parts.compactMap { $0 }
+        }
+        guard let a = parse(installed), let b = parse(required) else { return false }
         for i in 0..<max(a.count, b.count) {
             let x = i < a.count ? a[i] : 0, y = i < b.count ? b[i] : 0
             if x != y { return x > y }

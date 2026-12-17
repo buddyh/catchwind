@@ -106,5 +106,7 @@ private extension RadarManifest {
         #expect(RadarScorer.versionAtLeast("0.6.0", "0.6.0"))
         #expect(RadarScorer.versionAtLeast("0.10.0", "0.6.1"))
         #expect(!RadarScorer.versionAtLeast("0.6.0", "0.6.1"))
+        #expect(!RadarScorer.versionAtLeast("0.6.0", "0.6.1-rc1"))
+        #expect(!RadarScorer.versionAtLeast("0.6.0", ""))
     }
 }
