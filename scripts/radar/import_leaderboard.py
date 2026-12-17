@@ -32,6 +32,8 @@ from pathlib import Path
 CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
 SPACE_ID = "hf-audio/open_asr_leaderboard"
 METADATA_BUDGET = 90  # seconds for all model lookups
+MAX_METADATA_LENGTH = 128
+MAX_PARAMETERS = 10_000_000_000_000
 MetadataFetcher = Callable[[str, float], dict]
 
 # Leaderboard column -> manifest key. All nine are required.
@@ -194,32 +196,53 @@ def fetch_metadata(model_id: str, timeout: float) -> dict:
         return json.load(resp)
 
 
-def model_metadata(record: dict) -> dict:
-    """Keep only stable fields that the Swift manifest can decode."""
-    created = record.get("createdAt")
-    released = None
-    if isinstance(created, str):
-        try:
-            released = dt.date.fromisoformat(created.split("T", 1)[0]).isoformat()
-        except ValueError:
-            pass
+def metadata_text(value: object) -> str | None:
+    """Printable Unicode excludes controls and unpaired UTF-16 surrogates."""
+    if isinstance(value, str) and len(value) <= MAX_METADATA_LENGTH and value.isprintable():
+        return value.strip() or None
+    return None
 
+
+def validated_metadata(model_id: str, created: object, license_id: object, total: object) -> dict:
+    """Validate each optional field independently before serializing to UTF-8."""
+    released = None
+    if created is not None:
+        if timestamp := metadata_text(created):
+            try:
+                released = dt.datetime.fromisoformat(timestamp.removesuffix("Z")).date().isoformat()
+            except ValueError:
+                pass
+        if released is None:
+            log.warning("invalid released date for %s", model_id)
+
+    license_name = metadata_text(license_id)
+    if license_name:
+        license_name = metadata_text(license_name.lower())
+    if license_id is not None and license_name is None:
+        log.warning("invalid license for %s", model_id)
+
+    if total is not None and not (type(total) is int and 0 < total <= MAX_PARAMETERS):
+        log.warning("invalid parameters for %s", model_id)
+        total = None
+    return {"released": released, "license": license_name, "parameters": total}
+
+
+def model_metadata(record: dict, model_id: str = "model") -> dict:
+    """Keep only stable fields that the Swift manifest can decode."""
     card = record.get("cardData")
     license_id = card.get("license") if isinstance(card, dict) else None
-    if not isinstance(license_id, str) or not license_id.strip():
-        license_id = ""
-        for tag in record.get("tags") or []:
-            if isinstance(tag, str) and tag.startswith("license:") and tag[8:].strip():
-                license_id = tag[8:]
-                break
+    tags = record.get("tags")
+    if not metadata_text(license_id) and isinstance(tags, list):
+        for tag in tags:
+            if isinstance(tag, str) and tag.startswith("license:"):
+                if metadata_text(tag[8:]):
+                    license_id = tag[8:]
+                    break
+                log.warning("invalid license tag for %s", model_id)
 
     tensors = record.get("safetensors")
     total = tensors.get("total") if isinstance(tensors, dict) else None
-    return {
-        "released": released,
-        "license": license_id.strip().lower() or None,
-        "parameters": total if type(total) is int and 0 < total < 2**63 else None,
-    }
+    return validated_metadata(model_id, record.get("createdAt"), license_id, total)
 
 
 def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
@@ -241,7 +264,7 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
         try:
             if remaining <= 0:
                 raise TimeoutError("metadata budget exhausted")
-            return model_metadata(fetcher(model_id, min(10, remaining)))
+            return model_metadata(fetcher(model_id, min(10, remaining)), model_id)
         except Exception as exc:  # A single unavailable or malformed record is optional.
             if isinstance(exc, urllib.error.HTTPError):
                 exc.close()
@@ -289,7 +312,7 @@ def same_content(a: dict, b: dict) -> bool:
 def write_atomic(path: Path, manifest: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".radar-", suffix=".json")
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, path)

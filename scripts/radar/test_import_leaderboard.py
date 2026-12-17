@@ -165,10 +165,30 @@ class MetadataTests(unittest.TestCase):
         fetch.assert_not_called()
 
     def test_invalid_fields_cannot_break_swift_decoding(self):
-        for total in (True, -1, 2**63, "1200", 1.5):
-            result = imp.model_metadata({"createdAt": "bad date", "safetensors": {"total": total}})
+        for total in (True, 0, -1, 10**14, 2**63, "1200", 1.5):
+            with self.assertLogs("radar", level="WARNING") as logs:
+                result = imp.model_metadata({"createdAt": "2025-02-29", "safetensors": {"total": total}})
+            self.assertIn("parameters", " ".join(logs.output))
+            self.assertIn("released", " ".join(logs.output))
             self.assertIsNone(result["released"])
             self.assertIsNone(result["parameters"])
+
+    def test_invalid_license_cannot_break_utf8_output(self):
+        for value in ("mit\ud800", "x" * 129, "cc\nby", "mit\x00", ["mit"]):
+            with self.subTest(value=value), self.assertLogs("radar", level="WARNING") as logs:
+                models = [{"leaderboardId": "org/model"}]
+                imp.enrich_models(models, Mock(return_value={
+                    "cardData": {"license": value}, "createdAt": "2024-02-29",
+                    "safetensors": {"total": 123},
+                }))
+                self.assertIn("invalid license for org/model", " ".join(logs.output))
+                with tempfile.TemporaryDirectory() as d:
+                    out = Path(d) / "manifest.json"
+                    imp.write_atomic(out, {"models": models})
+                    row = json.loads(out.read_bytes())["models"][0]
+                self.assertIsNone(row["license"])
+                self.assertEqual(row["released"], "2024-02-29")
+                self.assertEqual(row["parameters"], 123)
 
 
 class MainTests(unittest.TestCase):
