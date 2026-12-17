@@ -38,3 +38,23 @@ import Testing
         #expect(ManifestSource.choose(bundled: nil, fetched: Data("{}".utf8)) == nil)
     }
 }
+
+@Suite struct ManifestMetadataTests {
+    @Test func bundledManifestStillDecodes() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../radar/v1.json").standardized
+        let manifest = try RadarManifest.decode(Data(contentsOf: url))
+        #expect(!manifest.models.isEmpty)
+    }
+
+    @Test func optionalMetadataDecodes() throws {
+        let json = """
+        {"leaderboardId":"nvidia/x","rank":3,"averageWER":5.1,"rtfx":900,"scores":{},"runtime":null,
+         "kind":"open","released":"2025-08-04","license":"cc-by-4.0","parameters":627057286,"downloads":526901}
+        """
+        let e = try JSONDecoder().decode(RadarManifest.Entry.self, from: Data(json.utf8))
+        #expect(e.kind == "open")
+        #expect(e.released == "2025-08-04")
+        #expect(e.parameters == 627_057_286)
+    }
+}

@@ -47,6 +47,37 @@ final class AppModel {
 
     enum Permission: Equatable { case granted, denied, notAsked }
 
+    /// One row of the leaderboard as the Models pane shows it.
+    struct LeaderboardRow: Identifiable, Equatable {
+        enum Availability: Equatable {
+            case inUse                  // the active model
+            case runsHere(modelID: String) // in this app's catalog
+            case needsAppUpdate         // open weights the engine can run once packaged
+            case openWeights            // open, but not packaged for this app
+            case cloudOnly              // a hosted service, never local
+        }
+        let id: String           // leaderboardId
+        let name: String         // short display name, e.g. "parakeet-tdt-0.6b-v3"
+        let maker: String?       // e.g. "nvidia"; nil for cloud services
+        let rank: Int?           // position among all leaderboard rows by average WER
+        let averageWER: Double
+        let rtfx: Double?        // leaderboard speed, times faster than real time
+        let released: Date?
+        let license: String?
+        let parameters: Int64?
+        let link: URL?           // model card or service page
+        let availability: Availability
+    }
+
+    struct HistoryItem: Identifiable, Equatable {
+        let id: UUID
+        let date: Date
+        let text: String
+        let audioSeconds: Double
+        let modelName: String?
+        let milliseconds: Double
+    }
+
     // MARK: State (read by the views)
 
     let settings: SettingsStore
@@ -64,6 +95,17 @@ final class AppModel {
     var dismissed: [DismissedSuggestion] = []
     /// Leaderboard models that beat the active one but this build can't run yet.
     var waitingOnRuntimeCount = 0
+
+    /// All leaderboard rows, best first. The view filters and limits them.
+    var leaderboard: [LeaderboardRow] = []
+    /// When the leaderboard data was published upstream, e.g. "15 December 2026".
+    var leaderboardUpdated: String?
+
+    /// Newest first.
+    var history: [HistoryItem] = []
+    /// True when deleting the history file failed, so transcripts may still
+    /// be on disk although the list is empty. The pane offers a retry.
+    var historyDeleteFailed = false
 
     var microphone: Permission = .notAsked
     var accessibility: Permission = .notAsked
@@ -97,6 +139,12 @@ final class AppModel {
     var snoozeSuggestion: () -> Void = {}
     var dismissSuggestion: () -> Void = {}
     var restoreDismissed: (String) -> Void = { _ in }
+
+    var copyHistoryItem: (UUID) -> Void = { _ in }
+    var deleteHistoryItem: (UUID) -> Void = { _ in }
+    var clearHistory: () -> Void = {}
+    /// Open a leaderboard row's model card or service page.
+    var openLeaderboardLink: (String) -> Void = { _ in }
 
     var setLaunchAtLogin: (Bool) -> Void = { _ in }
     var requestMicrophone: () -> Void = {}

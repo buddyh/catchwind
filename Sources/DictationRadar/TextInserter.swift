@@ -36,13 +36,18 @@ final class TextInserter {
         return FocusSnapshot(processID: pid, elementID: Int(CFHash(element)), isSecureField: isSecure(element))
     }
 
-    func insert(_ text: String, startedIn start: FocusSnapshot?) async -> Outcome {
+    /// `accepted` runs as soon as the text is accepted for pasting or the
+    /// clipboard, before any wait to restore the clipboard, and never for
+    /// refused text.
+    func insert(_ text: String, startedIn start: FocusSnapshot?,
+                accepted: () -> Void = {}) async -> Outcome {
         let decision = InsertionPolicy.decide(
             atKeyDown: start,
             now: snapshotFocus(),
             secureInputActive: IsSecureEventInputEnabled()
         )
         let pasteboard = NSPasteboard.general
+        if case .refuse = decision {} else { accepted() }
 
         switch decision {
         case let .refuse(reason):

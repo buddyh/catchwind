@@ -17,6 +17,7 @@ final class SettingsStore {
         hotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init(rawValue:)) ?? .hold
         restoreClipboard = defaults.object(forKey: Keys.restoreClipboard) as? Bool ?? true
         upgradeAlerts = defaults.object(forKey: Keys.upgradeAlerts) as? Bool ?? true
+        keepHistory = defaults.object(forKey: Keys.keepHistory) as? Bool ?? true
     }
 
     var hotkey: HotkeyChoice {
@@ -37,6 +38,11 @@ final class SettingsStore {
         didSet { defaults.set(upgradeAlerts, forKey: Keys.upgradeAlerts); onChange?() }
     }
 
+    /// Keep a short local history of transcripts. Turning it off clears it.
+    var keepHistory: Bool {
+        didSet { defaults.set(keepHistory, forKey: Keys.keepHistory); onChange?() }
+    }
+
     /// Called after any setting changes, so running parts can pick it up.
     @ObservationIgnored var onChange: (() -> Void)?
 
@@ -45,5 +51,6 @@ final class SettingsStore {
         static let hotkeyMode = "HotkeyMode"
         static let restoreClipboard = "RestoreClipboard"
         static let upgradeAlerts = "UpgradeAlerts"
+        static let keepHistory = "KeepHistory"
     }
 }

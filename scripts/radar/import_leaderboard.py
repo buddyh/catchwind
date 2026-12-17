@@ -3,9 +3,9 @@
 
 Reads the leaderboard Space's public Gradio config, finds the English results
 table by its column names, validates every row, joins the hand-reviewed
-runtime catalog, and writes one manifest. Any validation failure exits non-zero
-and leaves the existing manifest untouched, so a broken upstream never reaches
-users.
+runtime catalog, adds best-effort model metadata, and writes one manifest.
+Any validation failure exits non-zero and leaves the existing manifest
+untouched, so a broken upstream never reaches users.
 
 Standard library only.
 """
@@ -14,18 +14,28 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import logging
+import math
 import os
 import re
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
 SPACE_ID = "hf-audio/open_asr_leaderboard"
+METADATA_BUDGET = 90  # seconds for all model lookups
+MAX_METADATA_LENGTH = 128
+MAX_PARAMETERS = 10_000_000_000_000
+MetadataFetcher = Callable[[str, float], dict]
 
 # Leaderboard column -> manifest key. All nine are required.
 DATASETS = {
@@ -55,7 +65,7 @@ class ValidationError(Exception):
 
 def normalize_header(header: str) -> str:
     """Drop arrows, emoji and extra spaces: 'Average WER ⬇️' -> 'average wer'."""
-    ascii_only = re.sub(r"[^\x20-\x7e]", "", header)
+    ascii_only = re.sub(r"[^\x20-\x7e]", "", header.replace("Δ", " delta"))
     return re.sub(r"\s+", " ", ascii_only).strip().lower()
 
 
@@ -105,25 +115,51 @@ def model_id_from_cell(cell: str) -> str:
     return hf.group(1) if hf else href
 
 
+def model_name_from_cell(cell: str) -> str | None:
+    """The link text, which names the model even when several share one link."""
+    m = re.search(r"<a\b[^>]*>(.*?)</a>", cell, re.S)
+    text = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
+    return metadata_text(text) if text else None
+
+
+def model_kind(model_id: str, cell: str = "") -> str:
+    """The Space badges open weights even when they link outside the Hub."""
+    if 'title="Open weights"' in cell:
+        return "open"
+    return "api" if "://" in model_id else "open"
+
+
 def to_float(value) -> float | None:
     try:
         f = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return f if f == f else None  # drop NaN
+    return f if math.isfinite(f) else None
+
+
+MAX_RANK = 10_000
+
+
+def valid_rank(value) -> int | None:
+    """A whole number from 1 to MAX_RANK, else None (the app ranks by position)."""
+    f = to_float(value)
+    if f is None or f != int(f) or not 1 <= f <= MAX_RANK:
+        return None
+    return int(f)
 
 
 def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
     index = {normalize_header(str(h)): i for i, h in enumerate(headers)}
     rows, bad = [], 0
     for raw in data:
-        model_id = model_id_from_cell(str(raw[index["model"]]))
+        cell = str(raw[index["model"]])
+        model_id = model_id_from_cell(cell)
         average = to_float(raw[index["average wer"]])
         scores = {key: to_float(raw[index[normalize_header(col)]]) for col, key in DATASETS.items()}
         reasons = []
-        if average is None or not 0 < average < 100:
+        if average is None or not 0 <= average <= 100:
             reasons.append("average missing or out of range")
-        if any(v is None or not 0 <= v < 100 for v in scores.values()):
+        if any(v is None or not 0 <= v <= 100 for v in scores.values()):
             reasons.append("a per-set score is missing or out of range")
         elif average is not None and abs(sum(scores.values()) / len(scores) - average) > AVERAGE_TOLERANCE:
             reasons.append("average does not match the nine sets")
@@ -131,13 +167,15 @@ def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
             bad += 1
             log.warning("skipping %s: %s", model_id, "; ".join(reasons))
             continue
-        rank = to_float(raw[index["rank"]]) if "rank" in index else None
+        rank = valid_rank(raw[index["rank"]]) if "rank" in index else None
         rows.append({
             "leaderboardId": model_id,
-            "rank": int(rank) if rank is not None else None,
+            "rank": rank,
             "averageWER": average,
             "rtfx": to_float(raw[index["rtfx"]]),
             "scores": scores,
+            "kind": model_kind(model_id, cell),
+            "name": model_name_from_cell(cell),
         })
     if len(rows) < MIN_ROWS:
         raise ValidationError(f"only {len(rows)} valid rows, expected at least {MIN_ROWS}")
@@ -166,16 +204,118 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
     for row in rows:
         if row["leaderboardId"] not in seen:
             models.append({**row, "runtime": None})
-    models.sort(key=lambda m: (m["averageWER"], m["leaderboardId"]))
+    # Ties keep the leaderboard's own order.
+    models.sort(key=lambda m: (m["averageWER"], m["rank"] if m["rank"] is not None else MAX_RANK + 1,
+                               m["leaderboardId"]))
     return models
 
 
-def build_manifest(config: dict, catalog: dict, now: dt.datetime) -> dict:
+def fetch_metadata(model_id: str, timeout: float) -> dict:
+    """Read a public Hugging Face model record without credentials."""
+    url = "https://huggingface.co/api/models/" + urllib.parse.quote(model_id)
+    req = urllib.request.Request(url, headers={"User-Agent": "dictation-radar-importer"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.load(resp)
+
+
+def metadata_text(value: object) -> str | None:
+    """Printable Unicode excludes controls and unpaired UTF-16 surrogates."""
+    if isinstance(value, str) and len(value) <= MAX_METADATA_LENGTH and value.isprintable():
+        return value.strip() or None
+    return None
+
+
+def validated_metadata(model_id: str, created: object, license_id: object, total: object) -> dict:
+    """Validate each optional field independently before serializing to UTF-8."""
+    released = None
+    if created is not None:
+        if timestamp := metadata_text(created):
+            try:
+                released = dt.datetime.fromisoformat(timestamp.removesuffix("Z")).date().isoformat()
+            except ValueError:
+                pass
+        if released is None:
+            log.warning("invalid released date for %s", model_id)
+
+    license_name = metadata_text(license_id)
+    if license_name:
+        license_name = metadata_text(license_name.lower())
+    if license_id is not None and license_name is None:
+        log.warning("invalid license for %s", model_id)
+
+    if total is not None and not (type(total) is int and 0 < total <= MAX_PARAMETERS):
+        log.warning("invalid parameters for %s", model_id)
+        total = None
+    return {"released": released, "license": license_name, "parameters": total}
+
+
+def model_metadata(record: dict, model_id: str = "model") -> dict:
+    """Keep only stable fields that the Swift manifest can decode."""
+    card = record.get("cardData")
+    license_id = card.get("license") if isinstance(card, dict) else None
+    tags = record.get("tags")
+    if not metadata_text(license_id) and isinstance(tags, list):
+        for tag in tags:
+            if isinstance(tag, str) and tag.startswith("license:"):
+                if metadata_text(tag[8:]):
+                    license_id = tag[8:]
+                    break
+                log.warning("invalid license tag for %s", model_id)
+
+    tensors = record.get("safetensors")
+    total = tensors.get("total") if isinstance(tensors, dict) else None
+    return validated_metadata(model_id, record.get("createdAt"), license_id, total)
+
+
+def enrich_models(models: list[dict], fetcher: MetadataFetcher | None,
+                  previous: dict | None = None) -> None:
+    """Classify every row, sharing one optional lookup per repository."""
+    by_id: dict[str, list[dict]] = {}
+    for model in models:
+        model_id = model["leaderboardId"]
+        kind = model.pop("kind", None) or model_kind(model_id)
+        model.update(kind=kind, released=None, license=None, parameters=None)
+        if kind == "open" and "://" not in model_id:
+            by_id.setdefault(model_id, []).append(model)
+    if fetcher is None:
+        return
+
+    published = (previous or {}).get("models")
+    prior_by_id = {}
+    if isinstance(published, list):
+        prior_by_id = {m["leaderboardId"]: m for m in published
+                       if isinstance(m, dict) and isinstance(m.get("leaderboardId"), str)}
+    deadline = time.monotonic() + METADATA_BUDGET
+
+    def lookup(model_id: str) -> dict:
+        remaining = deadline - time.monotonic()
+        try:
+            if remaining <= 0:
+                raise TimeoutError("metadata budget exhausted")
+            return model_metadata(fetcher(model_id, min(10, remaining)), model_id)
+        except Exception as exc:  # A single unavailable or malformed record is optional.
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
+            log.warning("metadata unavailable for %s: %s", model_id, exc)
+            prior = prior_by_id.get(model_id, {})
+            return validated_metadata(model_id, prior.get("released"), prior.get("license"),
+                                      prior.get("parameters"))
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for matches, metadata in zip(by_id.values(), pool.map(lookup, by_id)):
+            for model in matches:
+                model.update(metadata)
+
+
+def build_manifest(config: dict, catalog: dict, now: dt.datetime,
+                   fetcher: MetadataFetcher | None = None, previous: dict | None = None) -> dict:
     headers, data = find_english_table(config)
     version, updated = find_version(config)
     if version is None:
         raise ValidationError("leaderboard version not found")
     rows = parse_rows(headers, data)
+    models = join_catalog(rows, catalog)
+    enrich_models(models, fetcher, previous)
     return {
         "schema": 1,
         "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -190,7 +330,7 @@ def build_manifest(config: dict, catalog: dict, now: dt.datetime) -> dict:
         "engine": {"name": catalog["engine"], "version": catalog["engineVersion"]},
         "datasets": list(DATASETS.values()),
         "guardSets": GUARD_SETS,
-        "models": join_catalog(rows, catalog),
+        "models": models,
     }
 
 
@@ -202,36 +342,43 @@ def same_content(a: dict, b: dict) -> bool:
 def write_atomic(path: Path, manifest: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".radar-", suffix=".json")
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, path)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata) -> int:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=root / "radar/v1.json")
     parser.add_argument("--catalog", type=Path, default=root / "data/runtime-catalog.json")
     parser.add_argument("--config-file", type=Path, help="read a saved Space config instead of fetching")
+    parser.add_argument("--no-metadata", action="store_true", help="skip Hugging Face model lookups")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     try:
         config = json.loads(args.config_file.read_text()) if args.config_file else fetch_config()
         catalog = json.loads(args.catalog.read_text())
-        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc))
+        previous = None
+        if args.out.exists():
+            try:
+                previous = json.loads(args.out.read_text(encoding="utf-8"))
+                if not isinstance(previous, dict):
+                    raise ValueError("expected a manifest object")
+            except ValueError:
+                log.warning("existing manifest is unreadable; replacing it")
+                previous = None
+        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc),
+                                  fetcher=None if args.no_metadata else fetcher, previous=previous)
     except (ValidationError, KeyError, ValueError, OSError) as exc:
         log.error("not writing %s: %s", args.out, exc)
         return 1
 
-    if args.out.exists():
-        try:
-            if same_content(json.loads(args.out.read_text()), manifest):
-                log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
-                return 0
-        except ValueError:
-            log.warning("existing manifest is unreadable; replacing it")
+    if previous is not None and same_content(previous, manifest):
+        log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
+        return 0
     write_atomic(args.out, manifest)
     log.info("wrote %s: %d models, leaderboard v%s",
              args.out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])

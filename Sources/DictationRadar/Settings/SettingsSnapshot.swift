@@ -20,7 +20,8 @@ enum SettingsSnapshot {
             for shot in shots {
                 let model = sampleModel(shot.variant)
                 let url = dir.appendingPathComponent("settings-\(shot.name)-\(name).png")
-                if renderWindow(SettingsView(model: model, pane: shot.pane), appearance: appearance, to: url) {
+                if renderWindow(SettingsView(model: model, pane: shot.pane), height: shot.height,
+                                preset: shot.preset, appearance: appearance, to: url) {
                     written.append(url.path)
                 }
             }
@@ -39,16 +40,31 @@ enum SettingsSnapshot {
 
     enum Variant { case standard, quiet }
 
-    private static let shots: [(name: String, pane: SettingsPane, variant: Variant)] = [
-        ("general", .general, .standard),
-        ("general-toggle", .general, .quiet),
-        ("models", .models, .standard),
-        ("models-busy", .models, .quiet),
-        ("radar", .radar, .standard),
-        ("radar-quiet", .radar, .quiet),
-        ("permissions", .permissions, .standard),
-        ("permissions-quiet", .permissions, .quiet),
-        ("about", .about, .standard),
+    private struct Shot {
+        let name: String
+        let pane: SettingsPane
+        let variant: Variant
+        /// Taller than the window's 600 points to show a whole scrolling pane.
+        var height: CGFloat = 600
+        var preset = LeaderboardPreset()
+    }
+
+    private static let shots: [Shot] = [
+        Shot(name: "general", pane: .general, variant: .standard),
+        Shot(name: "general-toggle", pane: .general, variant: .quiet),
+        Shot(name: "models", pane: .models, variant: .standard),
+        Shot(name: "models-busy", pane: .models, variant: .quiet, height: 1000),
+        Shot(name: "models-leaderboard", pane: .models, variant: .standard, height: 1640),
+        Shot(name: "models-leaderboard-all", pane: .models, variant: .standard, height: 1640,
+             preset: LeaderboardPreset(filter: .all)),
+        Shot(name: "models-leaderboard-runs-here", pane: .models, variant: .standard, height: 1000,
+             preset: LeaderboardPreset(filter: .runsHere)),
+        Shot(name: "history", pane: .history, variant: .standard),
+        Shot(name: "radar", pane: .radar, variant: .standard),
+        Shot(name: "radar-quiet", pane: .radar, variant: .quiet),
+        Shot(name: "permissions", pane: .permissions, variant: .standard),
+        Shot(name: "permissions-quiet", pane: .permissions, variant: .quiet),
+        Shot(name: "about", pane: .about, variant: .standard),
     ]
 
     private static let pills: [(String, PillView.Content)] = [
@@ -86,6 +102,9 @@ enum SettingsSnapshot {
         model.leaderboardVersion = "1.19.1"
         model.microphone = .granted
         model.accessibility = .denied
+        model.leaderboard = sampleLeaderboard
+        model.leaderboardUpdated = "15 December 2026"
+        model.history = sampleHistory
 
         switch variant {
         case .standard:
@@ -110,6 +129,9 @@ enum SettingsSnapshot {
             model.canChangeModel = false
             model.previousModelName = nil
             model.lastTiming = nil
+            model.leaderboard = []
+            model.leaderboardUpdated = nil
+            model.history = []
             let first = model.models[0]
             model.models[0] = .init(id: first.id, displayName: first.displayName, detail: first.detail,
                                     sizeText: first.sizeText, status: .activeNotLoaded,
@@ -118,12 +140,81 @@ enum SettingsSnapshot {
         return model
     }
 
+    /// A slice of the real leaderboard: cloud services, open models, the
+    /// ones this app runs, and rows from an older manifest with no metadata.
+    private static var sampleLeaderboard: [AppModel.LeaderboardRow] {
+        func daysAgo(_ days: Double) -> Date { Date().addingTimeInterval(-days * 24 * 3600) }
+        func day(_ text: String) -> Date? { AppModelBinder.releaseDate(from: text) }
+        typealias Row = (id: String, wer: Double, rtfx: Double?, released: Date?, license: String?,
+                         parameters: Int64?, availability: AppModel.LeaderboardRow.Availability)
+        let rows: [Row] = [
+            ("https://yoob.com/speech-to-text/", 4.47, nil, nil, nil, nil, .cloudOnly),
+            ("https://oruk.ai/docs#models", 4.86, nil, nil, nil, nil, .cloudOnly),
+            ("https://www.zoom.ai", 4.87, nil, nil, nil, nil, .cloudOnly),
+            ("https://spero.patientdesk.ai/docs/transcriptions", 4.96, nil, nil, nil, nil, .cloudOnly),
+            ("CohereLabs/cohere-transcribe-2.0", 4.97, 8717.57, daysAgo(13), "apache-2.0", 2_147_302_279,
+             .runsHere(modelID: "cohere-transcribe-2.0")),
+            ("ishiki-labs/ishiki-asr-1.0", 5.02, 281.09, daysAgo(25), "cc-by-4.0", 13_310_602_189, .openWeights),
+            ("https://eesi.ai/", 5.07, nil, nil, nil, nil, .cloudOnly),
+            ("https://otter.ai/", 5.21, nil, nil, nil, nil, .cloudOnly),
+            ("AISpeech/aispeech-ASR-1206-hf", 5.30, 296.53, daysAgo(10), "apache-2.0", 2_038_052_480, .openWeights),
+            ("https://www.assemblyai.com/docs/getting-started/models#assemblyai-stt-3-7", 5.41, nil, nil, nil, nil, .cloudOnly),
+            ("Banafo/KrokoMusci", 5.49, 1717.06, daysAgo(20), "other", nil, .openWeights),
+            ("oruk/oruk-fourier-2b", 5.52, 254.07, daysAgo(27), "cc-by-nc-4.0", 2_038_052_480, .openWeights),
+            ("SperoAI/odesa-1-mini", 5.53, 928.94, daysAgo(18), "apache-2.0", 2_038_052_480, .openWeights),
+            ("TheStageAI/thewhisper-large-v3-turbo", 5.65, 1210.76, day("2025-10-27"), "cc-by-4.0", 808_878_080, .openWeights),
+            ("https://platform.labs.opus.pro/models/opusclip/steno-v1-preview", 5.67, nil, nil, nil, nil, .cloudOnly),
+            ("Musci-research/Musci-ASR-qwen-1019-hf", 5.70, 774.69, daysAgo(51), "apache-2.0", 2_038_052_480, .openWeights),
+            ("https://docs.mistral.ai/models/voxtral-small-transcribe-3-0", 5.89, nil, nil, nil, nil, .cloudOnly),
+            ("OpenWhispr/ribbon-1", 5.92, 3979.48, daysAgo(10), "agpl-3.0", nil, .openWeights),
+            ("https://elevenlabs.io/speech-to-text", 5.93, nil, nil, nil, nil, .cloudOnly),
+            ("HojoAI/Hojo-ASR-V1.5", 5.97, 643.26, nil, nil, nil, .openWeights),
+            ("FluidVoice-Labs/fluid-speech-pro", 6.06, 3690.47, daysAgo(48), "cc-by-4.0", 627_057_286, .openWeights),
+            ("Qwen/Qwen3-ASR-1.7B-hf", 6.15, 835.62, day("2026-06-26"), "apache-2.0", 2_038_052_480, .needsAppUpdate),
+            ("CohereLabs/cohere-transcribe-2.0-nano", 5.77, 20471.62, daysAgo(13), "apache-2.0", 456_018_823, .inUse),
+            ("moondream/parakeet-ultra", 6.56, 1198.43, day("2026-09-22"), "cc-by-4.0", 627_270_663,
+             .runsHere(modelID: "parakeet-ultra")),
+            ("https://ai.google.dev/gemini-api/docs/transcribe", 6.59, nil, nil, nil, nil, .cloudOnly),
+            ("https://platform.openai.com/docs/guides/speech-to-text", 6.80, nil, nil, nil, nil, .cloudOnly),
+            ("nvidia/parakeet-tdt-0.6b-v2", 6.93, 6148.32, day("2025-04-15"), "cc-by-4.0", nil, .openWeights),
+            ("nvidia/parakeet-tdt-0.6b-v3", 7.04, 6321.90, day("2025-08-04"), "cc-by-4.0", 627_057_286,
+             .runsHere(modelID: "parakeet-tdt-0.6b-v3")),
+            ("mistralai/Voxtral-Mini-3B-2507", 8.32, 179.78, day("2025-07-15"), "apache-2.0", 4_676_271_104, .needsAppUpdate),
+            ("openai/whisper-large-v3", 8.24, 470.74, day("2023-11-07"), "apache-2.0", 1_543_490_560, .openWeights),
+            ("nvidia/canary-1b-v2", 8.43, 1853.68, nil, nil, nil, .openWeights),
+            ("openai/whisper-large-v3-turbo", 8.75, 808.92, day("2024-10-01"), "mit", 808_878_080, .openWeights),
+            ("google/gemma-4-E4B-it", 13.20, 160.69, nil, nil, nil, .openWeights),
+        ]
+        return rows.sorted { $0.wer < $1.wer }.enumerated().map { index, r in
+            let (name, maker) = AppModelBinder.nameAndMaker(for: r.id)
+            return AppModel.LeaderboardRow(
+                id: r.id, name: name, maker: maker, rank: index + 1, averageWER: r.wer, rtfx: r.rtfx,
+                released: r.released, license: r.license, parameters: r.parameters,
+                link: AppModelBinder.leaderboardLink(for: r.id), availability: r.availability)
+        }
+    }
+
+    private static var sampleHistory: [AppModel.HistoryItem] {
+        let items: [(minutesAgo: Double, text: String, seconds: Double, model: String?, ms: Double)] = [
+            (4, "Can we move the design review to Thursday afternoon? I'd like another day with the new onboarding flow.", 6.8, "Cohere Transcribe 2 Nano", 74),
+            (38, "Remember to renew the domain before the end of the month.", 3.1, "Cohere Transcribe 2 Nano", 39),
+            (3 * 60, "The test suite passes locally but times out in CI. I think the fixture server starts too slowly on the shared runners, so let's add a readiness check before the first request.", 12.4, "Parakeet TDT 0.6B v3", 118),
+            (26 * 60, "Thanks, that works for me.", 1.4, nil, 22),
+            (3 * 24 * 60, "Chapter four needs a stronger opening. Start with the storm, then cut back to the morning before.", 5.9, "Parakeet TDT 0.6B v3", 61),
+        ]
+        return items.map {
+            AppModel.HistoryItem(id: UUID(), date: Date().addingTimeInterval(-$0.minutesAgo * 60), text: $0.text,
+                                 audioSeconds: $0.seconds, modelName: $0.model, milliseconds: $0.ms)
+        }
+    }
+
     // MARK: Rendering
 
     /// Renders the view in a window built like the real one, title bar included.
-    private static func renderWindow(_ view: SettingsView, appearance: NSAppearance.Name, to url: URL) -> Bool {
+    private static func renderWindow(_ view: SettingsView, height: CGFloat, preset: LeaderboardPreset,
+                                     appearance: NSAppearance.Name, to url: URL) -> Bool {
         let window = SnapshotWindow(
-            contentRect: NSRect(x: -4000, y: -4000, width: 720, height: 600),
+            contentRect: NSRect(x: -4000, y: -4000, width: 720, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         window.titleVisibility = .hidden
@@ -133,10 +224,13 @@ enum SettingsSnapshot {
         window.toolbar = toolbar
         window.toolbarStyle = .unified
         window.appearance = NSAppearance(named: appearance)
-        let controller = NSHostingController(rootView: AnyView(view.environment(\.isSnapshot, true).environment(\.controlActiveState, .key)))
+        let controller = NSHostingController(rootView: AnyView(view
+            .environment(\.isSnapshot, true)
+            .environment(\.leaderboardPreset, preset)
+            .environment(\.controlActiveState, .key)))
         controller.sizingOptions = []
         window.contentViewController = controller
-        window.setContentSize(NSSize(width: 720, height: 600))
+        window.setContentSize(NSSize(width: 720, height: height))
         window.orderFrontRegardless()
         settle()
         guard let frameView = window.contentView?.superview else { return false }

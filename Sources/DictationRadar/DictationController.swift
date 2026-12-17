@@ -14,11 +14,20 @@ final class DictationController {
     let engine: TranscriptionEngine
 
     private var focusAtKeyDown: FocusSnapshot?
+    /// Audio length and transcription time of the latest transcript, kept
+    /// until its session reaches the insert step.
+    private var lastMeasure: (session: UInt64, seconds: Double, ms: Double, modelPath: String?)?
 
     /// Called after every state change, so the menu can show what's happening.
     var onStateChange: ((DictationStateMachine.State) -> Void)?
     /// Called with a timing line after each transcription (for the menu and logs).
     var onTiming: ((String) -> Void)?
+    /// Called once per transcript that goes on to be inserted, with the
+    /// trimmed text, the audio length in seconds and the transcription time in
+    /// milliseconds. Called whether or not the paste then succeeds.
+    /// Text, audio seconds, milliseconds, and the path of the model file
+    /// that produced it.
+    var onTranscript: ((String, Double, Double, String?) -> Void)?
 
     init(engine: TranscriptionEngine, settings: SettingsStore = .shared) {
         self.engine = engine
@@ -121,9 +130,10 @@ final class DictationController {
             Task {
                 let started = ContinuousClock.now
                 do {
-                    let text = try await engine.transcribe(pcm)
+                    let (text, modelPath) = try await engine.transcribeNamingModel(pcm)
                     let ms = (ContinuousClock.now - started) / .milliseconds(1)
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
+                    lastMeasure = (session, seconds, ms, modelPath)
                     send(.transcriptReady(session: session, text: text))
                     if machine.state == .idle { pill.hide() }
                 } catch {
@@ -133,9 +143,18 @@ final class DictationController {
 
         case let .insert(session, text):
             pill.hide()
+            let measure = lastMeasure?.session == session ? lastMeasure : nil
+            lastMeasure = nil
             let start = focusAtKeyDown
             Task {
-                let outcome = await inserter.insert(text, startedIn: start)
+                // Record as soon as the text is accepted, not after the clipboard
+                // restore wait, so a Clear History in that wait stays cleared.
+                // Text refused for a password field or secure input is never
+                // kept anywhere, including the history.
+                let outcome = await inserter.insert(text, startedIn: start) { [weak self] in
+                    guard let measure else { return }
+                    self?.onTranscript?(text, measure.seconds, measure.ms, measure.modelPath)
+                }
                 switch outcome {
                 case .pasted: break
                 case let .leftOnClipboard(reason): pill.flash(reason)

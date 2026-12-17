@@ -38,8 +38,15 @@ final class TranscriptionEngine: @unchecked Sendable {
 
     /// Transcribe 16 kHz mono float samples.
     func transcribe(_ pcm: [Float], language: String = "en") async throws -> String {
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String, Error>) in
+        try await transcribeNamingModel(pcm, language: language).text
+    }
+
+    /// Transcribe, and report the model file that actually ran. It is read on
+    /// the engine queue, so a model load queued around it can't confuse it.
+    func transcribeNamingModel(_ pcm: [Float], language: String = "en") async throws -> (text: String, modelPath: String?) {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(text: String, modelPath: String?), Error>) in
             queue.async {
+                let path = self.pathLock.withLock { self._loadedPath }
                 guard let session = self.session, let model = self.model else {
                     cont.resume(throwing: EngineError.noModel)
                     return
@@ -51,7 +58,7 @@ final class TranscriptionEngine: @unchecked Sendable {
                         options.transcriptStyle = .clean
                     }
                     let transcript = try session.run(pcm, options: options)
-                    cont.resume(returning: transcript.text)
+                    cont.resume(returning: (transcript.text, path))
                 } catch {
                     cont.resume(throwing: error)
                 }

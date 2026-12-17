@@ -13,9 +13,10 @@ import ServiceManagement
 @MainActor
 final class AppModelBinder {
     let model: AppModel
-    private let models: ModelManager
-    private let radar: RadarService
-    private let controller: DictationController
+    // Internal, not private, so the extension files below can use them.
+    let models: ModelManager
+    let radar: RadarService
+    let controller: DictationController
     private var activationObserver: NSObjectProtocol?
 
     private enum SystemSettingsURL {
@@ -31,6 +32,8 @@ final class AppModelBinder {
         self.controller = controller
         chainCallbacks()
         bindActions()
+        bindLeaderboard()
+        bindHistory()
         // Permissions change in System Settings; re-read them when the user comes back.
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
@@ -46,6 +49,7 @@ final class AppModelBinder {
     func refreshAll() {
         updateModels()
         updateRadar()
+        updateLeaderboard()
         refreshSystemState()
     }
 
@@ -55,12 +59,14 @@ final class AppModelBinder {
             modelsChanged?()
             self?.updateModels()
             self?.updateRadar() // the active model changes what the radar suggests
+            self?.updateLeaderboard()
         }
         let radarChanged = radar.onChange
         radar.onChange = { [weak self] in
             radarChanged?()
             self?.updateRadar()
             self?.updateModels() // a new manifest brings new WER figures
+            self?.updateLeaderboard()
         }
         let timing = controller.onTiming
         controller.onTiming = { [weak self] line in
