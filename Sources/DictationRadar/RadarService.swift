@@ -1,0 +1,168 @@
+import AppKit
+import DictationCore
+
+/// Keeps the radar manifest fresh and decides whether to show an upgrade.
+///
+/// The app ships radar/v1.json. It refreshes from `DRRadarURL` (Info.plist)
+/// with If-None-Match, caches the result, and falls back to the bundled copy
+/// whenever the fetch fails, e.g. offline or while the repo is private.
+@MainActor
+final class RadarService: NSObject {
+    private let models: ModelManager
+    private var pacer: AlertPacer
+    private var manifest: RadarManifest?
+    private var lastChecked: Date?
+    private var timer: Timer?
+    private(set) var shown: RadarCandidate?
+    private(set) var waitingCount = 0
+
+    /// Called when the menu should be redrawn.
+    var onChange: (() -> Void)?
+    /// Called when the user picks "Download and Test".
+    var onTry: ((RadarCandidate) -> Void)?
+
+    private static var dir: URL { ModelLocator.supportDirectory.appendingPathComponent("Radar", isDirectory: true) }
+    private static var cacheURL: URL { dir.appendingPathComponent("v1.json") }
+    private static var etagURL: URL { dir.appendingPathComponent("v1.etag") }
+    private static var pacerURL: URL { dir.appendingPathComponent("alerts.json") }
+
+    /// Demo mode skips the 48 h hold and 14-day cooldown so the alert can be seen on day one.
+    static var demo: Bool {
+        ProcessInfo.processInfo.environment["DICTATION_RADAR_DEMO"] == "1"
+            || UserDefaults.standard.bool(forKey: "RadarDemo")
+    }
+
+    init(models: ModelManager) {
+        self.models = models
+        let saved = (try? Data(contentsOf: Self.pacerURL)).flatMap { try? JSONDecoder().decode(AlertPacer.State.self, from: $0) }
+        self.pacer = AlertPacer(state: saved ?? .init())
+        super.init()
+        try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
+    }
+
+    func start() {
+        reloadManifest()
+        Task { await refresh() }
+        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.refresh() }
+        }
+    }
+
+    // MARK: Manifest
+
+    private func reloadManifest() {
+        let bundled = Bundle.main.url(forResource: "radar-v1", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+            ?? (try? Data(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("radar/v1.json")))
+        manifest = ManifestSource.choose(bundled: bundled, fetched: try? Data(contentsOf: Self.cacheURL))
+        evaluate()
+    }
+
+    private var refreshURL: URL? {
+        (Bundle.main.object(forInfoDictionaryKey: "DRRadarURL") as? String).flatMap(URL.init(string:))
+    }
+
+    func refresh() async {
+        defer { lastChecked = Date(); onChange?() }
+        guard let url = refreshURL else { return }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        if let etag = try? String(contentsOf: Self.etagURL, encoding: .utf8), !etag.isEmpty {
+            request.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse else { return }
+        if http.statusCode == 304 { return }
+        guard http.statusCode == 200, ManifestSource.choose(bundled: nil, fetched: data) != nil else {
+            NSLog("DictationRadar radar refresh: HTTP %d, keeping the current manifest", http.statusCode)
+            return
+        }
+        try? data.write(to: Self.cacheURL, options: .atomic)
+        if let etag = http.value(forHTTPHeaderField: "ETag") {
+            try? etag.write(to: Self.etagURL, atomically: true, encoding: .utf8)
+        }
+        reloadManifest()
+    }
+
+    // MARK: Evaluation
+
+    /// Re-run the scorer and pacer, e.g. after the active model changes.
+    func evaluate() {
+        guard let manifest, let active = models.activeModel else {
+            shown = nil
+            onChange?()
+            return
+        }
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id)
+        waitingCount = result.waitingOnRuntime.count
+        // The cooldown limits new alerts. One already showing stays while it still qualifies.
+        let stillValid = shown.flatMap { s in result.upgrades.first { AlertPacer.key($0) == AlertPacer.key(s) } }
+        let fresh = pacer.candidateToShow(from: result.upgrades, now: Date(), demo: Self.demo)
+        let next = stillValid ?? fresh
+        if let next, stillValid == nil {
+            pacer.markShown(next, now: Date())
+            NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
+        }
+        shown = next
+        savePacer()
+        onChange?()
+    }
+
+    private func savePacer() {
+        if let data = try? JSONEncoder().encode(pacer.state) { try? data.write(to: Self.pacerURL, options: .atomic) }
+    }
+
+    // MARK: Menu
+
+    var statusLine: String {
+        guard let manifest else { return "Radar: no leaderboard data" }
+        let checked = lastChecked.map { "checked " + RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: Date()) } ?? "not checked yet"
+        return "Radar: leaderboard v\(manifest.source.leaderboardVersion), \(checked)"
+    }
+
+    /// The top-of-menu item for a suggested upgrade, or nil when there is none.
+    func alertItem() -> NSMenuItem? {
+        guard let c = shown, let active = models.activeModel else { return nil }
+        let size = ByteCountFormatter.string(fromByteCount: c.model.bytes, countStyle: .file)
+        let item = NSMenuItem(title: "Better model available: \(c.model.displayName)", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "arrow.up.circle", accessibilityDescription: nil)
+        let sub = NSMenu()
+        let detail = String(format: "%.2f points lower average WER than %@ (%d of %d test sets better). %@ download.",
+                            c.gain, active.displayName, c.setWins, c.setCount, size)
+        let info = NSMenuItem(title: detail, action: nil, keyEquivalent: "")
+        info.isEnabled = false
+        sub.addItem(info)
+        let source = NSMenuItem(title: "Reference scores from the Open ASR Leaderboard, not measured on this Mac.", action: nil, keyEquivalent: "")
+        source.isEnabled = false
+        sub.addItem(source)
+        sub.addItem(.separator())
+        for (title, action) in [("Download and Test…", #selector(tryCandidate)),
+                                ("Remind Me in a Week", #selector(snooze)),
+                                ("Don't Suggest This Model", #selector(dismiss))] {
+            let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            i.target = self
+            sub.addItem(i)
+        }
+        item.submenu = sub
+        return item
+    }
+
+    @objc private func tryCandidate() {
+        guard let c = shown else { return }
+        onTry?(c)
+    }
+
+    @objc private func snooze() {
+        guard let c = shown else { return }
+        pacer.snooze(c, until: Date().addingTimeInterval(7 * 24 * 3600))
+        shown = nil
+        savePacer()
+        onChange?()
+    }
+
+    @objc private func dismiss() {
+        guard let c = shown else { return }
+        pacer.dismiss(c)
+        shown = nil
+        savePacer()
+        onChange?()
+    }
+}
