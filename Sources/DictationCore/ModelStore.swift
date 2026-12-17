@@ -12,6 +12,8 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
     case sizeMismatch(expected: Int64, actual: Int64)
     case notInstalled(String)
     case nothingToRevert
+    case isActive(String)
+    case changedOnDisk(String)
 
     public var errorDescription: String? {
         switch self {
@@ -19,6 +21,8 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
         case .sizeMismatch: "The download was the wrong size. Nothing was installed."
         case let .notInstalled(id): "\(id) is not installed."
         case .nothingToRevert: "There is no previous model to go back to."
+        case let .isActive(id): "\(id) is the active model. Switch to another model before deleting it."
+        case let .changedOnDisk(id): "The file for \(id) changed since it was checked, so it was not deleted. Use Show in Finder to remove it."
         }
     }
 }
@@ -145,6 +149,32 @@ public final class ModelStore: @unchecked Sendable {
         try update { s in
             s.activeID = activeID
             s.previousID = previousID
+        }
+    }
+
+    /// Delete a model's file and forget its verified record, as one step under
+    /// the selection lock. The active model can't be removed. If it was the
+    /// previous model, there is nothing left to revert to.
+    public func remove(_ model: CatalogModel) throws {
+        try update { s in
+            guard s.activeID != model.id else { throw ModelStoreError.isActive(model.id) }
+            let url = fileURL(for: model)
+            if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) {
+                // Only delete the exact file that was verified: never a folder,
+                // a link or a file that was swapped in since.
+                guard attributes[.type] as? FileAttributeType == .typeRegular,
+                      let recorded = s.verified[model.id],
+                      VerifiedFile.current(at: url, sha256: model.sha256) == recorded else {
+                    throw ModelStoreError.changedOnDisk(model.id)
+                }
+                // unlink removes one file and fails on a folder, so a folder
+                // swapped in after the check is never deleted recursively.
+                guard unlink(url.path) == 0 || errno == ENOENT else {
+                    throw ModelStoreError.changedOnDisk(model.id)
+                }
+            }
+            s.verified[model.id] = nil
+            if s.previousID == model.id { s.previousID = nil }
         }
     }
 

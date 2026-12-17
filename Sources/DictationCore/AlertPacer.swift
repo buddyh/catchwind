@@ -44,6 +44,15 @@ public struct AlertPacer: Sendable {
         "\(candidate.model.id)@\(candidate.model.revision)"
     }
 
+    /// The model ID part of a key, "<model id>@<revision>".
+    public static func modelID(fromKey key: String) -> String {
+        guard let at = key.lastIndex(of: "@") else { return key }
+        return String(key[..<at])
+    }
+
+    /// Keys the user said not to suggest again, sorted for display.
+    public var dismissedKeys: [String] { state.dismissed.sorted() }
+
     /// Record which candidates qualify now, and return the one to show, if any.
     /// `demo` skips the hold and the cooldown so the alert can be shown on day one.
     public mutating func candidateToShow(from upgrades: [RadarCandidate], now: Date, demo: Bool = false) -> RadarCandidate? {
@@ -85,6 +94,12 @@ public struct AlertPacer: Sendable {
         let key = Self.key(candidate)
         state.snoozedUntil[key] = until
         if state.shownKey == key { state.shownKey = nil }
+    }
+
+    /// Undo a dismiss. The candidate may alert again on the next evaluation,
+    /// under the usual hold and cooldown.
+    public mutating func restore(key: String) {
+        state.dismissed.remove(key)
     }
 
     public mutating func dismiss(_ candidate: RadarCandidate) {

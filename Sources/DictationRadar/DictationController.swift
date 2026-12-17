@@ -8,8 +8,9 @@ final class DictationController {
     private var machine = DictationStateMachine()
     private let hotkey = HotkeyMonitor()
     private let recorder = AudioRecorder()
-    private let inserter = TextInserter()
+    private let inserter: TextInserter
     private let pill = RecordingPill()
+    private let settings: SettingsStore
     let engine: TranscriptionEngine
 
     private var focusAtKeyDown: FocusSnapshot?
@@ -19,25 +20,68 @@ final class DictationController {
     /// Called with a timing line after each transcription (for the menu and logs).
     var onTiming: ((String) -> Void)?
 
-    init(engine: TranscriptionEngine) {
+    init(engine: TranscriptionEngine, settings: SettingsStore = .shared) {
         self.engine = engine
+        self.settings = settings
+        self.inserter = TextInserter(settings: settings)
         hotkey.onPress = { [weak self] in self?.send(.hotkeyDown) }
         hotkey.onRelease = { [weak self] held in self?.send(.hotkeyUp(heldFor: held)) }
         hotkey.onCancel = { [weak self] in self?.send(.cancel) }
         hotkey.isDictating = { [weak self] in self?.machine.state != .idle }
+        hotkey.isRecording = { [weak self] in
+            if case .recording = self?.machine.state { return true }
+            return false
+        }
+        applySettings()
+    }
+
+    /// Pick up the chosen hotkey and mode. A recording in progress is
+    /// discarded when the key or mode changes, since its release would never come.
+    func applySettings() {
+        let choice = settings.hotkey, mode = settings.hotkeyMode
+        guard choice != hotkey.choice || mode != hotkey.mode else { return }
+        hotkey.configure(choice: choice, mode: mode)
+        if case .recording = machine.state { send(.cancel) }
     }
 
     @discardableResult
     func startHotkey() -> Bool { hotkey.start() }
 
-    /// Show a short message in the pill.
-    func flash(_ message: String) { pill.flash(message) }
+    /// Messages that arrived while dictating, shown once dictation ends.
+    private var pendingFlashes: [String] = []
+    private var pendingTask: Task<Void, Never>?
+
+    /// Show a short message in the pill. While dictating, the pill shows the
+    /// recording state instead, and the message waits until dictation ends.
+    func flash(_ message: String) {
+        if machine.state == .idle, pendingFlashes.isEmpty {
+            pill.flash(message)
+        } else {
+            pendingFlashes.append(message)
+            if machine.state == .idle { schedulePendingFlashes() }
+        }
+    }
+
+    /// Show waiting messages after the pill has had time to show dictation's
+    /// own result (an error or a clipboard notice), and only while idle.
+    private func schedulePendingFlashes() {
+        guard !pendingFlashes.isEmpty, pendingTask == nil else { return }
+        pendingTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self else { return }
+            self.pendingTask = nil
+            guard self.machine.state == .idle, !self.pendingFlashes.isEmpty else { return }
+            self.pill.flash(self.pendingFlashes.joined(separator: "\n"), seconds: 4)
+            self.pendingFlashes.removeAll()
+        }
+    }
 
     private func send(_ event: DictationStateMachine.Event) {
         let effect = machine.handle(event)
         onStateChange?(machine.state)
         if event == .cancel { pill.hide() }
         perform(effect)
+        if machine.state == .idle { schedulePendingFlashes() }
     }
 
     private func perform(_ effect: DictationStateMachine.Effect) {
@@ -48,6 +92,7 @@ final class DictationController {
         case .startRecording:
             guard engine.loadedPath != nil else {
                 machine.handle(.cancel)
+                onStateChange?(machine.state)
                 pill.flash("No model loaded")
                 return
             }

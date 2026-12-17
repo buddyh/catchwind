@@ -9,13 +9,33 @@ import DictationCore
 @MainActor
 final class RadarService: NSObject {
     private let models: ModelManager
+    private let settings: SettingsStore
     private var pacer: AlertPacer
     private var manifest: RadarManifest?
-    private var lastChecked: Date?
-    private var lastRefreshOK = false
+    private(set) var lastChecked: Date?
+    private(set) var lastRefreshOK = false
+    /// True while a refresh is in flight.
+    private(set) var checking = false {
+        didSet { if checking != oldValue { onChange?() } }
+    }
     private var timer: Timer?
+    /// The upgrade on screen. Always nil while upgrade alerts are off in Settings.
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
+
+    var leaderboardVersion: String? { manifest?.source.leaderboardVersion }
+    /// Keys ("<model id>@<revision>") the user said not to suggest again.
+    var dismissedKeys: [String] { pacer.dismissedKeys }
+
+    /// Leaderboard average WER for a runtime model ID, when the manifest has it.
+    func averageWER(forRuntimeID id: String) -> Double? {
+        manifest?.entry(runtimeID: id)?.averageWER
+    }
+
+    /// The manifest's name for a runtime model ID, for models the catalog doesn't list.
+    func displayName(forRuntimeID id: String) -> String? {
+        manifest?.entry(runtimeID: id)?.runtime?.displayName
+    }
 
     /// Called when the menu should be redrawn.
     var onChange: (() -> Void)?
@@ -33,8 +53,9 @@ final class RadarService: NSObject {
             || UserDefaults.standard.bool(forKey: "RadarDemo")
     }
 
-    init(models: ModelManager) {
+    init(models: ModelManager, settings: SettingsStore = .shared) {
         self.models = models
+        self.settings = settings
         let saved = (try? Data(contentsOf: Self.pacerURL)).flatMap { try? JSONDecoder().decode(AlertPacer.State.self, from: $0) }
         self.pacer = AlertPacer(state: saved ?? .init())
         super.init()
@@ -43,9 +64,20 @@ final class RadarService: NSObject {
 
     func start() {
         reloadManifest()
-        Task { await refresh() }
+        checkNow()
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.refresh() }
+            Task { @MainActor in self?.checkNow() }
+        }
+    }
+
+    /// Refresh the manifest now, with `checking` true until it ends. Does
+    /// nothing while a check is already running.
+    func checkNow() {
+        guard !checking else { return }
+        checking = true
+        Task {
+            await refresh()
+            checking = false
         }
     }
 
@@ -100,6 +132,13 @@ final class RadarService: NSObject {
 
     /// Re-run the scorer and pacer, e.g. after the active model changes.
     func evaluate() {
+        // During a switch the selection is provisional and may roll back.
+        // ModelManager calls onChange when it ends, which evaluates again.
+        guard !models.isBusy else {
+            // Still honor turning alerts off right away; the full evaluation follows.
+            if !settings.upgradeAlerts, shown != nil { shown = nil; onChange?() }
+            return
+        }
         guard let manifest, let active = models.activeModel else {
             shown = nil
             onChange?()
@@ -114,8 +153,11 @@ final class RadarService: NSObject {
         if let next, pacer.state.shownKey != AlertPacer.key(next) {
             NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
         }
-        if let next { pacer.markShown(next, now: Date()) }
-        shown = next
+        // With alerts off, keep tracking candidates but put nothing on screen,
+        // so no cooldown is spent on an alert the user never saw.
+        let visible = settings.upgradeAlerts ? next : nil
+        if let visible { pacer.markShown(visible, now: Date()) }
+        shown = visible
         if pacer.state != before { savePacer() }
         onChange?()
     }
@@ -171,12 +213,20 @@ final class RadarService: NSObject {
         return item
     }
 
-    @objc private func tryCandidate() {
+    @objc private func tryCandidate() { tryShown() }
+    @objc private func snooze() { snoozeShown() }
+    @objc private func dismiss() { dismissShown() }
+
+    // MARK: Actions on the current suggestion
+
+    /// "Download and Test" the suggestion on screen.
+    func tryShown() {
         guard let c = shown else { return }
         onTry?(c)
     }
 
-    @objc private func snooze() {
+    /// Hide the suggestion for a week.
+    func snoozeShown() {
         guard let c = shown else { return }
         pacer.snooze(c, until: Date().addingTimeInterval(7 * 24 * 3600))
         shown = nil
@@ -184,11 +234,19 @@ final class RadarService: NSObject {
         onChange?()
     }
 
-    @objc private func dismiss() {
+    /// Never suggest this model revision again (until restored).
+    func dismissShown() {
         guard let c = shown else { return }
         pacer.dismiss(c)
         shown = nil
         savePacer()
         onChange?()
+    }
+
+    /// Undo "Don't Suggest This Model" for a key from `dismissedKeys`.
+    func restore(key: String) {
+        pacer.restore(key: key)
+        savePacer()
+        evaluate()
     }
 }

@@ -4,12 +4,15 @@ import ApplicationServices
 import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let engine = TranscriptionEngine()
+    private let settings = SettingsStore.shared
+    private lazy var appModel = AppModel(settings: settings)
     private var controller: DictationController!
     private var models: ModelManager?
     private var radar: RadarService?
+    private var binder: AppModelBinder?
     private let radarLine = NSMenuItem(title: "Radar: starting…", action: nil, keyEquivalent: "")
     private var alertItem: NSMenuItem?
     private let modelsItem = NSMenuItem(title: "Models", action: nil, keyEquivalent: "")
@@ -37,14 +40,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(loginItem)
         renderLoginItem()
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Quit Dictation Radar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         statusItem.menu = menu
 
-        controller = DictationController(engine: engine)
+        controller = DictationController(engine: engine, settings: settings)
         controller.onStateChange = { [weak self] state in self?.render(state) }
         controller.onTiming = { [weak self] line in
             self?.timingLine.title = "Last: \(line)"
             NSLog("DictationRadar timing: %@", line)
+        }
+
+        let settingsChanged = settings.onChange
+        settings.onChange = { [weak self] in
+            settingsChanged?()
+            self?.settingsChanged()
         }
 
         requestMicrophone()
@@ -52,13 +63,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setUpModels()
     }
 
+    /// Apply a change made in the Settings window to the running parts.
+    private func settingsChanged() {
+        controller.applySettings()
+        radar?.evaluate() // upgrade alerts may have been turned on or off
+        render(lastState)
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        renderLoginItem() // Settings or System Settings may have changed it
+    }
+
     private var lastState: DictationCoreState = .idle
 
     private func render(_ state: DictationCoreState) {
         lastState = state
         switch state {
-        case .idle: statusLine.title = hotkeyRunning ? "Ready: hold Right Option to dictate" : "Needs Accessibility access"
-        case .recording: statusLine.title = "Listening…"
+        case .idle: statusLine.title = hotkeyRunning ? readyLine : "Needs Accessibility access"
+        case .recording:
+            statusLine.title = settings.hotkeyMode == .toggle ? "Listening… press \(settings.hotkey.displayName) to stop" : "Listening…"
         case .transcribing: statusLine.title = "Transcribing…"
         case .inserting: statusLine.title = "Inserting…"
         }
@@ -74,9 +97,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Dictation Radar")
     }
 
+    private var readyLine: String {
+        let key = settings.hotkey.displayName
+        switch settings.hotkeyMode {
+        case .hold: return "Ready: hold \(key) to dictate"
+        case .toggle: return "Ready: press \(key) to start and stop dictating"
+        }
+    }
+
     private func setUpModels() {
         guard let catalog = ModelLocator.loadCatalog() else {
             modelLine.title = "Model catalog missing"
+            showSettingsOnFirstLaunch()
             return
         }
         let manager = ModelManager(catalog: catalog, engine: engine)
@@ -94,10 +126,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await TryCandidateFlow.run(candidate, models: manager) { self?.controller.flash($0) } }
         }
         self.radar = radar
+        binder = AppModelBinder(model: appModel, models: manager, radar: radar, controller: controller)
         Task {
             await manager.loadActiveAtLaunch()
             radar.start()
+            showSettingsOnFirstLaunch()
         }
+    }
+
+    // MARK: Settings window
+
+    @objc private func openSettings() {
+        binder?.refreshAll()
+        SettingsWindowController.shared.show(model: appModel)
+    }
+
+    private static let settingsShownKey = "SettingsShownOnFirstLaunch"
+
+    /// Open Settings once, the first time the app runs, so the user sees the hotkey and permissions.
+    private func showSettingsOnFirstLaunch() {
+        guard !UserDefaults.standard.bool(forKey: Self.settingsShownKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.settingsShownKey)
+        openSettings()
     }
 
     private func renderRadar() {
@@ -150,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionTimer = nil
         hotkeyRunning = true
         accessibilityItem.isHidden = true
+        binder?.refreshSystemState()
         render(.idle)
     }
 
@@ -173,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("DictationRadar login item: %@", String(describing: error))
         }
         renderLoginItem()
+        binder?.refreshSystemState()
     }
 
     @objc private func openAccessibility() {
