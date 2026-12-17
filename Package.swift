@@ -28,5 +28,6 @@ let package = Package(
         // and later the benchmark radar. Everything here is unit tested.
         .target(name: "DictationCore"),
 
+        .testTarget(name: "DictationCoreTests", dependencies: ["DictationCore"]),
     ]
 )
