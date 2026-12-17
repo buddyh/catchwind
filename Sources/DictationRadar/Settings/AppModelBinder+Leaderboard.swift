@@ -56,9 +56,8 @@ extension AppModelBinder {
 
     private static func availability(of entry: RadarManifest.Entry, active: CatalogModel?,
                                      catalog: RuntimeCatalog) -> AppModel.LeaderboardRow.Availability {
-        if let active, entry.runtime?.id == active.id || entry.leaderboardId == active.leaderboardId {
-            return .inUse
-        }
+        // In use only for the exact file that is active, not another revision.
+        if let active, entry.runtime == active { return .inUse }
         if let runtime = entry.runtime {
             // Only a file this build knows exactly can run; anything else waits for an update.
             return catalog.model(id: runtime.id) == runtime ? .runsHere(modelID: runtime.id) : .needsAppUpdate
