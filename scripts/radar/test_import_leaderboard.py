@@ -158,6 +158,16 @@ class MetadataTests(unittest.TestCase):
                 self.assertIsNone(by_id[name][field])
         self.assertEqual(by_id["CohereLabs/cohere-transcribe-2.0-nano"]["license"], "apache-2.0")
 
+    def test_failed_lookup_only_reuses_safe_metadata_by_repository(self):
+        models = [{"leaderboardId": "org/new"}, {"leaderboardId": "org/known", "rank": 2}]
+        previous = {"models": [{"leaderboardId": "org/known", "rank": 1,
+                                "license": "bad\ud800", "parameters": 42, "released": "2025-12-01"}]}
+        with self.assertLogs("radar", level="WARNING"):
+            imp.enrich_models(models, Mock(side_effect=TimeoutError), previous)
+        self.assertIsNone(models[0]["parameters"])
+        self.assertEqual(models[1], {"leaderboardId": "org/known", "rank": 2, "kind": "open",
+                                     "license": None, "parameters": 42, "released": "2025-12-01"})
+
     def test_exhausted_budget_skips_requests(self):
         fetch = Mock()
         with patch.object(imp, "METADATA_BUDGET", 0), self.assertLogs("radar", level="WARNING"):
@@ -215,6 +225,33 @@ class MainTests(unittest.TestCase):
             first = out.read_text()
             self.assertEqual(self.run_main(FIXTURE, out), 0)
             self.assertEqual(out.read_text(), first)
+
+    def test_lookup_outage_then_recovery_preserves_published_file(self):
+        target = "openai/whisper-large-v3"
+        offline = False
+
+        def fetch(model_id, timeout):
+            if model_id != target:
+                return {"cardData": {"license": "mit"}}
+            if offline:
+                raise TimeoutError("timed out")
+            return {"createdAt": "2025-08-04", "cardData": {"license": "Apache-2.0"},
+                    "safetensors": {"total": 123}}
+
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "published.json"
+            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            original = out.read_bytes()
+            with patch.object(imp, "write_atomic") as write:
+                offline = True
+                with self.assertLogs("radar", level="WARNING") as logs:
+                    self.assertEqual(imp.main(args, fetcher=fetch), 0)
+                self.assertIn(target, " ".join(logs.output))
+                offline = False
+                self.assertEqual(imp.main(args, fetcher=fetch), 0)
+                write.assert_not_called()
+            self.assertEqual(out.read_bytes(), original)
 
     def test_unchanged_metadata_ignores_downloads_and_timestamp(self):
         with tempfile.TemporaryDirectory() as d:

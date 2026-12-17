@@ -245,7 +245,8 @@ def model_metadata(record: dict, model_id: str = "model") -> dict:
     return validated_metadata(model_id, record.get("createdAt"), license_id, total)
 
 
-def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
+def enrich_models(models: list[dict], fetcher: MetadataFetcher | None,
+                  previous: dict | None = None) -> None:
     """Classify every row, sharing one optional lookup per repository."""
     by_id: dict[str, list[dict]] = {}
     for model in models:
@@ -257,6 +258,11 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
     if fetcher is None:
         return
 
+    published = (previous or {}).get("models")
+    prior_by_id = {}
+    if isinstance(published, list):
+        prior_by_id = {m["leaderboardId"]: m for m in published
+                       if isinstance(m, dict) and isinstance(m.get("leaderboardId"), str)}
     deadline = time.monotonic() + METADATA_BUDGET
 
     def lookup(model_id: str) -> dict:
@@ -269,7 +275,9 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
             if isinstance(exc, urllib.error.HTTPError):
                 exc.close()
             log.warning("metadata unavailable for %s: %s", model_id, exc)
-            return {}
+            prior = prior_by_id.get(model_id, {})
+            return validated_metadata(model_id, prior.get("released"), prior.get("license"),
+                                      prior.get("parameters"))
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         for matches, metadata in zip(by_id.values(), pool.map(lookup, by_id)):
@@ -278,14 +286,14 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
 
 
 def build_manifest(config: dict, catalog: dict, now: dt.datetime,
-                   fetcher: MetadataFetcher | None = None) -> dict:
+                   fetcher: MetadataFetcher | None = None, previous: dict | None = None) -> dict:
     headers, data = find_english_table(config)
     version, updated = find_version(config)
     if version is None:
         raise ValidationError("leaderboard version not found")
     rows = parse_rows(headers, data)
     models = join_catalog(rows, catalog)
-    enrich_models(models, fetcher)
+    enrich_models(models, fetcher, previous)
     return {
         "schema": 1,
         "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -331,19 +339,24 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
     try:
         config = json.loads(args.config_file.read_text()) if args.config_file else fetch_config()
         catalog = json.loads(args.catalog.read_text())
+        previous = None
+        if args.out.exists():
+            try:
+                previous = json.loads(args.out.read_text(encoding="utf-8"))
+                if not isinstance(previous, dict):
+                    raise ValueError("expected a manifest object")
+            except ValueError:
+                log.warning("existing manifest is unreadable; replacing it")
+                previous = None
         manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc),
-                                  fetcher=None if args.no_metadata else fetcher)
+                                  fetcher=None if args.no_metadata else fetcher, previous=previous)
     except (ValidationError, KeyError, ValueError, OSError) as exc:
         log.error("not writing %s: %s", args.out, exc)
         return 1
 
-    if args.out.exists():
-        try:
-            if same_content(json.loads(args.out.read_text()), manifest):
-                log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
-                return 0
-        except ValueError:
-            log.warning("existing manifest is unreadable; replacing it")
+    if previous is not None and same_content(previous, manifest):
+        log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
+        return 0
     write_atomic(args.out, manifest)
     log.info("wrote %s: %d models, leaderboard v%s",
              args.out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
