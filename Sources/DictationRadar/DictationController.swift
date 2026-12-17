@@ -14,11 +14,18 @@ final class DictationController {
     let engine: TranscriptionEngine
 
     private var focusAtKeyDown: FocusSnapshot?
+    /// Audio length and transcription time of the latest transcript, kept
+    /// until its session reaches the insert step.
+    private var lastMeasure: (session: UInt64, seconds: Double, ms: Double)?
 
     /// Called after every state change, so the menu can show what's happening.
     var onStateChange: ((DictationStateMachine.State) -> Void)?
     /// Called with a timing line after each transcription (for the menu and logs).
     var onTiming: ((String) -> Void)?
+    /// Called once per transcript that goes on to be inserted, with the
+    /// trimmed text, the audio length in seconds and the transcription time in
+    /// milliseconds. Called whether or not the paste then succeeds.
+    var onTranscript: ((String, Double, Double) -> Void)?
 
     init(engine: TranscriptionEngine, settings: SettingsStore = .shared) {
         self.engine = engine
@@ -124,6 +131,7 @@ final class DictationController {
                     let text = try await engine.transcribe(pcm)
                     let ms = (ContinuousClock.now - started) / .milliseconds(1)
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
+                    lastMeasure = (session, seconds, ms)
                     send(.transcriptReady(session: session, text: text))
                     if machine.state == .idle { pill.hide() }
                 } catch {
@@ -133,6 +141,10 @@ final class DictationController {
 
         case let .insert(session, text):
             pill.hide()
+            if let measure = lastMeasure, measure.session == session {
+                lastMeasure = nil
+                onTranscript?(text, measure.seconds, measure.ms)
+            }
             let start = focusAtKeyDown
             Task {
                 let outcome = await inserter.insert(text, startedIn: start)
