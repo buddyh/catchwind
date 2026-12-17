@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T19:56:37Z",
+  "generatedAt": "2026-12-17T19:57:31Z",
   "source": {
     "name": "Open ASR Leaderboard",
     "space": "hf-audio/open_asr_leaderboard",
@@ -45,6 +45,7 @@
         "private_scripted": 2.56,
         "private_conversational": 11.98
       },
+      "name": "yoob/yoob-asr-pro-v1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -67,6 +68,7 @@
         "private_scripted": 2.37,
         "private_conversational": 11.63
       },
+      "name": "oruk/oruk-flagship",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -89,6 +91,7 @@
         "private_scripted": 2.87,
         "private_conversational": 11.67
       },
+      "name": "zoom/scribe_v2.1_pro",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -111,6 +114,7 @@
         "private_scripted": 2.2,
         "private_conversational": 11.6
       },
+      "name": "SperoAI/odesa-1-pro",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -133,6 +137,7 @@
         "private_scripted": 2.38,
         "private_conversational": 11.61
       },
+      "name": "CohereLabs/cohere-transcribe-2.0",
       "runtime": {
         "id": "cohere-transcribe-2.0",
         "leaderboardId": "CohereLabs/cohere-transcribe-2.0",
@@ -183,6 +188,7 @@
         "private_scripted": 2.47,
         "private_conversational": 11.75
       },
+      "name": "ishiki-labs/ishiki-asr-1.0",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-22",
@@ -205,6 +211,7 @@
         "private_scripted": 2.56,
         "private_conversational": 11.55
       },
+      "name": "eesi-ai/nur-v1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -227,6 +234,7 @@
         "private_scripted": 3.08,
         "private_conversational": 11.79
       },
+      "name": "OtterAI/speech-v3.1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -249,6 +257,7 @@
         "private_scripted": 2.67,
         "private_conversational": 11.83
       },
+      "name": "AISpeech/aispeech-ASR-1206-hf",
       "runtime": null,
       "kind": "open",
       "released": "2026-12-07",
@@ -271,6 +280,7 @@
         "private_scripted": 2.7,
         "private_conversational": 12.01
       },
+      "name": "p99lab/audrey-1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -293,6 +303,7 @@
         "private_scripted": 2.25,
         "private_conversational": 12.14
       },
+      "name": "Sonaflow/bessel-consensus3-r1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -315,6 +326,7 @@
         "private_scripted": 2.99,
         "private_conversational": 11.89
       },
+      "name": "assemblyai/assemblyai-stt-3-7",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -337,6 +349,7 @@
         "private_scripted": 2.82,
         "private_conversational": 12.05
       },
+      "name": "Banafo/KrokoMusci",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-27",
@@ -359,6 +372,7 @@
         "private_scripted": 2.17,
         "private_conversational": 13.21
       },
+      "name": "microsoft/azure-speech-09-2026",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -381,6 +395,7 @@
         "private_scripted": 2.84,
         "private_conversational": 12.19
       },
+      "name": "oruk/oruk-fourier-2b",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-20",
@@ -403,6 +418,7 @@
         "private_scripted": 2.81,
         "private_conversational": 12.25
       },
+      "name": "SperoAI/odesa-1-mini",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-29",
@@ -425,6 +441,7 @@
         "private_scripted": 2.5,
         "private_conversational": 12.02
       },
+      "name": "modulate/velma-2-stt-batch",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -447,6 +464,7 @@
         "private_scripted": 3.79,
         "private_conversational": 12.31
       },
+      "name": "TheStageAI/thewhisper-large-v3-turbo",
       "runtime": null,
       "kind": "open",
       "released": "2025-10-27",
@@ -469,6 +487,7 @@
         "private_scripted": 2.8,
         "private_conversational": 12.61
       },
+      "name": "opusclip/steno-v1-preview",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -491,6 +510,7 @@
         "private_scripted": 2.96,
         "private_conversational": 12.32
       },
+      "name": "Musci-research/Musci-ASR-qwen-1019-hf",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-27",
@@ -513,6 +533,7 @@
         "private_scripted": 3.1,
         "private_conversational": 12.26
       },
+      "name": "CohereLabs/cohere-transcribe-2.0-nano",
       "runtime": {
         "id": "cohere-transcribe-2.0-nano",
         "leaderboardId": "CohereLabs/cohere-transcribe-2.0-nano",
@@ -563,6 +584,7 @@
         "private_scripted": 2.87,
         "private_conversational": 12.28
       },
+      "name": "SperoAI/odesa-1-fast",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-29",
@@ -585,6 +607,7 @@
         "private_scripted": 3.04,
         "private_conversational": 12.78
       },
+      "name": "mistral/voxtral-small-transcribe-3",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -607,6 +630,7 @@
         "private_scripted": 3.45,
         "private_conversational": 12.57
       },
+      "name": "OpenWhispr/ribbon-1",
       "runtime": null,
       "kind": "open",
       "released": "2026-12-07",
@@ -629,6 +653,7 @@
         "private_scripted": 3.18,
         "private_conversational": 13.02
       },
+      "name": "mistral/voxtral-mini-transcribe-3",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -651,6 +676,7 @@
         "private_scripted": 3.03,
         "private_conversational": 12.77
       },
+      "name": "elevenlabs/scribe_v2",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -673,6 +699,7 @@
         "private_scripted": 2.82,
         "private_conversational": 12.3
       },
+      "name": "reson8/rumble-2",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -695,6 +722,7 @@
         "private_scripted": 3.24,
         "private_conversational": 12.3
       },
+      "name": "salesforce-sovereign-intelligence/SOV-Transcribe-1",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-10",
@@ -717,6 +745,7 @@
         "private_scripted": 3.07,
         "private_conversational": 13.09
       },
+      "name": "HojoAI/Hojo-ASR-V1.5",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-26",
@@ -739,6 +768,7 @@
         "private_scripted": 2.82,
         "private_conversational": 12.19
       },
+      "name": "oruk/orukqwen-asr-1.7b",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-02",
@@ -761,6 +791,7 @@
         "private_scripted": 3.62,
         "private_conversational": 12.69
       },
+      "name": "gabsy/gabsy-ear",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -783,6 +814,7 @@
         "private_scripted": 3.67,
         "private_conversational": 12.8
       },
+      "name": "FluidVoice-Labs/fluid-speech-pro",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-30",
@@ -805,6 +837,7 @@
         "private_scripted": 3.58,
         "private_conversational": 12.89
       },
+      "name": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-FP8",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-12",
@@ -827,6 +860,7 @@
         "private_scripted": 3.58,
         "private_conversational": 13.01
       },
+      "name": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-07",
@@ -849,6 +883,7 @@
         "private_scripted": 2.87,
         "private_conversational": 12.29
       },
+      "name": "Qwen/Qwen3-ASR-1.7B-hf",
       "runtime": null,
       "kind": "open",
       "released": "2026-06-26",
@@ -871,6 +906,7 @@
         "private_scripted": 3.62,
         "private_conversational": 13.03
       },
+      "name": "moondream/parakeet-ultra",
       "runtime": {
         "id": "parakeet-ultra",
         "leaderboardId": "moondream/parakeet-ultra",
@@ -908,6 +944,7 @@
         "private_scripted": 3.59,
         "private_conversational": 13.76
       },
+      "name": "smallestai/pulse",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -930,6 +967,7 @@
         "private_scripted": 3.91,
         "private_conversational": 13.52
       },
+      "name": "Banafo/Kroko-ASR-XL-EN-Offline (fast-gpu-asr)",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-10",
@@ -952,6 +990,7 @@
         "private_scripted": 3.67,
         "private_conversational": 12.86
       },
+      "name": "gemini/gemini-transcribe-1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -974,6 +1013,7 @@
         "private_scripted": 3.71,
         "private_conversational": 13.14
       },
+      "name": "Reson8/Rumble-2-Flash",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-14",
@@ -996,6 +1036,7 @@
         "private_scripted": 3.16,
         "private_conversational": 14.56
       },
+      "name": "ibm-granite/granite-speech-5.0-2b",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-07",
@@ -1018,6 +1059,7 @@
         "private_scripted": 3.68,
         "private_conversational": 13.06
       },
+      "name": "Edge0/ARK-ASR-0.6B",
       "runtime": null,
       "kind": "open",
       "released": "2026-05-25",
@@ -1040,6 +1082,7 @@
         "private_scripted": 3.24,
         "private_conversational": 13.28
       },
+      "name": "openai/gpt-transcribe",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1062,6 +1105,7 @@
         "private_scripted": 4.0,
         "private_conversational": 13.38
       },
+      "name": "sprag/symphony",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1084,6 +1128,7 @@
         "private_scripted": 3.96,
         "private_conversational": 13.54
       },
+      "name": "speechmatics/melia-1",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1106,6 +1151,7 @@
         "private_scripted": 3.12,
         "private_conversational": 12.57
       },
+      "name": "gladia/solaria-3",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1128,6 +1174,7 @@
         "private_scripted": 4.69,
         "private_conversational": 13.52
       },
+      "name": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
       "runtime": null,
       "kind": "open",
       "released": "2026-05-19",
@@ -1150,6 +1197,7 @@
         "private_scripted": 3.48,
         "private_conversational": 13.62
       },
+      "name": "nvidia/parakeet-tdt-0.6b-v2 (fast-gpu-asr)",
       "runtime": null,
       "kind": "open",
       "released": null,
@@ -1172,6 +1220,7 @@
         "private_scripted": 3.63,
         "private_conversational": 13.7
       },
+      "name": "nvidia/parakeet-tdt-0.6b-v2",
       "runtime": null,
       "kind": "open",
       "released": "2025-04-15",
@@ -1194,6 +1243,7 @@
         "private_scripted": 4.54,
         "private_conversational": 13.4
       },
+      "name": "nvidia/parakeet-tdt-0.6b-v3 (fast-gpu-asr)",
       "runtime": null,
       "kind": "open",
       "released": null,
@@ -1216,6 +1266,7 @@
         "private_scripted": 3.81,
         "private_conversational": 14.14
       },
+      "name": "ibm-granite/granite-speech-5.0-470m-turboctc-nc",
       "runtime": null,
       "kind": "open",
       "released": "2026-08-17",
@@ -1238,6 +1289,7 @@
         "private_scripted": 4.52,
         "private_conversational": 13.07
       },
+      "name": "meta/muse-voice-transcribe",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1260,6 +1312,7 @@
         "private_scripted": 3.16,
         "private_conversational": 15.17
       },
+      "name": "ibm-granite/granite-speech-4.1-2b",
       "runtime": null,
       "kind": "open",
       "released": "2026-04-16",
@@ -1282,6 +1335,7 @@
         "private_scripted": 4.27,
         "private_conversational": 13.53
       },
+      "name": "nvidia/parakeet-tdt-0.6b-v3",
       "runtime": {
         "id": "parakeet-tdt-0.6b-v3",
         "leaderboardId": "nvidia/parakeet-tdt-0.6b-v3",
@@ -1319,6 +1373,7 @@
         "private_scripted": 4.45,
         "private_conversational": 13.74
       },
+      "name": "FermionResearch/Phonon-2.5-English",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-22",
@@ -1341,6 +1396,7 @@
         "private_scripted": 4.26,
         "private_conversational": 14.6
       },
+      "name": "fonada/kapture-v3",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1363,6 +1419,7 @@
         "private_scripted": 3.92,
         "private_conversational": 13.47
       },
+      "name": "Qwen/Qwen3-ASR-0.6B-hf",
       "runtime": null,
       "kind": "open",
       "released": "2026-06-26",
@@ -1385,6 +1442,7 @@
         "private_scripted": 4.45,
         "private_conversational": 13.77
       },
+      "name": "speechmatics/enhanced",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1407,6 +1465,7 @@
         "private_scripted": 4.45,
         "private_conversational": 13.77
       },
+      "name": "FermionResearch/Phonon-2.5",
       "runtime": null,
       "kind": "open",
       "released": "2026-10-22",
@@ -1429,6 +1488,7 @@
         "private_scripted": 4.21,
         "private_conversational": 15.1
       },
+      "name": "ibm-granite/granite-speech-4.1-2b-nar",
       "runtime": null,
       "kind": "open",
       "released": "2026-03-10",
@@ -1451,6 +1511,7 @@
         "private_scripted": 4.51,
         "private_conversational": 13.61
       },
+      "name": "SpeedAudio261119/SpeedASR-v1-65M",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-19",
@@ -1473,6 +1534,7 @@
         "private_scripted": 4.13,
         "private_conversational": 14.69
       },
+      "name": "ibm-granite/granite-speech-5.0-470m-turboctc",
       "runtime": null,
       "kind": "open",
       "released": "2026-08-04",
@@ -1495,6 +1557,7 @@
         "private_scripted": 3.62,
         "private_conversational": 14.63
       },
+      "name": "ai-sage/GigaAM-Multilingual-v2",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-26",
@@ -1517,6 +1580,7 @@
         "private_scripted": 3.22,
         "private_conversational": 15.46
       },
+      "name": "mistralai/Voxtral-Small-24B-2507",
       "runtime": null,
       "kind": "open",
       "released": "2025-07-01",
@@ -1539,6 +1603,7 @@
         "private_scripted": 4.79,
         "private_conversational": 14.21
       },
+      "name": "nvidia/nemotron-speech-streaming-en-0.6b",
       "runtime": null,
       "kind": "open",
       "released": "2025-12-17",
@@ -1561,6 +1626,7 @@
         "private_scripted": 4.32,
         "private_conversational": 16.7
       },
+      "name": "soundsgoodai/Zipformer-cr-ctc-transducer-XL-290M (fast-gpu-asr, transducer_modified_beam_search)",
       "runtime": null,
       "kind": "open",
       "released": null,
@@ -1583,6 +1649,7 @@
         "private_scripted": 3.6,
         "private_conversational": 15.66
       },
+      "name": "openai/whisper-large-v3",
       "runtime": null,
       "kind": "open",
       "released": "2023-11-07",
@@ -1605,6 +1672,7 @@
         "private_scripted": 3.78,
         "private_conversational": 16.24
       },
+      "name": "mistralai/Voxtral-Mini-3B-2507",
       "runtime": null,
       "kind": "open",
       "released": "2025-07-01",
@@ -1627,6 +1695,7 @@
         "private_scripted": 5.41,
         "private_conversational": 13.85
       },
+      "name": "voxnexusai/VoxNexus-ASR-en-24M-v1",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-27",
@@ -1649,6 +1718,7 @@
         "private_scripted": 4.66,
         "private_conversational": 15.84
       },
+      "name": "nvidia/canary-1b-v2",
       "runtime": null,
       "kind": "open",
       "released": "2025-08-04",
@@ -1671,6 +1741,7 @@
         "private_scripted": 5.02,
         "private_conversational": 16.78
       },
+      "name": "OpenLLM-France/Luciole-8B-Audio-1.0",
       "runtime": null,
       "kind": "open",
       "released": "2026-09-18",
@@ -1693,6 +1764,7 @@
         "private_scripted": 4.06,
         "private_conversational": 15.95
       },
+      "name": "openai/whisper-large-v3-turbo",
       "runtime": null,
       "kind": "open",
       "released": "2024-10-01",
@@ -1715,6 +1787,7 @@
         "private_scripted": 6.98,
         "private_conversational": 17.06
       },
+      "name": "lokutor/conv-2.0",
       "runtime": null,
       "kind": "api",
       "released": null,
@@ -1737,6 +1810,7 @@
         "private_scripted": 6.41,
         "private_conversational": 17.01
       },
+      "name": "espnet/owsm_ctc_v4_1B",
       "runtime": null,
       "kind": "open",
       "released": "2025-01-16",
@@ -1759,6 +1833,7 @@
         "private_scripted": 6.7,
         "private_conversational": 14.99
       },
+      "name": "voxnexusai/VoxNexus-ASR-en-24M-v1-streaming",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-27",
@@ -1781,6 +1856,7 @@
         "private_scripted": 7.55,
         "private_conversational": 16.06
       },
+      "name": "hf-audio/omniasr-llm-7b-v2",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-13",
@@ -1803,6 +1879,7 @@
         "private_scripted": 11.09,
         "private_conversational": 17.17
       },
+      "name": "microsoft/VibeVoice-ASR-HF",
       "runtime": null,
       "kind": "open",
       "released": "2026-03-02",
@@ -1825,6 +1902,7 @@
         "private_scripted": 5.76,
         "private_conversational": 18.64
       },
+      "name": "mistralai/Voxtral-Mini-4B-Realtime-2602",
       "runtime": null,
       "kind": "open",
       "released": "2026-01-21",
@@ -1847,6 +1925,7 @@
         "private_scripted": 6.99,
         "private_conversational": 19.47
       },
+      "name": "soundsgoodai/Zipformer-cr-ctc-transducer-XL-290M (fast-gpu-asr, ctc_greedy_search)",
       "runtime": null,
       "kind": "open",
       "released": null,
@@ -1869,6 +1948,7 @@
         "private_scripted": 7.45,
         "private_conversational": 18.56
       },
+      "name": "futo-org/asr4all-l",
       "runtime": null,
       "kind": "open",
       "released": "2026-08-08",
@@ -1891,6 +1971,7 @@
         "private_scripted": 6.15,
         "private_conversational": 17.41
       },
+      "name": "qvac/TranscribePsy-250M-EU-sub",
       "runtime": null,
       "kind": "open",
       "released": "2026-09-30",
@@ -1913,6 +1994,7 @@
         "private_scripted": 8.7,
         "private_conversational": 20.2
       },
+      "name": "abr-ai/niagara-84m-batch.en",
       "runtime": null,
       "kind": "open",
       "released": "2026-09-12",
@@ -1935,6 +2017,7 @@
         "private_scripted": 7.84,
         "private_conversational": 18.44
       },
+      "name": "nvidia/nemotron-3.5-asr-streaming-0.6b",
       "runtime": null,
       "kind": "open",
       "released": "2026-05-15",
@@ -1957,6 +2040,7 @@
         "private_scripted": 8.88,
         "private_conversational": 21.34
       },
+      "name": "google/gemma-4-E4B-it",
       "runtime": null,
       "kind": "open",
       "released": "2026-03-02",
@@ -1979,6 +2063,7 @@
         "private_scripted": 14.7,
         "private_conversational": 20.76
       },
+      "name": "hf-audio/omniasr-ctc-7b-v2",
       "runtime": null,
       "kind": "open",
       "released": "2026-11-13",
