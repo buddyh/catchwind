@@ -1,0 +1,7 @@
+.build/
+build/
+vendor/
+spike/
+*.xcframework
+*.zip
+.DS_Store
