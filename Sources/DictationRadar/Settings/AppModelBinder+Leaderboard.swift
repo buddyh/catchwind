@@ -6,8 +6,9 @@ extension AppModelBinder {
     func bindLeaderboard() {
         model.openLeaderboardLink = { [weak self] id in
             guard let self else { return }
-            let link = self.model.leaderboard.first { $0.id == id }?.link ?? Self.leaderboardLink(for: id)
-            if let link { NSWorkspace.shared.open(link) }
+            guard let link = self.model.leaderboard.first(where: { $0.id == id })?.link,
+                  ["http", "https"].contains(link.scheme?.lowercased() ?? "") else { return }
+            NSWorkspace.shared.open(link)
         }
     }
 
