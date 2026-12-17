@@ -3,10 +3,9 @@ import DictationCore
 
 typealias DictationCoreState = DictationStateMachine.State
 
-/// Where models live on disk. Phase 3 replaces the fixed default with the
-/// verified model store; for now the app loads the default file if present.
+/// Where the app keeps its files, and where it finds the runtime catalog.
 enum ModelLocator {
-    static let defaultModelFile = "cohere-transcribe-2.0-nano-Q8_0.gguf"
+    static let defaultModelID = "cohere-transcribe-2.0-nano"
 
     static var supportDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -15,12 +14,18 @@ enum ModelLocator {
 
     static var modelsDirectory: URL { supportDirectory.appendingPathComponent("Models", isDirectory: true) }
 
-    static func activeModelURL() -> URL? {
-        if let override = ProcessInfo.processInfo.environment["DICTATION_RADAR_MODEL"],
-           FileManager.default.fileExists(atPath: override) {
-            return URL(fileURLWithPath: override)
+    /// The catalog shipped inside the app bundle. During `swift run`, falls back
+    /// to the repo copy next to the build products.
+    static func loadCatalog() -> RuntimeCatalog? {
+        var candidates: [URL] = []
+        if let url = Bundle.main.url(forResource: "runtime-catalog", withExtension: "json") { candidates.append(url) }
+        if let override = ProcessInfo.processInfo.environment["DICTATION_RADAR_CATALOG"] {
+            candidates.append(URL(fileURLWithPath: override))
         }
-        let url = modelsDirectory.appendingPathComponent(defaultModelFile)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("data/runtime-catalog.json"))
+        for url in candidates {
+            if let data = try? Data(contentsOf: url), let catalog = try? RuntimeCatalog.decode(data) { return catalog }
+        }
+        return nil
     }
 }

@@ -30,6 +30,9 @@ final class DictationController {
     @discardableResult
     func startHotkey() -> Bool { hotkey.start() }
 
+    /// Show a short message in the pill.
+    func flash(_ message: String) { pill.flash(message) }
+
     private func send(_ event: DictationStateMachine.Event) {
         let effect = machine.handle(event)
         onStateChange?(machine.state)
