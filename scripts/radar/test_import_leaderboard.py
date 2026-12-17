@@ -5,6 +5,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).parent))
 import import_leaderboard as imp  # noqa: E402
@@ -70,11 +72,76 @@ class BuildManifestTests(unittest.TestCase):
             imp.build_manifest(FIXTURE, catalog, NOW)
 
 
+class MetadataTests(unittest.TestCase):
+    def test_only_fetches_distinct_repositories(self):
+        models = [{"leaderboardId": name} for name in ("org/model", "https://otter.ai/", "org/model")]
+        fetch = Mock(return_value={
+            "createdAt": "2025-08-04T14:12:00.000Z",
+            "cardData": {"license": "CC-BY-4.0"},
+            "tags": ["license:other"],
+            "safetensors": {"total": 33_697_781_029},
+            "downloads": 123,
+        })
+        imp.enrich_models(models, fetch)
+        fetch.assert_called_once_with("org/model", 10)
+        self.assertEqual(models[0], {
+            "leaderboardId": "org/model", "kind": "open", "released": "2025-08-04",
+            "license": "cc-by-4.0", "parameters": 33_697_781_029,
+        })
+        self.assertEqual(models[2], models[0])
+        self.assertEqual(models[1], {
+            "leaderboardId": "https://otter.ai/", "kind": "api", "released": None,
+            "license": None, "parameters": None,
+        })
+
+    def test_tag_fallback_without_safetensors(self):
+        result = imp.model_metadata({"cardData": None, "tags": ["asr", "license:MIT"]})
+        self.assertEqual(result, {"released": None, "license": "mit", "parameters": None})
+
+    def test_lookup_errors_leave_only_affected_rows_empty(self):
+        missing = HTTPError("nvidia/parakeet-tdt-0.6b-v3", 404, "Not Found", None, None)
+
+        def fetch(model_id, timeout):
+            if model_id == missing.url:
+                raise missing
+            if model_id == "openai/whisper-large-v3":
+                raise TimeoutError("timed out")
+            return {"cardData": {"license": "Apache-2.0"}}
+
+        with self.assertLogs("radar", level="WARNING") as logs:
+            manifest = imp.build_manifest(FIXTURE, CATALOG, NOW, fetcher=fetch)
+        self.assertTrue(missing.closed)
+        self.assertEqual(len(manifest["models"]), 85)
+        by_id = {m["leaderboardId"]: m for m in manifest["models"]}
+        for name in ("nvidia/parakeet-tdt-0.6b-v3", "openai/whisper-large-v3"):
+            self.assertIn(name, "\n".join(logs.output))
+            self.assertEqual(by_id[name]["kind"], "open")
+            for field in ("released", "license", "parameters"):
+                self.assertIsNone(by_id[name][field])
+        self.assertEqual(by_id["CohereLabs/cohere-transcribe-2.0-nano"]["license"], "apache-2.0")
+
+    def test_exhausted_budget_skips_requests(self):
+        fetch = Mock()
+        with patch.object(imp, "METADATA_BUDGET", 0), self.assertLogs("radar", level="WARNING"):
+            imp.enrich_models([{"leaderboardId": "org/model"}], fetch)
+        fetch.assert_not_called()
+
+    def test_invalid_fields_cannot_break_swift_decoding(self):
+        for total in (True, -1, 2**63, "1200", 1.5):
+            result = imp.model_metadata({"createdAt": "bad date", "safetensors": {"total": total}})
+            self.assertIsNone(result["released"])
+            self.assertIsNone(result["parameters"])
+
+
 class MainTests(unittest.TestCase):
     def run_main(self, config, out):
-        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
             json.dump(config, f)
-        return imp.main(["--config-file", f.name, "--out", str(out)])
+            f.flush()
+            fetch = Mock()
+            result = imp.main(["--config-file", f.name, "--out", str(out), "--no-metadata"], fetcher=fetch)
+            fetch.assert_not_called()
+            return result
 
     def test_malformed_input_leaves_existing_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -90,6 +157,22 @@ class MainTests(unittest.TestCase):
             first = out.read_text()
             self.assertEqual(self.run_main(FIXTURE, out), 0)
             self.assertEqual(out.read_text(), first)
+
+    def test_unchanged_metadata_ignores_downloads_and_timestamp(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "v1.json"
+            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            fetch = Mock(return_value={"createdAt": "2025-08-04", "downloads": 5})
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            first = json.loads(out.read_text())
+            self.assertTrue(any(m["released"] == "2025-08-04" for m in first["models"]))
+            self.assertTrue(all("downloads" not in m for m in first["models"]))
+            first["generatedAt"] = "2020-01-01T00:00:00Z"
+            out.write_text(json.dumps(first))
+            fetch.return_value["downloads"] = 10
+            with patch.object(imp, "write_atomic") as write:
+                self.assertEqual(imp.main(args, fetcher=fetch), 0)
+                write.assert_not_called()
 
 
 if __name__ == "__main__":
