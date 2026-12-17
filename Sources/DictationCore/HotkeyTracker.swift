@@ -79,11 +79,18 @@ public struct HotkeyTracker: Sendable {
         self.mode = mode
     }
 
-    /// Switch key or mode. Forgets any press in progress.
-    public mutating func configure(choice: HotkeyChoice, mode: HotkeyMode) {
+    /// After a change of key or mode, the key's state is unknown. Ignore it
+    /// until an event shows its modifier fully released.
+    private var awaitingRelease = false
+
+    /// Switch key or mode. Forgets any press in progress. `currentFlags` is
+    /// the modifier state right now: if the new key's modifier is held, wait
+    /// for it to be released before reacting.
+    public mutating func configure(choice: HotkeyChoice, mode: HotkeyMode, currentFlags: UInt64 = 0) {
         self.choice = choice
         self.mode = mode
         reset()
+        awaitingRelease = currentFlags & choice.genericFlag != 0
     }
 
     public mutating func reset() {
@@ -112,6 +119,11 @@ public struct HotkeyTracker: Sendable {
     /// press then can't start dictation, so it must not arm chord cancelling.
     public mutating func flagsChanged(keyCode: Int64, flags: UInt64, isRecording: Bool,
                                       isDictating: Bool = false, now: Date) -> Action {
+        if awaitingRelease {
+            // Any modifier event counts: the left twin's release has its own key code.
+            if flags & choice.genericFlag == 0 { awaitingRelease = false }
+            return .none
+        }
         guard keyCode == choice.keyCode else { return .none }
         let down = Self.isDown(choice, flags: flags, wasDown: isKeyDown)
         guard down != isKeyDown else { return .none }

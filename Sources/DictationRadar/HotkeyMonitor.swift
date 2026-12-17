@@ -27,7 +27,8 @@ final class HotkeyMonitor {
     /// Use a different key or mode from the next event on.
     func configure(choice: HotkeyChoice, mode: HotkeyMode) {
         guard choice != tracker.choice || mode != tracker.mode else { return }
-        tracker.configure(choice: choice, mode: mode)
+        tracker.configure(choice: choice, mode: mode,
+                          currentFlags: CGEventSource.flagsState(.combinedSessionState).rawValue)
     }
 
     /// Returns false if the tap could not be created (no Accessibility permission).

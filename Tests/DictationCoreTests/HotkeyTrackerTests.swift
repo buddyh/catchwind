@@ -186,3 +186,25 @@ import Testing
         #expect(t.flagsChanged(keyCode: 54, flags: 0, isRecording: false, isDictating: true, now: now) == .none)
     }
 }
+
+@Suite struct HotkeyTrackerReconfigureTests {
+    let now = Date(timeIntervalSince1970: 2_000)
+
+    @Test func genericOnlyKeyboardIgnoresKeysHeldAcrossAReconfigure() {
+        var t = HotkeyTracker(choice: .rightOption, mode: .toggle)
+        t.configure(choice: .rightOption, mode: .hold, currentFlags: ModifierFlags.option)
+        // No device flags: Right Option released while Left Option is held.
+        #expect(t.flagsChanged(keyCode: 61, flags: ModifierFlags.option, isRecording: false, now: now) == .none)
+        // Left Option released.
+        #expect(t.flagsChanged(keyCode: 58, flags: 0, isRecording: false, now: now) == .none)
+        #expect(!t.isKeyDown)
+        // The next real press works.
+        #expect(t.flagsChanged(keyCode: 61, flags: ModifierFlags.option, isRecording: false, now: now) == .press)
+    }
+
+    @Test func pressWorksAfterReconfigureWhenNothingWasHeld() {
+        var t = HotkeyTracker(choice: .rightOption, mode: .hold)
+        t.configure(choice: .fn, mode: .hold, currentFlags: 0)
+        #expect(t.flagsChanged(keyCode: 63, flags: ModifierFlags.secondaryFn, isRecording: false, now: now) == .press)
+    }
+}
