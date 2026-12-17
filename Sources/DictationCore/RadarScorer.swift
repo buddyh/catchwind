@@ -78,7 +78,7 @@ public enum RadarScorer {
         // Round to avoid 7.04 - 6.54 landing a hair under 0.50.
         let roundedGain = (gain * 1000).rounded() / 1000
         guard roundedGain >= policy.minAbsoluteGain,
-              roundedGain >= policy.minRelativeGain * current.averageWER else { return nil }
+              roundedGain >= (policy.minRelativeGain * current.averageWER * 1000).rounded() / 1000 else { return nil }
         let wins = manifest.datasets.filter { scores[$0]! < currentScores[$0]! }.count
         guard wins >= policy.minSetWins else { return nil }
         for set in manifest.guardSets {
