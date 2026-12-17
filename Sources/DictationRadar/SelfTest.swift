@@ -86,6 +86,27 @@ enum SelfTest {
         return 0
     }
 
+    /// `DictationRadar --ab-test <active.gguf> <candidate.gguf>` runs the same
+    /// local timing check the app runs before offering a switch.
+    static func abTest(arguments: [String]) async -> Int32 {
+        guard arguments.count == 2 else {
+            print("usage: DictationRadar --ab-test <active.gguf> <candidate.gguf>")
+            return 2
+        }
+        do {
+            let r = try await ABTester.run(activePath: arguments[0], candidatePath: arguments[1])
+            print(String(format: "short clip median: active %.1f ms, candidate %.1f ms (%+.1f)",
+                         r.active.shortMedian, r.candidate.shortMedian, r.verdict.shortDeltaMs))
+            print(String(format: "long clip median:  active %.1f ms, candidate %.1f ms (%+.1f)",
+                         r.active.longMedian, r.candidate.longMedian, r.verdict.longDeltaMs))
+            print("verdict: \(r.verdict.passes ? "pass" : "fail")")
+            return 0
+        } catch {
+            print("ab-test failed: \(error)")
+            return 1
+        }
+    }
+
     static func loadWav16kMono(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
