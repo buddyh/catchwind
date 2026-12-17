@@ -1,0 +1,113 @@
+import Foundation
+
+/// The deterministic rules for "is there a better model I can switch to?".
+public struct RadarPolicy: Equatable, Sendable {
+    public var language = "en"
+    public var engineVersion = "0.6.0"
+    public var maxBytes: Int64 = 1_073_741_824 // 1 GiB
+    public var allowedLicenses: Set<String> = ["Apache-2.0", "MIT", "CC-BY-4.0"]
+    /// Average WER must drop by at least this many points...
+    public var minAbsoluteGain = 0.50
+    /// ...and by at least this fraction of the current WER.
+    public var minRelativeGain = 0.08
+    /// The candidate must be better on at least this many of the datasets.
+    public var minSetWins = 6
+    /// Noisy and accented sets may not get worse by more than this.
+    public var maxGuardRegression = 0.50
+
+    public init() {}
+}
+
+public struct RadarCandidate: Equatable, Sendable {
+    public var model: CatalogModel
+    public var averageWER: Double
+    /// Points of average WER saved versus the current model.
+    public var gain: Double
+    public var setWins: Int
+    public var setCount: Int
+}
+
+public struct RadarResult: Equatable, Sendable {
+    /// Runnable upgrades that pass every rule, best first, Pareto-filtered on WER and size.
+    public var upgrades: [RadarCandidate]
+    /// Leaderboard IDs that would pass on accuracy but have no runnable artifact yet.
+    public var waitingOnRuntime: [String]
+
+    public static let none = RadarResult(upgrades: [], waitingOnRuntime: [])
+}
+
+public enum RadarScorer {
+    /// Compare every entry against the active model, within one manifest only.
+    public static func evaluate(manifest: RadarManifest, activeRuntimeID: String, policy: RadarPolicy = .init()) -> RadarResult {
+        guard let current = manifest.entry(runtimeID: activeRuntimeID),
+              let currentScores = completeScores(current, sets: manifest.datasets) else { return .none }
+
+        var upgrades: [RadarCandidate] = []
+        var waiting: [String] = []
+        for entry in manifest.models where entry.leaderboardId != current.leaderboardId {
+            guard let scores = completeScores(entry, sets: manifest.datasets),
+                  let (gain, wins) = accuracyWin(scores, over: currentScores, entry: entry, current: current,
+                                                 manifest: manifest, policy: policy) else { continue }
+            guard let model = entry.runtime else {
+                waiting.append(entry.leaderboardId)
+                continue
+            }
+            guard model.languages.contains(policy.language),
+                  policy.allowedLicenses.contains(model.license),
+                  model.bytes <= policy.maxBytes,
+                  versionAtLeast(policy.engineVersion, model.minEngine) else { continue }
+            upgrades.append(RadarCandidate(model: model, averageWER: entry.averageWER, gain: gain,
+                                           setWins: wins, setCount: manifest.datasets.count))
+        }
+        return RadarResult(upgrades: paretoFront(upgrades), waitingOnRuntime: waiting.sorted())
+    }
+
+    private static func completeScores(_ entry: RadarManifest.Entry, sets: [String]) -> [String: Double]? {
+        var out: [String: Double] = [:]
+        for set in sets {
+            guard let value = entry.scores[set] ?? nil else { return nil }
+            out[set] = value
+        }
+        return out
+    }
+
+    private static func accuracyWin(_ scores: [String: Double], over currentScores: [String: Double],
+                                    entry: RadarManifest.Entry, current: RadarManifest.Entry,
+                                    manifest: RadarManifest, policy: RadarPolicy) -> (Double, Int)? {
+        let gain = current.averageWER - entry.averageWER
+        // Round to avoid 7.04 - 6.54 landing a hair under 0.50.
+        let roundedGain = (gain * 1000).rounded() / 1000
+        guard roundedGain >= policy.minAbsoluteGain,
+              roundedGain >= policy.minRelativeGain * current.averageWER else { return nil }
+        let wins = manifest.datasets.filter { scores[$0]! < currentScores[$0]! }.count
+        guard wins >= policy.minSetWins else { return nil }
+        for set in manifest.guardSets {
+            guard let new = scores[set], let old = currentScores[set] else { return nil }
+            if ((new - old) * 1000).rounded() / 1000 > policy.maxGuardRegression { return nil }
+        }
+        return (roundedGain, wins)
+    }
+
+    /// Keep candidates that no other candidate beats on both WER and download size.
+    static func paretoFront(_ candidates: [RadarCandidate]) -> [RadarCandidate] {
+        candidates.filter { c in
+            !candidates.contains { o in
+                o.model.id != c.model.id
+                    && o.averageWER <= c.averageWER && o.model.bytes <= c.model.bytes
+                    && (o.averageWER < c.averageWER || o.model.bytes < c.model.bytes)
+            }
+        }
+        .sorted { ($0.averageWER, $0.model.bytes) < ($1.averageWER, $1.model.bytes) }
+    }
+
+    /// Semantic version compare on dot-separated integers: is `installed` >= `required`?
+    static func versionAtLeast(_ installed: String, _ required: String) -> Bool {
+        let a = installed.split(separator: ".").map { Int($0) ?? 0 }
+        let b = required.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(a.count, b.count) {
+            let x = i < a.count ? a[i] : 0, y = i < b.count ? b[i] : 0
+            if x != y { return x > y }
+        }
+        return true
+    }
+}
