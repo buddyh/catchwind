@@ -47,16 +47,32 @@ final class DictationController {
     @discardableResult
     func startHotkey() -> Bool { hotkey.start() }
 
-    /// A message that arrived while dictating, shown once dictation ends.
-    private var pendingFlash: String?
+    /// Messages that arrived while dictating, shown once dictation ends.
+    private var pendingFlashes: [String] = []
+    private var pendingTask: Task<Void, Never>?
 
     /// Show a short message in the pill. While dictating, the pill shows the
     /// recording state instead, and the message waits until dictation ends.
     func flash(_ message: String) {
-        if machine.state == .idle {
+        if machine.state == .idle, pendingFlashes.isEmpty {
             pill.flash(message)
         } else {
-            pendingFlash = message
+            pendingFlashes.append(message)
+            if machine.state == .idle { schedulePendingFlashes() }
+        }
+    }
+
+    /// Show waiting messages after the pill has had time to show dictation's
+    /// own result (an error or a clipboard notice), and only while idle.
+    private func schedulePendingFlashes() {
+        guard !pendingFlashes.isEmpty, pendingTask == nil else { return }
+        pendingTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self else { return }
+            self.pendingTask = nil
+            guard self.machine.state == .idle, !self.pendingFlashes.isEmpty else { return }
+            self.pill.flash(self.pendingFlashes.joined(separator: "\n"), seconds: 4)
+            self.pendingFlashes.removeAll()
         }
     }
 
@@ -65,10 +81,7 @@ final class DictationController {
         onStateChange?(machine.state)
         if event == .cancel { pill.hide() }
         perform(effect)
-        if machine.state == .idle, let message = pendingFlash {
-            pendingFlash = nil
-            pill.flash(message)
-        }
+        if machine.state == .idle { schedulePendingFlashes() }
     }
 
     private func perform(_ effect: DictationStateMachine.Effect) {
