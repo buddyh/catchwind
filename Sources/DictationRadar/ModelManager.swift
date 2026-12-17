@@ -25,37 +25,50 @@ final class ModelManager: NSObject {
     var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) }
     var previousModel: CatalogModel? { store.selection.previousID.flatMap(catalog.model(id:)) }
 
-    /// On launch: adopt a default model copied in by hand, then load the active one.
+    /// On launch: verify any file copied in by hand, pick a default if nothing
+    /// is active yet, then load the active model.
     func loadActiveAtLaunch() async {
         if store.selection.activeID == nil, let fallback = catalog.model(id: ModelLocator.defaultModelID) {
-            if !store.isInstalled(fallback),
-               FileManager.default.fileExists(atPath: store.fileURL(for: fallback).path) {
-                let store = self.store
-                try? await Task.detached { try store.adoptExisting(fallback) }.value
-            }
+            await reverifyIfNeeded(fallback)
             if store.isInstalled(fallback) { try? store.activate(fallback) }
         }
-        guard let model = activeModel, store.isInstalled(model) else {
+        guard let model = activeModel else {
             onChange?()
             return
         }
-        do {
-            try await engine.load(path: store.fileURL(for: model).path)
-        } catch {
-            onMessage?("\(model.displayName) failed to load")
+        await reverifyIfNeeded(model)
+        if store.isInstalled(model) {
+            do {
+                try await engine.load(path: store.fileURL(for: model).path)
+            } catch {
+                onMessage?("\(model.displayName) failed to load")
+            }
         }
         onChange?()
     }
 
+    /// Hash a file that exists but isn't verified (copied in, or changed since install).
+    private func reverifyIfNeeded(_ model: CatalogModel) async {
+        guard store.hasUnverifiedFile(model) else { return }
+        let store = self.store
+        try? await Task.detached { try store.adoptExisting(model) }.value
+    }
+
+    /// True when this model's verified file is what the engine has loaded.
+    func isLoaded(_ model: CatalogModel) -> Bool {
+        store.isInstalled(model) && engine.loadedPath == store.fileURL(for: model).path
+    }
+
     // MARK: Actions
 
-    /// Download if needed, load into the engine, then make it active.
-    /// The engine keeps the old model if the new one fails to load.
+    /// Download or re-verify if needed, make it active, then load it. If the
+    /// load fails, the store and the engine both go back to the old model.
     func select(_ model: CatalogModel) async {
         guard !busy else { return }
         busy = true
         defer { busy = false; onChange?() }
         do {
+            await reverifyIfNeeded(model)
             if !store.isInstalled(model) {
                 downloading[model.id] = 0
                 onChange?()
@@ -67,8 +80,7 @@ final class ModelManager: NSObject {
                 }
                 downloading[model.id] = nil
             }
-            try await engine.load(path: store.fileURL(for: model).path)
-            try store.activate(model)
+            try await switchTo(model) { try self.store.activate(model) }
             onMessage?("Switched to \(model.displayName)")
         } catch {
             downloading[model.id] = nil
@@ -77,15 +89,29 @@ final class ModelManager: NSObject {
     }
 
     func revert() async {
-        guard !busy, let previous = previousModel, store.isInstalled(previous) else { return }
+        guard !busy, let previous = previousModel else { return }
         busy = true
         defer { busy = false; onChange?() }
+        await reverifyIfNeeded(previous)
         do {
-            try await engine.load(path: store.fileURL(for: previous).path)
-            try store.revert()
+            try await switchTo(previous) { try self.store.revert() }
             onMessage?("Back to \(previous.displayName)")
         } catch {
             onMessage?("Couldn't go back to \(previous.displayName)")
+        }
+    }
+
+    /// Record the new selection first, then load. A failed load restores the
+    /// old selection, so the menu never names a model the engine isn't running.
+    private func switchTo(_ model: CatalogModel, select: () throws -> Void) async throws {
+        guard store.isInstalled(model) else { throw ModelStoreError.notInstalled(model.id) }
+        let before = store.selection
+        try select()
+        do {
+            try await engine.load(path: store.fileURL(for: model).path)
+        } catch {
+            try? store.restoreSelection(activeID: before.activeID, previousID: before.previousID)
+            throw error
         }
     }
 
@@ -116,14 +142,14 @@ final class ModelManager: NSObject {
         let revert = NSMenuItem(title: previousModel.map { "Revert to \($0.displayName)" } ?? "Revert to Previous Model",
                                 action: #selector(menuRevert), keyEquivalent: "")
         revert.target = self
-        revert.isEnabled = !busy && previousModel.map(store.isInstalled) == true
+        revert.isEnabled = !busy && previousModel.map { store.isInstalled($0) || store.hasUnverifiedFile($0) } == true
         menu.addItem(revert)
         return menu
     }
 
     @objc private func menuSelect(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, let model = catalog.model(id: id),
-              model.id != store.selection.activeID else { return }
+              !(model.id == store.selection.activeID && isLoaded(model)) else { return }
         Task { await select(model) }
     }
 
