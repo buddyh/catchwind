@@ -54,7 +54,9 @@ import Testing
     @Test func deleteAllRemovesTheFolder() throws {
         let store = tempStore()
         try store.save(prompt: 1, pcm: tone(seconds: 1.2))
+        #expect(store.hasFiles)
         try store.deleteAll()
+        #expect(!store.hasFiles)
         #expect(!FileManager.default.fileExists(atPath: store.directory.path))
         #expect(store.samples().isEmpty)
         try store.deleteAll() // a second delete is fine

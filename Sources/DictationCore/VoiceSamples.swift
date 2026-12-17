@@ -104,6 +104,9 @@ public struct VoiceSampleStore: Sendable {
         return pcm
     }
 
+    /// True when the folder exists, even if its index is missing or damaged.
+    public var hasFiles: Bool { FileManager.default.fileExists(atPath: directory.path) }
+
     /// Remove every recording and the folder itself.
     public func deleteAll() throws {
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
