@@ -12,7 +12,10 @@ final class TranscriptionEngine: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dictation-radar.engine", qos: .userInitiated)
     private var model: Model?
     private var session: Session?
-    private(set) var loadedPath: String?
+    private let pathLock = NSLock()
+    private var _loadedPath: String?
+    /// The file the engine has loaded. Read from the main thread, written on the engine queue.
+    var loadedPath: String? { pathLock.withLock { _loadedPath } }
 
     /// Load a GGUF model, replacing the current one only if the load succeeds.
     func load(path: String) async throws {
@@ -24,7 +27,7 @@ final class TranscriptionEngine: @unchecked Sendable {
                     self.session = nil
                     self.model = newModel
                     self.session = newSession
-                    self.loadedPath = path
+                    self.pathLock.withLock { self._loadedPath = path }
                     cont.resume()
                 } catch {
                     cont.resume(throwing: error)
