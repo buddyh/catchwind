@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, models, radar, permissions, about
+    case general, models, history, radar, permissions, about
 
     var id: String { rawValue }
 
@@ -9,6 +9,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .models: "Models"
+        case .history: "History"
         case .radar: "Radar"
         case .permissions: "Permissions"
         case .about: "About"
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape.fill"
         case .models: "waveform"
+        case .history: "clock.arrow.circlepath"
         case .radar: "dot.radiowaves.left.and.right"
         case .permissions: "hand.raised.fill"
         case .about: "info"
@@ -29,6 +31,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: .gray
         case .models: .indigo
+        case .history: .orange
         case .radar: .radar
         case .permissions: .blue
         case .about: .gray
@@ -101,6 +104,7 @@ struct SettingsView: View {
                 switch pane {
                 case .general: GeneralPane(model: model)
                 case .models: ModelsPane(model: model)
+                case .history: HistoryPane(model: model)
                 case .radar: RadarPane(model: model)
                 case .permissions: PermissionsPane(model: model)
                 case .about: AboutPane(model: model)
