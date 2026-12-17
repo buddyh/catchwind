@@ -1,8 +1,124 @@
 import AppKit
 import DictationCore
 
-/// PLACEHOLDER: the leaderboard owner replaces this file.
+/// Fills `AppModel.leaderboard` from the radar manifest and opens a row's link.
 extension AppModelBinder {
-    func bindLeaderboard() {}
-    func updateLeaderboard() {}
+    func bindLeaderboard() {
+        model.openLeaderboardLink = { [weak self] id in
+            guard let self else { return }
+            let link = self.model.leaderboard.first { $0.id == id }?.link ?? Self.leaderboardLink(for: id)
+            if let link { NSWorkspace.shared.open(link) }
+        }
+    }
+
+    func updateLeaderboard() {
+        let rows = Self.leaderboardRows(
+            entries: radar.manifestEntries,
+            active: models.activeModel,
+            catalog: models.catalog
+        )
+        if model.leaderboard != rows { model.leaderboard = rows }
+        let updated = radar.leaderboardUpdated
+        if model.leaderboardUpdated != updated { model.leaderboardUpdated = updated }
+    }
+
+    // MARK: Mapping
+
+    /// Every entry as a row, best average WER first. An ID the leaderboard
+    /// lists more than once (one service, several settings) keeps only its
+    /// best score, so each row is one model and IDs stay unique.
+    static func leaderboardRows(entries: [RadarManifest.Entry], active: CatalogModel?,
+                                catalog: RuntimeCatalog) -> [AppModel.LeaderboardRow] {
+        var seen = Set<String>()
+        let best = entries.enumerated()
+            .sorted { ($0.element.averageWER, $0.offset) < ($1.element.averageWER, $1.offset) }
+            .map(\.element)
+            .filter { seen.insert($0.leaderboardId).inserted }
+
+        return best.enumerated().map { index, entry in
+            let (name, maker) = nameAndMaker(for: entry.leaderboardId)
+            return AppModel.LeaderboardRow(
+                id: entry.leaderboardId,
+                name: name,
+                maker: maker,
+                rank: index + 1,
+                averageWER: entry.averageWER,
+                rtfx: entry.rtfx,
+                released: entry.released.flatMap(releaseDate(from:)),
+                license: entry.license,
+                parameters: entry.parameters,
+                link: leaderboardLink(for: entry.leaderboardId),
+                availability: availability(of: entry, active: active, catalog: catalog)
+            )
+        }
+    }
+
+    private static func availability(of entry: RadarManifest.Entry, active: CatalogModel?,
+                                     catalog: RuntimeCatalog) -> AppModel.LeaderboardRow.Availability {
+        if let active, entry.runtime?.id == active.id || entry.leaderboardId == active.leaderboardId {
+            return .inUse
+        }
+        if let runtime = entry.runtime {
+            // Only a file this build knows exactly can run; anything else waits for an update.
+            return catalog.model(id: runtime.id) == runtime ? .runsHere(modelID: runtime.id) : .needsAppUpdate
+        }
+        switch entry.kind {
+        case "api": return .cloudOnly
+        case nil where isURL(entry.leaderboardId): return .cloudOnly
+        default: return .openWeights
+        }
+    }
+
+    /// A Hugging Face ID links to its model card; a URL ID is the link.
+    static func leaderboardLink(for id: String) -> URL? {
+        if isURL(id) { return URL(string: id) }
+        return URL(string: "https://huggingface.co/\(id)")
+    }
+
+    private static func isURL(_ id: String) -> Bool {
+        id.hasPrefix("https://") || id.hasPrefix("http://")
+    }
+
+    /// "nvidia/parakeet-tdt-0.6b-v3" gives ("parakeet-tdt-0.6b-v3", "nvidia").
+    /// A URL gives a tidy host name, or the model name in its path when it
+    /// names one ("docs.mistral.ai/models/voxtral-mini-…" gives
+    /// ("voxtral-mini-…", "mistral.ai")), so two services from one company
+    /// don't look the same.
+    static func nameAndMaker(for id: String) -> (name: String, maker: String?) {
+        guard isURL(id), let url = URL(string: id), let rawHost = url.host() else {
+            let parts = id.split(separator: "/", maxSplits: 1).map(String.init)
+            return parts.count == 2 ? (parts[1], parts[0]) : (id, nil)
+        }
+        let host = tidyHost(rawHost)
+        let path = url.path().split(separator: "/").map(String.init)
+        if host == "github.com", path.count >= 2 {
+            return (path[1], path[0])
+        }
+        let candidates = [url.fragment()].compactMap { $0 } + path.reversed()
+        if let slug = candidates.first(where: looksLikeModelName) {
+            return (slug, host)
+        }
+        return (host, nil)
+    }
+
+    private static func tidyHost(_ host: String) -> String {
+        let generic: Set<String> = ["www", "docs", "platform", "learn", "developer", "api", "labs", "ai"]
+        var parts = host.lowercased().split(separator: ".").map(String.init)
+        while parts.count > 2, generic.contains(parts[0]) { parts.removeFirst() }
+        return parts.joined(separator: ".")
+    }
+
+    /// A path part that names a model, like "steno-v1-preview" or
+    /// "rumble-2": it has a digit and a run of at least three letters.
+    private static func looksLikeModelName(_ part: String) -> Bool {
+        guard part.contains(where: \.isNumber) else { return false }
+        return part.split(whereSeparator: { !$0.isLetter }).contains { $0.count >= 3 }
+    }
+
+    /// "2026-12-04" as a date in the user's calendar, so it shows as that day.
+    static func releaseDate(from text: String) -> Date? {
+        let parts = text.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
 }

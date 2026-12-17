@@ -24,6 +24,10 @@ final class RadarService: NSObject {
     private(set) var waitingCount = 0
 
     var leaderboardVersion: String? { manifest?.source.leaderboardVersion }
+    /// Every leaderboard entry in the current manifest, in manifest order.
+    var manifestEntries: [RadarManifest.Entry] { manifest?.models ?? [] }
+    /// When the leaderboard data was published upstream, e.g. "15 December 2026".
+    var leaderboardUpdated: String? { manifest?.source.lastUpdated }
     /// Keys ("<model id>@<revision>") the user said not to suggest again.
     var dismissedKeys: [String] { pacer.dismissedKeys }
 
