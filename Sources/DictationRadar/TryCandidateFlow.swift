@@ -51,10 +51,12 @@ enum TryCandidateFlow {
 
         You can go back any time with Models > Revert.
         """
-        alert.addButton(withTitle: v.passes ? "Switch" : "Switch Anyway")
+        // Return keeps the current model: switching always takes a deliberate click.
         alert.addButton(withTitle: v.passes ? "Not Now" : "Keep Current Model")
+        let switchButton = alert.addButton(withTitle: v.passes ? "Switch" : "Switch Anyway")
+        switchButton.keyEquivalent = ""
         NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private static func ms(_ value: Double) -> String { String(format: "%.0f ms", value) }
