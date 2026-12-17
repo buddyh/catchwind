@@ -1,0 +1,125 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import DictationCore
+
+/// Writes fixed bytes, or fails partway after writing some of them.
+struct FakeDownloader: ModelDownloading {
+    var payload: Data
+    var failAfterWriting = false
+
+    struct Interrupted: Error {}
+
+    func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        if failAfterWriting {
+            try payload.prefix(payload.count / 2).write(to: destination)
+            throw Interrupted()
+        }
+        try payload.write(to: destination)
+        progress(1)
+    }
+}
+
+private func model(_ id: String, payload: Data, sha: String? = nil) -> CatalogModel {
+    let hex = sha ?? SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+    return CatalogModel(id: id, leaderboardId: "org/\(id)", displayName: id, license: "Apache-2.0",
+                        languages: ["en"], minEngine: "0.6.0", quant: "Q8_0", file: "\(id).gguf",
+                        revision: "abc", url: URL(string: "https://example.invalid/\(id).gguf")!,
+                        sha256: hex, bytes: Int64(payload.count))
+}
+
+private func tempDir() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("modelstore-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+@Suite struct ModelStoreTests {
+    let good = Data("model-a-weights".utf8)
+    let other = Data("model-b-weights".utf8)
+
+    @Test func installVerifiesThenActivates() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        #expect(store.isInstalled(a))
+        try store.activate(a)
+        #expect(store.selection.activeID == "a")
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("a.gguf.partial").path))
+    }
+
+    @Test func wrongChecksumLeavesActiveModelUntouched() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        try await ModelStore(directory: dir, downloader: FakeDownloader(payload: good)).install(a)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: other))
+        try store.activate(a)
+
+        // Same size, different bytes: passes the size check, fails the hash.
+        let b = model("b", payload: other, sha: String(repeating: "0", count: 64))
+        await #expect(throws: ModelStoreError.self) { try await store.install(b) }
+
+        #expect(store.selection.activeID == "a")
+        #expect(!store.isInstalled(b))
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("b.gguf").path))
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("b.gguf.partial").path))
+    }
+
+    @Test func interruptedDownloadInstallsNothing() async throws {
+        let dir = tempDir()
+        let b = model("b", payload: other)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: other, failAfterWriting: true))
+        await #expect(throws: FakeDownloader.Interrupted.self) { try await store.install(b) }
+        #expect(!store.isInstalled(b))
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("b.gguf") }
+        #expect(leftovers.isEmpty)
+    }
+
+    @Test func activateRecordsPreviousForRevert() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let b = model("b", payload: other)
+        try await ModelStore(directory: dir, downloader: FakeDownloader(payload: good)).install(a)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: other))
+        try await store.install(b)
+        try store.activate(a)
+        try store.activate(b)
+        #expect(store.selection == {
+            var s = ModelSelection(activeID: "b", previousID: "a")
+            s.verified = ["a": a.sha256, "b": b.sha256]
+            return s
+        }())
+        #expect(try store.revert() == "a")
+        #expect(store.selection.activeID == "a")
+        #expect(store.selection.previousID == "b")
+    }
+
+    @Test func activatingUninstalledModelFails() {
+        let store = ModelStore(directory: tempDir(), downloader: FakeDownloader(payload: good))
+        #expect(throws: ModelStoreError.notInstalled("a")) { try store.activate(model("a", payload: good)) }
+    }
+
+    @Test func revertWithoutPreviousFails() {
+        let store = ModelStore(directory: tempDir(), downloader: FakeDownloader(payload: good))
+        #expect(throws: ModelStoreError.nothingToRevert) { try store.revert() }
+    }
+
+    @Test func adoptExistingRejectsTamperedFile() throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        try Data("model-a-weightz".utf8).write(to: dir.appendingPathComponent("a.gguf"))
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        #expect(throws: ModelStoreError.self) { try store.adoptExisting(a) }
+        #expect(!store.isInstalled(a))
+    }
+
+    @Test func bundledCatalogDecodes() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("data/runtime-catalog.json")
+        let catalog = try RuntimeCatalog.decode(Data(contentsOf: url))
+        #expect(catalog.model(id: "cohere-transcribe-2.0-nano")?.bytes == 527_797_280)
+        #expect(catalog.models.allSatisfy { $0.sha256.count == 64 })
+    }
+}
