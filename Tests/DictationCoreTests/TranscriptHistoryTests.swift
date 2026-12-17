@@ -150,4 +150,17 @@ private func mode(of url: URL) throws -> Int {
         #expect(file.setAsideFiles().isEmpty)
         try file.remove() // removing twice is fine
     }
+
+    @Test func removeDeletesLeftoverTempFiles() throws {
+        let url = tempFile()
+        let file = TranscriptHistoryFile(url: url)
+        var history = TranscriptHistory()
+        _ = history.append(TranscriptEntry(text: "hello", audioSeconds: 1, modelName: nil, milliseconds: 10))
+        try file.save(history)
+        let leftover = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).ABC.tmp")
+        try Data("secret".utf8).write(to: leftover)
+        try file.remove()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        #expect(!FileManager.default.fileExists(atPath: leftover.path))
+    }
 }

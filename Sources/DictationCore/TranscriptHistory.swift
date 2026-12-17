@@ -113,11 +113,25 @@ public struct TranscriptHistoryFile: Sendable {
         try Self.writeAtomically(data, to: url)
     }
 
-    /// Deletes the file and any copies set aside as unreadable.
+    /// Deletes the file, any copies set aside as unreadable, and temporary
+    /// files left by a write that was interrupted. Tries every file, then
+    /// throws the first error, so one failure never hides the others.
     public func remove() throws {
         let fm = FileManager.default
-        if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
-        for aside in setAsideFiles() { try? fm.removeItem(at: aside) }
+        var firstError: Error?
+        for file in [url] + setAsideFiles() + leftoverTempFiles() where fm.fileExists(atPath: file.path) {
+            do { try fm.removeItem(at: file) } catch { firstError = firstError ?? error }
+        }
+        if let firstError { throw firstError }
+    }
+
+    /// Temporary files from `writeAtomically` that a crash left behind.
+    public func leftoverTempFiles() -> [URL] {
+        let directory = url.deletingLastPathComponent()
+        let prefix = "." + url.lastPathComponent + "."
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".tmp") }.sorted()
+            .map { directory.appendingPathComponent($0) }
     }
 
     /// Files moved aside by `load()` because they couldn't be read.
