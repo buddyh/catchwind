@@ -102,6 +102,21 @@ private extension RadarManifest {
         #expect(result.upgrades.map(\.model.id).contains("cohere-transcribe-2.0-nano"))
     }
 
+    @Test func nullPerSetScoreInJSONIsSilent() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("radar/v1.json")
+        var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var models = try #require(json["models"] as? [[String: Any]])
+        let i = try #require(models.firstIndex { $0["leaderboardId"] as? String == "CohereLabs/cohere-transcribe-2.0-nano" })
+        var scores = try #require(models[i]["scores"] as? [String: Any])
+        scores["ami"] = NSNull()
+        models[i]["scores"] = scores
+        json["models"] = models
+        let manifest = try RadarManifest.decode(JSONSerialization.data(withJSONObject: json))
+        #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.isEmpty)
+    }
+
     @Test func versionCompare() {
         #expect(RadarScorer.versionAtLeast("0.6.0", "0.6.0"))
         #expect(RadarScorer.versionAtLeast("0.10.0", "0.6.1"))
