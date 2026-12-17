@@ -320,7 +320,7 @@ enum LeaderboardFormat {
 
     /// "About 6 words wrong in 100"
     static func werHint(_ wer: Double) -> String {
-        let words = max(1, Int(wer.rounded()))
+        let words = max(1, Int(min(max(wer, 0), 100).rounded())) // never trap on a bad score
         return "About \(words) \(words == 1 ? "word" : "words") wrong in 100"
     }
 
