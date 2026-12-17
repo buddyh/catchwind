@@ -148,11 +148,13 @@ final class DictationController {
             lastMeasure = nil
             let start = focusAtKeyDown
             Task {
-                let outcome = await inserter.insert(text, startedIn: start)
+                // Record as soon as the text is accepted, not after the clipboard
+                // restore wait, so a Clear History in that wait stays cleared.
                 // Text refused for a password field or secure input is never
                 // kept anywhere, including the history.
-                if outcome.isRefused == false, let measure {
-                    onTranscript?(text, measure.seconds, measure.ms, measure.modelPath)
+                let outcome = await inserter.insert(text, startedIn: start) { [weak self] in
+                    guard let measure else { return }
+                    self?.onTranscript?(text, measure.seconds, measure.ms, measure.modelPath)
                 }
                 switch outcome {
                 case .pasted: break
