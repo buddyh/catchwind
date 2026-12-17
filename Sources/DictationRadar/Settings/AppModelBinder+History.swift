@@ -57,10 +57,18 @@ final class HistoryRecorder {
         if keeping {
             history = file.load()
         } else {
-            erase() // left over from a run that ended before it could clear
+            // Left over from a run that ended before it could clear.
+            try? file.remove()
         }
         publish()
+        quitObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.flush() }
+        }
     }
+
+    private var quitObserver: NSObjectProtocol?
 
     func record(text: String, audioSeconds: Double, milliseconds: Double, modelName: String?) {
         guard model.settings.keepHistory else { return }
@@ -81,10 +89,24 @@ final class HistoryRecorder {
         if history.delete(id: id) { changed() }
     }
 
+    /// Clears the list, then deletes the files before returning: the serial
+    /// queue runs any pending save first, so nothing is written back after.
     func clear() {
         history.clear()
         publish()
-        erase()
+        let file = self.file
+        queue.sync {
+            do {
+                try file.remove()
+            } catch {
+                NSLog("DictationRadar history clear: %@", String(describing: error))
+            }
+        }
+    }
+
+    /// Finish pending writes, e.g. before the app quits.
+    func flush() {
+        queue.sync {}
     }
 
     /// Turning Keep History off clears the list and the file.
@@ -114,16 +136,5 @@ final class HistoryRecorder {
                                  modelName: $0.modelName, milliseconds: $0.milliseconds)
         }
         if model.history != items { model.history = items }
-    }
-
-    private func erase() {
-        let file = self.file
-        queue.async {
-            do {
-                try file.remove()
-            } catch {
-                NSLog("DictationRadar history clear: %@", String(describing: error))
-            }
-        }
     }
 }
