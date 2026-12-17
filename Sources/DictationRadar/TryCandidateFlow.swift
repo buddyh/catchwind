@@ -19,7 +19,7 @@ enum TryCandidateFlow {
         do {
             flash("Downloading \(candidate.model.displayName)…")
             try await models.prepare(candidate.model)
-            flash("Timing both models on this Mac…")
+            flash(ABTester.voiceStore.samples().isEmpty ? "Timing both models on this Mac…" : "Testing both models on your voice…")
             let result = try await ABTester.run(
                 activePath: models.store.fileURL(for: active).path,
                 candidatePath: models.store.fileURL(for: candidate.model).path
@@ -37,26 +37,52 @@ enum TryCandidateFlow {
 
     /// Returns true when the user chooses to switch.
     private static func ask(candidate: RadarCandidate, active: CatalogModel, result: ABTester.Result) -> Bool {
-        let v = result.verdict
         let alert = NSAlert()
-        alert.messageText = v.passes
-            ? "Ready to switch to \(candidate.model.displayName)"
-            : "\(candidate.model.displayName) is slower on this Mac than the switch rule allows"
-        alert.informativeText = """
-        Accuracy (Open ASR Leaderboard reference): \(String(format: "%.2f", candidate.gain)) points lower average WER than \(active.displayName), better on \(candidate.setWins) of \(candidate.setCount) test sets.
-
-        Measured on this Mac (median of \(ABTester.runs) runs):
-        3 s clip: \(ms(result.active.shortMedian)) now, \(ms(result.candidate.shortMedian)) with the new model (\(delta(v.shortDeltaMs)))
-        11 s clip: \(ms(result.active.longMedian)) now, \(ms(result.candidate.longMedian)) with the new model (\(delta(v.longDeltaMs)))
-
-        You can go back any time with Models > Revert.
-        """
+        alert.messageText = title(candidate: candidate, result: result)
+        alert.informativeText = body(candidate: candidate, active: active, result: result)
+        let v = result.verdict
         // Return keeps the current model: switching always takes a deliberate click.
         alert.addButton(withTitle: v.passes ? "Not Now" : "Keep Current Model")
         let switchButton = alert.addButton(withTitle: v.passes ? "Switch" : "Switch Anyway")
         switchButton.keyEquivalent = ""
         NSApp.activate()
         return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    static func title(candidate: RadarCandidate, result: ABTester.Result) -> String {
+        let v = result.verdict
+        let name = candidate.model.displayName
+        if v.passes { return "Ready to switch to \(name)" }
+        if v.voiceOK == false && !v.speedOK { return "\(name) made more mistakes on your voice and is slower on this Mac" }
+        if v.voiceOK == false { return "\(name) made more mistakes on your voice than your current model" }
+        return "\(name) is slower on this Mac than the switch rule allows"
+    }
+
+    static func body(candidate: RadarCandidate, active: CatalogModel, result: ABTester.Result) -> String {
+        let v = result.verdict
+        var parts: [String] = []
+        if let a = result.activeVoice, let c = result.candidateVoice {
+            let count = result.voiceSamples.count
+            parts.append("""
+            On your voice (\(count) recording\(count == 1 ? "" : "s"), \(a.errors.words) words):
+            \(active.displayName): \(wer(a.errors))
+            \(candidate.model.displayName): \(wer(c.errors))
+            """)
+        } else {
+            parts.append("Not tested on your voice. Record sentences in Settings > Radar to add that check.")
+        }
+        parts.append("""
+        Speed on this Mac (median of \(ABTester.runs) runs):
+        3 s clip: \(ms(result.active.shortMedian)) now, \(ms(result.candidate.shortMedian)) with the new model (\(delta(v.shortDeltaMs)))
+        11 s clip: \(ms(result.active.longMedian)) now, \(ms(result.candidate.longMedian)) with the new model (\(delta(v.longDeltaMs)))
+        """)
+        parts.append("Open ASR Leaderboard (reference, not measured here): \(String(format: "%.2f", candidate.gain)) points lower average WER, better on \(candidate.setWins) of \(candidate.setCount) test sets.")
+        parts.append("You can go back any time with Models > Revert.")
+        return parts.joined(separator: "\n\n")
+    }
+
+    private static func wer(_ e: WordErrors) -> String {
+        String(format: "%.1f%% word error rate (%d error%@)", e.percent, e.errors, e.errors == 1 ? "" : "s")
     }
 
     private static func ms(_ value: Double) -> String { String(format: "%.0f ms", value) }
