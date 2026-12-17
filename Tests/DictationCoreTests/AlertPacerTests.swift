@@ -114,6 +114,17 @@ import Testing
         #expect(p.candidateToShow(from: [c], now: t0 + 9 * day + 1) == c)
     }
 
+    @Test func snoozedCandidateThatDropsOutMustPassTheHoldAgain() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        _ = p.candidateToShow(from: [c], now: t0)
+        p.markShown(c, now: t0 + 2 * day)
+        p.snooze(c, until: t0 + 9 * day)
+        _ = p.candidateToShow(from: [], now: t0 + 5 * day)
+        #expect(p.candidateToShow(from: [c], now: t0 + 9 * day - hour) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 9 * day + hour) == nil) // back for 2 h only
+    }
+
     @Test func oldStateFileWithoutNewFieldsDecodes() throws {
         let json = #"{"firstSeen":{},"snoozedUntil":{},"dismissed":["x@1"]}"#
         let s = try JSONDecoder().decode(AlertPacer.State.self, from: Data(json.utf8))

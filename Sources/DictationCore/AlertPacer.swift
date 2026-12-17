@@ -50,6 +50,8 @@ public struct AlertPacer: Sendable {
         let current = Set(upgrades.map(Self.key))
         state.firstSeen = state.firstSeen.filter { current.contains($0.key) }
         for key in current where state.firstSeen[key] == nil { state.firstSeen[key] = now }
+        // A candidate that stops qualifying loses its snooze, so it must pass the hold again.
+        state.snoozedUntil = state.snoozedUntil.filter { current.contains($0.key) }
         for (key, until) in state.snoozedUntil where until <= now { state.reminders.insert(key) }
         state.snoozedUntil = state.snoozedUntil.filter { $0.value > now }
         state.reminders = state.reminders.intersection(current).subtracting(state.dismissed)
