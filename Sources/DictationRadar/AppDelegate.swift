@@ -90,7 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let radar = RadarService(models: manager)
         radar.onChange = { [weak self] in self?.renderRadar() }
-        radar.onTry = { candidate in Task { await manager.select(candidate.model) } }
+        radar.onTry = { [weak self] candidate in
+            Task { await TryCandidateFlow.run(candidate, models: manager) { self?.controller.flash($0) } }
+        }
         self.radar = radar
         Task {
             await manager.loadActiveAtLaunch()
