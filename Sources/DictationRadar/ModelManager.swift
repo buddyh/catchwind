@@ -150,7 +150,7 @@ final class ModelManager: NSObject {
     /// model change or a test runs.
     func delete(_ model: CatalogModel) {
         guard canChangeModel() else { return }
-        if model.id == store.selection.activeID {
+        if model.id == store.selection.activeID || engine.loadedPath == store.fileURL(for: model).path {
             onMessage?("Switch to another model before deleting \(model.displayName)")
             return
         }
