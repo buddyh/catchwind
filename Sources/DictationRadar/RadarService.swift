@@ -62,7 +62,8 @@ final class RadarService: NSObject {
     }
 
     func refresh() async {
-        defer { lastChecked = Date(); onChange?() }
+        // Always re-evaluate: holds and cooldowns end with time, not only on new data.
+        defer { lastChecked = Date(); evaluate() }
         guard let url = refreshURL else { return }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         if let etag = try? String(contentsOf: Self.etagURL, encoding: .utf8), !etag.isEmpty {
