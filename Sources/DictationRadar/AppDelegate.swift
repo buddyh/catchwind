@@ -4,7 +4,7 @@ import ApplicationServices
 import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var statusItem: NSStatusItem!
     private let engine = TranscriptionEngine()
     private let settings = SettingsStore.shared
@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         for item in [statusLine, modelLine, radarLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Copy Last Transcript", action: #selector(copyLastTranscript), keyEquivalent: "").target = self
         menu.addItem(modelsItem)
         accessibilityItem.target = self
         menu.addItem(accessibilityItem)
@@ -225,6 +226,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         renderLoginItem()
         binder?.refreshSystemState()
+    }
+
+    // MARK: History
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(copyLastTranscript) {
+            return settings.keepHistory && !appModel.history.isEmpty
+        }
+        return true
+    }
+
+    @objc private func copyLastTranscript() {
+        guard settings.keepHistory, let last = appModel.history.first else { return }
+        appModel.copyHistoryItem(last.id)
+        controller.flash("Copied the last transcript")
     }
 
     @objc private func openAccessibility() {

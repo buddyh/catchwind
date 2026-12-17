@@ -1,7 +1,121 @@
 import AppKit
 import DictationCore
 
-/// PLACEHOLDER: the history owner replaces this file.
+/// Keeps the transcript history: records each inserted transcript while
+/// Keep History is on, fills `model.history`, and clears everything when
+/// the setting is turned off.
 extension AppModelBinder {
-    func bindHistory() {}
+    static var historyFileURL: URL {
+        ModelLocator.supportDirectory.appendingPathComponent("history.json")
+    }
+
+    func bindHistory() {
+        let recorder = HistoryRecorder(model: model, file: TranscriptHistoryFile(url: Self.historyFileURL))
+        // The closures below keep the recorder alive for the life of the app.
+        model.copyHistoryItem = { id in recorder.copy(id) }
+        model.deleteHistoryItem = { id in recorder.delete(id) }
+        model.clearHistory = { recorder.clear() }
+
+        let transcript = controller.onTranscript
+        controller.onTranscript = { [weak self] text, seconds, ms in
+            transcript?(text, seconds, ms)
+            recorder.record(text: text, audioSeconds: seconds, milliseconds: ms,
+                            modelName: self?.models.activeModel?.displayName)
+        }
+
+        let settingsChanged = model.settings.onChange
+        model.settings.onChange = {
+            settingsChanged?()
+            recorder.settingsChanged()
+        }
+    }
+}
+
+/// Owns the in-memory history and its file. Disk writes run in order on a
+/// background queue; the one read happens at launch and is small.
+@MainActor
+final class HistoryRecorder {
+    private let model: AppModel
+    private let file: TranscriptHistoryFile
+    private var history: TranscriptHistory
+    private var keeping: Bool
+    private let queue = DispatchQueue(label: "DictationRadar.history", qos: .utility)
+
+    init(model: AppModel, file: TranscriptHistoryFile) {
+        self.model = model
+        self.file = file
+        keeping = model.settings.keepHistory
+        history = TranscriptHistory()
+        if keeping {
+            history = file.load()
+        } else {
+            erase() // left over from a run that ended before it could clear
+        }
+        publish()
+    }
+
+    func record(text: String, audioSeconds: Double, milliseconds: Double, modelName: String?) {
+        guard model.settings.keepHistory else { return }
+        let entry = TranscriptEntry(text: text, audioSeconds: audioSeconds,
+                                    modelName: modelName, milliseconds: milliseconds)
+        guard history.append(entry) else { return }
+        changed()
+    }
+
+    func copy(_ id: UUID) {
+        guard let entry = history.entry(id: id) else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(entry.text, forType: .string)
+    }
+
+    func delete(_ id: UUID) {
+        if history.delete(id: id) { changed() }
+    }
+
+    func clear() {
+        history.clear()
+        publish()
+        erase()
+    }
+
+    /// Turning Keep History off clears the list and the file.
+    func settingsChanged() {
+        let now = model.settings.keepHistory
+        if keeping, !now { clear() }
+        keeping = now
+    }
+
+    // MARK: Private
+
+    private func changed() {
+        publish()
+        let snapshot = history, file = self.file
+        queue.async {
+            do {
+                try file.save(snapshot)
+            } catch {
+                NSLog("DictationRadar history save: %@", String(describing: error))
+            }
+        }
+    }
+
+    private func publish() {
+        let items = history.entries.map {
+            AppModel.HistoryItem(id: $0.id, date: $0.date, text: $0.text, audioSeconds: $0.audioSeconds,
+                                 modelName: $0.modelName, milliseconds: $0.milliseconds)
+        }
+        if model.history != items { model.history = items }
+    }
+
+    private func erase() {
+        let file = self.file
+        queue.async {
+            do {
+                try file.remove()
+            } catch {
+                NSLog("DictationRadar history clear: %@", String(describing: error))
+            }
+        }
+    }
 }
