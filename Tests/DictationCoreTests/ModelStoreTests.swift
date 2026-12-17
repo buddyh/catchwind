@@ -153,6 +153,17 @@ private func tempDir() -> URL {
         #expect(store.selection.verified.isEmpty)
     }
 
+    @Test func restoreSelectionKeepsVerifiedList() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        try store.activate(a)
+        try store.restoreSelection(activeID: nil, previousID: nil)
+        #expect(store.selection.activeID == nil)
+        #expect(store.isInstalled(a))
+    }
+
     @Test func bundledCatalogDecodes() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
