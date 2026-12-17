@@ -6,6 +6,7 @@ import Testing
         #expect(WordErrorRate.normalize("Hello, World! It's a re-run.") == ["hello", "world", "it's", "a", "re", "run"])
         #expect(WordErrorRate.normalize("Don\u{2019}t  stop\u{2014}now") == ["don't", "stop", "now"])
         #expect(WordErrorRate.normalize("  ...  ") == [])
+        #expect(WordErrorRate.normalize("Caf\u{E9} on Fremont") == ["cafe", "on", "fremont"])
     }
 
     @Test func exactMatchHasNoErrors() {

@@ -26,11 +26,11 @@ public struct WordErrors: Equatable, Sendable {
 /// distance between the reference and the transcript, after both are
 /// normalized the same way.
 public enum WordErrorRate {
-    /// Lowercase, curly apostrophes made straight, hyphens and dashes split
+    /// Lowercase, accents removed, curly apostrophes made straight, hyphens and dashes split
     /// words, other punctuation removed, whitespace collapsed.
     public static func normalize(_ text: String) -> [String] {
         var cleaned = ""
-        for scalar in text.lowercased().unicodeScalars {
+        for scalar in text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased().unicodeScalars {
             switch scalar {
             case "\u{2019}", "\u{2018}", "'":
                 cleaned.unicodeScalars.append("'")
