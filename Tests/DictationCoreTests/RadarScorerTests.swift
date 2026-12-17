@@ -87,9 +87,41 @@ private extension RadarManifest {
         #expect(!result.waitingOnRuntime.contains("FermionResearch/Phonon-2.5-English")) // 7.05 is worse
     }
 
+    @Test func exactlyEightPercentGainPasses() throws {
+        // 8.75 -> 8.05 is a gain of exactly 0.70 = 8%; 0.08 * 8.75 is 0.7000000000000001 in floating point.
+        let manifest = try loadRepoManifest()
+            .editing("parakeet-tdt-0.6b-v3") { e in
+                e.averageWER = 8.75
+                for k in e.scores.keys { e.scores[k] = 9.0 }
+            }
+            .editing("cohere-transcribe-2.0-nano") { e in
+                e.averageWER = 8.05
+                for k in e.scores.keys { e.scores[k] = 8.5 }
+            }
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3")
+        #expect(result.upgrades.map(\.model.id).contains("cohere-transcribe-2.0-nano"))
+    }
+
+    @Test func nullPerSetScoreInJSONIsSilent() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("radar/v1.json")
+        var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var models = try #require(json["models"] as? [[String: Any]])
+        let i = try #require(models.firstIndex { $0["leaderboardId"] as? String == "CohereLabs/cohere-transcribe-2.0-nano" })
+        var scores = try #require(models[i]["scores"] as? [String: Any])
+        scores["ami"] = NSNull()
+        models[i]["scores"] = scores
+        json["models"] = models
+        let manifest = try RadarManifest.decode(JSONSerialization.data(withJSONObject: json))
+        #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.isEmpty)
+    }
+
     @Test func versionCompare() {
         #expect(RadarScorer.versionAtLeast("0.6.0", "0.6.0"))
         #expect(RadarScorer.versionAtLeast("0.10.0", "0.6.1"))
         #expect(!RadarScorer.versionAtLeast("0.6.0", "0.6.1"))
+        #expect(!RadarScorer.versionAtLeast("0.6.0", "0.6.1-rc1"))
+        #expect(!RadarScorer.versionAtLeast("0.6.0", ""))
     }
 }

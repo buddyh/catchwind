@@ -78,7 +78,7 @@ public enum RadarScorer {
         // Round to avoid 7.04 - 6.54 landing a hair under 0.50.
         let roundedGain = (gain * 1000).rounded() / 1000
         guard roundedGain >= policy.minAbsoluteGain,
-              roundedGain >= policy.minRelativeGain * current.averageWER else { return nil }
+              roundedGain >= (policy.minRelativeGain * current.averageWER * 1000).rounded() / 1000 else { return nil }
         let wins = manifest.datasets.filter { scores[$0]! < currentScores[$0]! }.count
         guard wins >= policy.minSetWins else { return nil }
         for set in manifest.guardSets {
@@ -101,9 +101,13 @@ public enum RadarScorer {
     }
 
     /// Semantic version compare on dot-separated integers: is `installed` >= `required`?
+    /// A version that doesn't parse (e.g. "0.6.1-rc1") never counts as satisfied.
     static func versionAtLeast(_ installed: String, _ required: String) -> Bool {
-        let a = installed.split(separator: ".").map { Int($0) ?? 0 }
-        let b = required.split(separator: ".").map { Int($0) ?? 0 }
+        let parse = { (v: String) -> [Int]? in
+            let parts = v.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return parts.isEmpty || parts.contains(nil) ? nil : parts.compactMap { $0 }
+        }
+        guard let a = parse(installed), let b = parse(required) else { return false }
         for i in 0..<max(a.count, b.count) {
             let x = i < a.count ? a[i] : 0, y = i < b.count ? b[i] : 0
             if x != y { return x > y }
