@@ -1,13 +1,15 @@
-# Dictation Radar
+# Catchwind
 
-Dictation Radar is a macOS menu bar app for dictation. You hold a key, speak,
+Catchwind (formerly Dictation Radar) is a macOS menu bar app for dictation. You hold a key, speak,
 and the text is pasted into the app you are using. Speech recognition runs on
 your Mac with local models, using [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
 
 The app also watches the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard).
 When a model that the app can run scores clearly better than the one you use,
-it tells you in the menu. You can time the new model on your own Mac before you
-switch. Nothing switches without a click.
+it tells you in the menu. Before you switch, it tests the new model on your own
+Mac: it times both models, and if you have recorded a few sentences in your own
+voice, it counts each model's word errors on them. Nothing switches without a
+click.
 
 ## Requirements
 
@@ -25,7 +27,7 @@ There is no packaged release yet. Build from source:
 git clone https://github.com/buddyh/dictation-radar.git
 cd dictation-radar
 ./scripts/bundle.sh
-open "build/Dictation Radar.app"
+open build/Catchwind.app
 ```
 
 `scripts/bundle.sh` does this:
@@ -34,7 +36,7 @@ open "build/Dictation Radar.app"
    v0.6.0 xcframework from the transcribe.cpp GitHub release and checks its
    SHA-256 before use. The result goes in `vendor/`.
 2. Builds the release binary for arm64 with `swift build`.
-3. Assembles `build/Dictation Radar.app` with the model catalog, the bundled
+3. Assembles `build/Catchwind.app` with the model catalog, the bundled
    radar manifest, the two test clips and the engine framework.
 4. Signs the app. It uses the first "Developer ID Application" identity in your
    keychain, or `SIGN_IDENTITY` if you set it, or an ad hoc signature. A stable
@@ -74,7 +76,8 @@ window also opens once on first launch.
 - **History:** your recent transcripts, with search, copy and delete. See
   Privacy for how they are stored.
 - **Radar:** when the leaderboard was last checked, Check Now, the current
-  suggestion, upgrade alerts on or off, and suggestions you dismissed.
+  suggestion, Your Voice (see Local A/B test), upgrade alerts on or off, and
+  suggestions you dismissed.
 - **Permissions:** microphone and Accessibility status, with links to System
   Settings.
 
@@ -94,7 +97,7 @@ If the frontmost app has no focused field, the app still pastes.
 
 | Permission | Why |
 | --- | --- |
-| Microphone | Records audio only while you dictate. The app requests it at launch. |
+| Microphone | Records audio only while you dictate, or while you record a voice sample in Settings > Radar. The app requests it at launch. |
 | Accessibility | Needed for the global key listener (the dictation key and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks again every 1.5 seconds until you grant it. Until then the menu shows "Needs Accessibility access". |
 | Login Items (optional) | Only if you turn on Launch at Login in the menu or in Settings. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
 
@@ -107,6 +110,12 @@ Audio and transcripts stay on your Mac. The app has no upload code, no
 analytics, and no account. Audio is recorded to memory while you hold the key,
 transcribed by the local engine, and discarded. The transcript is pasted or
 placed on your clipboard.
+
+Voice samples are recorded only when you choose Record in Settings > Radar.
+They are saved as WAV files in the `Voice/` folder (see below). The folder is
+readable only by your user account (0700, files 0600). Download and Test reads
+them to compare models, on this Mac. They are never uploaded. Delete
+Recordings removes the folder.
 
 Transcript history is on by default. The app saves the newest 100 transcripts
 to `history.json` (see below), readable only by your user account, so you can
@@ -128,8 +137,10 @@ That happens in the build, not in the running app.
 
 Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
 downloaded models and the model selection (`Models/`), the cached radar
-manifest, its ETag and the alert state (`Radar/`), and the transcript history
-(`history.json`, only while Keep history is on).
+manifest, its ETag and the alert state (`Radar/`), your voice samples and
+the sentences they read (`Voice/`, only after you record one), and the
+transcript history (`history.json`, only while Keep history is on). The folder
+keeps the old name for now so existing installs keep their models.
 
 ## Models
 
@@ -229,29 +240,46 @@ limit, Cohere Transcribe 2 (2.35 GB) is never suggested. You can still pick it
 under Models.
 
 The scores are reference numbers from the leaderboard. The menu says so. They
-were not measured on your Mac.
+were not measured on your Mac or your voice. The local test below is.
 
-### Local A/B timing
+### Local A/B test
 
-Leaderboard speed comes from datacenter GPUs, so the app times the candidate
-on your Mac. Choose Download and Test in the alert. The app downloads and
-verifies the candidate, then runs the active model and the candidate on two
-bundled clips of about 3 and 11 seconds. Each model gets one warm-up run and
-five timed runs per clip, and the app takes the median. Model load time is not
-counted.
+Leaderboard speed comes from datacenter GPUs, and leaderboard accuracy comes
+from other people's speech. So before you switch, the app tests the candidate
+on your Mac. Choose Download and Test in the alert or in Settings > Radar. The
+app downloads and verifies the candidate, then runs the active model and the
+candidate:
 
-The result is "Ready to switch" when both of these hold:
+- **Speed:** on two bundled clips of about 3 and 11 seconds. Each model gets
+  one warm-up run and five timed runs per clip, and the app takes the median.
+  Model load time is not counted.
+- **Your voice:** if you recorded sentences under Settings > Radar > Your
+  Voice, each model transcribes every recording once. The app counts word
+  errors (substitutions, deletions and insertions) against the sentence you
+  read, after lowercasing and removing punctuation and accents. There are six
+  sentences of about 15 words each. They include names and product words,
+  because that is where models differ in real dictation.
+
+The result is "Ready to switch" when all of these hold:
 
 - The 3 second clip is no more than 150 ms slower than with the active model.
 - The 11 second clip takes 400 ms or less, or at most 1.25 times the active
   model's time.
+- If you have recordings: the candidate makes no more word errors on them than
+  the active model.
 
-If the check fails, the dialog says the model is slower on this Mac than the
-rule allows. You can still choose Switch Anyway. In both cases the default
-button keeps your current model.
+The dialog shows each model's word error rate on your recordings, the timings,
+and the leaderboard figures. If a check fails, it says which one. You can still
+choose Switch Anyway. In both cases the default button keeps your current
+model.
+
+Six sentences are a small sample. One word can decide a close result, so the
+dialog shows the counts and leaves the choice to you.
 
 The same check is available from the command line:
-`DictationRadar --ab-test <active.gguf> <candidate.gguf>`.
+`DictationRadar --ab-test <active.gguf> <candidate.gguf>`. It reads your
+recordings from the `Voice/` folder, or from `DICTATION_RADAR_VOICE_DIR` if
+set, and prints each transcript next to the sentence that was read.
 
 ## Alert rules
 
@@ -306,7 +334,7 @@ repository root.
 
 ## License
 
-Dictation Radar is released under the MIT License. See `LICENSE`.
+Catchwind is released under the MIT License. See `LICENSE`.
 
 Third-party code and model licenses, with attribution, are in
 `THIRD_PARTY_NOTICES.md`.

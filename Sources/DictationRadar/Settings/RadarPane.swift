@@ -20,13 +20,15 @@ struct RadarPane: View {
                 }
             }
 
+            VoiceSection(model: model)
+
             Section {
                 Toggle(isOn: $settings.upgradeAlerts) {
                     Text("Upgrade alerts")
                     Text("Tell me when a better model is ready. The radar keeps checking when this is off.")
                 }
             } footer: {
-                FormFooter("Scores come from the Open ASR Leaderboard. They are not measured on this Mac. A model must stay ahead for 48 hours before you hear about it, and you get at most one alert every 14 days.")
+                FormFooter("Leaderboard scores come from the Open ASR Leaderboard and are not measured on this Mac. Download and Test measures speed here, and accuracy on your recordings if you made them. A model must stay ahead for 48 hours before you hear about it, and you get at most one alert every 14 days.")
             }
 
             if !model.dismissed.isEmpty {
@@ -46,6 +48,9 @@ struct RadarPane: View {
             }
         }
         .settingsForm()
+        // Leaving the pane ends a voice recording, so the mic never stays on unseen. This sits on the
+        // Form, not the Section: a Section's rows disappear whenever they scroll out of view.
+        .onDisappear { if model.voiceRecordingPrompt != nil { model.stopVoiceRecording() } }
     }
 }
 
@@ -166,7 +171,7 @@ private struct SuggestionCard: View {
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
             }
-            Text("The test times both models on this Mac. Nothing switches until you choose.")
+            Text("The test times both models on this Mac and checks both on your recordings. Nothing switches until you choose.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -194,5 +199,90 @@ private struct SuggestionCard: View {
                 .foregroundStyle(.secondary)
         }
         .fixedSize()
+    }
+}
+
+/// Sentences the user reads aloud once, so Download and Test can count
+/// each model's mistakes on their own voice.
+private struct VoiceSection: View {
+    let model: AppModel
+
+    var body: some View {
+        @Bindable var model = model
+        let prompts = model.voicePrompts
+        let recording = model.voiceRecordingPrompt
+        let index = min(max(0, model.voicePromptIndex), max(0, prompts.count - 1))
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Sentence \(index + 1) of \(prompts.count)")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    if model.voiceRecorded.contains(index) {
+                        Label("Recorded", systemImage: "checkmark.circle.fill")
+                            .font(.callout)
+                            .foregroundStyle(.green)
+                    }
+                    Spacer()
+                    Text("\(model.voiceRecorded.count) of \(prompts.count) recorded")
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Text(prompts.indices.contains(index) ? prompts[index] : "")
+                    .font(.title3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    if recording != nil {
+                        Button {
+                            model.stopVoiceRecording()
+                        } label: {
+                            Label("Stop", systemImage: "stop.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                        Text("Read the sentence, then press Stop.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button {
+                            model.startVoiceRecording(index)
+                        } label: {
+                            Label(model.voiceRecorded.contains(index) ? "Record Again" : "Record",
+                                  systemImage: "mic.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.radar)
+                    }
+                    Spacer()
+                    Button { model.voicePromptIndex = index - 1; model.voiceMessage = nil } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .disabled(index == 0 || recording != nil)
+                    .accessibilityLabel("Previous sentence")
+                    Button { model.voicePromptIndex = index + 1; model.voiceMessage = nil } label: {
+                        Image(systemName: "chevron.right")
+                    }
+                    .disabled(index + 1 >= prompts.count || recording != nil)
+                    .accessibilityLabel("Next sentence")
+                }
+                if let message = model.voiceMessage {
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+            }
+            .padding(.vertical, 6)
+            if model.voiceHasFiles || !model.voiceRecorded.isEmpty {
+                HStack {
+                    Spacer()
+                    Button("Delete Recordings", role: .destructive) { model.deleteVoiceRecordings() }
+                }
+            }
+        } header: {
+            Text("Your voice")
+        } footer: {
+            FormFooter("Read these once. Download and Test then runs both models on your recordings and counts each one's word errors. The recordings stay in a private folder on this Mac and are never uploaded.")
+        }
     }
 }

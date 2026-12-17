@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Dictation Radar.app (arm64, release) and sign it.
+# Build Catchwind.app (arm64, release) and sign it.
 # SIGN_IDENTITY defaults to the first Developer ID Application identity, else ad hoc.
 # A stable Developer ID signature keeps Microphone and Accessibility grants across rebuilds.
 set -euo pipefail
@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 ./scripts/fetch-engine.sh
 swift build -c release --arch arm64
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/DictationRadar"
-APP="build/Dictation Radar.app"
+APP="build/Catchwind.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DictationRadar"
@@ -25,3 +25,6 @@ codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP/Con
 codesign --force --options runtime --timestamp=none --entitlements Resources/DictationRadar.entitlements --sign "$IDENTITY" "$APP"
 codesign --verify --strict "$APP"
 echo "built $APP (signed: $IDENTITY)"
+if [ -d "build/Dictation Radar.app" ]; then
+  echo "note: build/Dictation Radar.app is the same app under its old name. Quit it and delete it, so only one copy listens for the dictation key."
+fi

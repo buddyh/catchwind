@@ -13,6 +13,7 @@ final class SettingsWindowController {
     private var window: NSWindow?
     private weak var model: AppModel?
     private var activeObserver: NSObjectProtocol?
+    private var closeObserver: NSObjectProtocol?
 
     func show(model: AppModel) {
         let window = self.window ?? makeWindow(model: model)
@@ -32,7 +33,7 @@ final class SettingsWindowController {
             backing: .buffered,
             defer: true
         )
-        window.title = "Dictation Radar Settings"
+        window.title = "Catchwind Settings"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         // An empty unified toolbar makes the tall title bar band that the
@@ -57,6 +58,16 @@ final class SettingsWindowController {
             MainActor.assumeIsolated {
                 guard let self, self.window?.isVisible == true else { return }
                 self.model?.refresh()
+            }
+        }
+
+        // Closing the window ends a voice recording, so the mic never stays on unseen.
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let model = self?.model, model.voiceRecordingPrompt != nil else { return }
+                model.stopVoiceRecording()
             }
         }
 

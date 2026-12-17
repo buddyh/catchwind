@@ -60,7 +60,7 @@ enum SettingsSnapshot {
         Shot(name: "models-leaderboard-runs-here", pane: .models, variant: .standard, height: 1000,
              preset: LeaderboardPreset(filter: .runsHere)),
         Shot(name: "history", pane: .history, variant: .standard),
-        Shot(name: "radar", pane: .radar, variant: .standard),
+        Shot(name: "radar", pane: .radar, variant: .standard, height: 1000),
         Shot(name: "radar-quiet", pane: .radar, variant: .quiet),
         Shot(name: "permissions", pane: .permissions, variant: .standard),
         Shot(name: "permissions-quiet", pane: .permissions, variant: .quiet),
@@ -114,6 +114,8 @@ enum SettingsSnapshot {
                                      gain: 0.80, setWins: 7, setCount: 9, sizeText: "2.35 GB")
             model.waitingOnRuntimeCount = 2
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]
+            model.voiceRecorded = [0, 1, 2]
+            model.voiceHasFiles = true
         case .quiet:
             settings.hotkey = .fn
             settings.hotkeyMode = .toggle

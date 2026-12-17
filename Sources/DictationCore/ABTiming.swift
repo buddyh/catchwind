@@ -27,16 +27,28 @@ public enum ABTiming {
     public struct Verdict: Equatable, Sendable {
         public var shortDeltaMs: Double
         public var longDeltaMs: Double
-        public var passes: Bool
+        /// The speed rule above.
+        public var speedOK: Bool
+        /// Whether the candidate made no more word errors than the active
+        /// model on the user's own recordings. Nil when there are none.
+        public var voiceOK: Bool?
+        public var passes: Bool { speedOK && voiceOK != false }
     }
 
-    public static func verdict(active: ClipTimings, candidate: ClipTimings) -> Verdict {
+    /// `activeVoice` and `candidateVoice` are the word errors on the user's
+    /// recordings; pass both or neither.
+    public static func verdict(active: ClipTimings, candidate: ClipTimings,
+                               activeVoice: WordErrors? = nil, candidateVoice: WordErrors? = nil) -> Verdict {
         let shortDelta = candidate.shortMedian - active.shortMedian
         let longDelta = candidate.longMedian - active.longMedian
         let shortOK = shortDelta <= maxShortClipSlowdownMs
         let longOK = candidate.longMedian <= longClipBudgetMs
             || candidate.longMedian <= maxLongClipRatio * active.longMedian
-        return Verdict(shortDeltaMs: shortDelta, longDeltaMs: longDelta, passes: shortOK && longOK)
+        var voiceOK: Bool?
+        if let a = activeVoice, let c = candidateVoice, a.words > 0, a.words == c.words {
+            voiceOK = c.errors <= a.errors
+        }
+        return Verdict(shortDeltaMs: shortDelta, longDeltaMs: longDelta, speedOK: shortOK && longOK, voiceOK: voiceOK)
     }
 
     public static func median(_ values: [Double]) -> Double {

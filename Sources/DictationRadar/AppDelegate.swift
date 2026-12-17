@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Dictation Radar")
+        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Catchwind")
 
         let menu = NSMenu()
         for item in [statusLine, modelLine, radarLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         renderLoginItem()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Quit Dictation Radar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Catchwind", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         statusItem.menu = menu
 
@@ -94,8 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         } else {
             symbol = "waveform"
         }
-        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictation Radar")
-            ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Dictation Radar")
+        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Catchwind")
+            ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Catchwind")
     }
 
     private var readyLine: String {

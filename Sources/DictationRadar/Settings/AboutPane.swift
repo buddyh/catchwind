@@ -8,7 +8,7 @@ struct AboutPane: View {
             Spacer(minLength: 24)
             AppMark()
                 .frame(width: 84, height: 84)
-            Text("Dictation Radar")
+            Text("Catchwind")
                 .font(.title2.weight(.semibold))
                 .padding(.top, 16)
             Text("Version \(model.appVersion)")

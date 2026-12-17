@@ -87,18 +87,36 @@ enum SelfTest {
     }
 
     /// `DictationRadar --ab-test <active.gguf> <candidate.gguf>` runs the same
-    /// local timing check the app runs before offering a switch.
+    /// local check the app runs before offering a switch: timing on the
+    /// bundled clips and, when there are recordings, word errors on the
+    /// user's voice. `DICTATION_RADAR_VOICE_DIR` points it at another folder.
     static func abTest(arguments: [String]) async -> Int32 {
         guard arguments.count == 2 else {
             print("usage: DictationRadar --ab-test <active.gguf> <candidate.gguf>")
             return 2
         }
         do {
-            let r = try await ABTester.run(activePath: arguments[0], candidatePath: arguments[1])
+            let voiceDir = ProcessInfo.processInfo.environment["DICTATION_RADAR_VOICE_DIR"]
+                .map { VoiceSampleStore(directory: URL(fileURLWithPath: $0, isDirectory: true)) }
+            let r = try await ABTester.run(activePath: arguments[0], candidatePath: arguments[1],
+                                           voice: voiceDir ?? ABTester.voiceStore)
             print(String(format: "short clip median: active %.1f ms, candidate %.1f ms (%+.1f)",
                          r.active.shortMedian, r.candidate.shortMedian, r.verdict.shortDeltaMs))
             print(String(format: "long clip median:  active %.1f ms, candidate %.1f ms (%+.1f)",
                          r.active.longMedian, r.candidate.longMedian, r.verdict.longDeltaMs))
+            if let a = r.activeVoice, let c = r.candidateVoice {
+                print(String(format: "your voice (%d recordings, %d words): active %.1f%% WER (%d errors), candidate %.1f%% WER (%d errors)",
+                             r.voiceSamples.count, a.errors.words, a.errors.percent, a.errors.errors,
+                             c.errors.percent, c.errors.errors))
+                for (i, sample) in r.voiceSamples.enumerated() {
+                    print("  read:      \(sample.text)")
+                    print("  active:    \(a.transcripts[i])  [errors: \(a.perSample[i].errors)]")
+                    print("  candidate: \(c.transcripts[i])  [errors: \(c.perSample[i].errors)]")
+                }
+            } else {
+                print("your voice: no recordings (Settings > Radar > Your Voice)")
+            }
+            print("speed rule: \(r.verdict.speedOK ? "pass" : "fail")")
             print("verdict: \(r.verdict.passes ? "pass" : "fail")")
             return 0
         } catch {

@@ -107,6 +107,19 @@ final class AppModel {
     /// be on disk although the list is empty. The pane offers a retry.
     var historyDeleteFailed = false
 
+    /// The sentences the user can read aloud for Download and Test.
+    var voicePrompts: [String] = VoicePrompts.sentences
+    /// Indexes of the prompts that have a saved recording.
+    var voiceRecorded: Set<Int> = []
+    /// The prompt being recorded right now.
+    var voiceRecordingPrompt: Int?
+    /// The prompt on screen. Kept here so it survives switching panes.
+    var voicePromptIndex = 0
+    /// True when the recordings folder exists, even if its index can't be read.
+    var voiceHasFiles = false
+    /// A short note after a recording fails, e.g. "That recording was too short."
+    var voiceMessage: String?
+
     var microphone: Permission = .notAsked
     var accessibility: Permission = .notAsked
     var launchAtLogin = false
@@ -139,6 +152,12 @@ final class AppModel {
     var snoozeSuggestion: () -> Void = {}
     var dismissSuggestion: () -> Void = {}
     var restoreDismissed: (String) -> Void = { _ in }
+
+    /// Start recording the prompt at this index. Stop saves it.
+    var startVoiceRecording: (Int) -> Void = { _ in }
+    var stopVoiceRecording: () -> Void = {}
+    /// Delete every recording and the folder.
+    var deleteVoiceRecordings: () -> Void = {}
 
     var copyHistoryItem: (UUID) -> Void = { _ in }
     var deleteHistoryItem: (UUID) -> Void = { _ in }
