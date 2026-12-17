@@ -13,6 +13,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DictationRadar"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp data/runtime-catalog.json "$APP/Contents/Resources/runtime-catalog.json"
+cp radar/v1.json "$APP/Contents/Resources/radar-v1.json"
 # The engine ships as a dynamic framework: embed it and point the binary at it.
 mkdir -p "$APP/Contents/Frameworks"
 ditto vendor/TranscribeCpp.xcframework/macos-arm64_x86_64/CTranscribe.framework "$APP/Contents/Frameworks/CTranscribe.framework"
