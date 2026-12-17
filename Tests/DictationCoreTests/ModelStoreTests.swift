@@ -112,14 +112,6 @@ private func tempDir() -> URL {
         #expect(!store.isInstalled(a))
     }
 
-    @Test func unreadableSelectionIsKeptAside() throws {
-        let dir = tempDir()
-        try Data("not json".utf8).write(to: dir.appendingPathComponent("selection.json"))
-        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
-        #expect(store.selection == ModelSelection())
-        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("selection.json.unreadable").path))
-    }
-
     @Test func fileSwappedAfterInstallIsNotInstalled() async throws {
         let dir = tempDir()
         let a = model("a", payload: good)
@@ -144,6 +136,25 @@ private func tempDir() -> URL {
         #expect(store.isInstalled(a))
     }
 
+    @Test func sizeMismatchInstallsNothing() async throws {
+        let dir = tempDir()
+        var b = model("b", payload: other)
+        b.bytes += 1
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: other))
+        await #expect(throws: ModelStoreError.sizeMismatch(expected: b.bytes, actual: b.bytes - 1)) { try await store.install(b) }
+        #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: b).path))
+    }
+
+    @Test func installReplacesAnUnverifiedFile() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try Data("truncated".utf8).write(to: store.fileURL(for: a))
+        try await store.install(a)
+        #expect(store.isInstalled(a))
+        #expect(try Data(contentsOf: store.fileURL(for: a)) == good)
+    }
+
     @Test func selectionWithoutVerifiedKeyKeepsActiveModel() throws {
         let dir = tempDir()
         try Data(#"{"activeID":"a","previousID":"b"}"#.utf8).write(to: dir.appendingPathComponent("selection.json"))
@@ -151,6 +162,14 @@ private func tempDir() -> URL {
         #expect(store.selection.activeID == "a")
         #expect(store.selection.previousID == "b")
         #expect(store.selection.verified.isEmpty)
+    }
+
+    @Test func unreadableSelectionIsKeptAside() throws {
+        let dir = tempDir()
+        try Data("not json".utf8).write(to: dir.appendingPathComponent("selection.json"))
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        #expect(store.selection == ModelSelection())
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("selection.json.unreadable").path))
     }
 
     @Test func restoreSelectionKeepsVerifiedList() async throws {
