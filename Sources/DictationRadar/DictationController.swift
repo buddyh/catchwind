@@ -8,8 +8,9 @@ final class DictationController {
     private var machine = DictationStateMachine()
     private let hotkey = HotkeyMonitor()
     private let recorder = AudioRecorder()
-    private let inserter = TextInserter()
+    private let inserter: TextInserter
     private let pill = RecordingPill()
+    private let settings: SettingsStore
     let engine: TranscriptionEngine
 
     private var focusAtKeyDown: FocusSnapshot?
@@ -19,12 +20,28 @@ final class DictationController {
     /// Called with a timing line after each transcription (for the menu and logs).
     var onTiming: ((String) -> Void)?
 
-    init(engine: TranscriptionEngine) {
+    init(engine: TranscriptionEngine, settings: SettingsStore = .shared) {
         self.engine = engine
+        self.settings = settings
+        self.inserter = TextInserter(settings: settings)
         hotkey.onPress = { [weak self] in self?.send(.hotkeyDown) }
         hotkey.onRelease = { [weak self] held in self?.send(.hotkeyUp(heldFor: held)) }
         hotkey.onCancel = { [weak self] in self?.send(.cancel) }
         hotkey.isDictating = { [weak self] in self?.machine.state != .idle }
+        hotkey.isRecording = { [weak self] in
+            if case .recording = self?.machine.state { return true }
+            return false
+        }
+        applySettings()
+    }
+
+    /// Pick up the chosen hotkey and mode. A recording in progress is
+    /// discarded when the key or mode changes, since its release would never come.
+    func applySettings() {
+        let choice = settings.hotkey, mode = settings.hotkeyMode
+        guard choice != hotkey.choice || mode != hotkey.mode else { return }
+        hotkey.configure(choice: choice, mode: mode)
+        if case .recording = machine.state { send(.cancel) }
     }
 
     @discardableResult

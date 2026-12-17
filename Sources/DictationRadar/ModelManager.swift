@@ -9,7 +9,9 @@ final class ModelManager: NSObject {
     let store: ModelStore
     private let engine: TranscriptionEngine
     private var downloading: [String: Double] = [:]
-    private var busy = false
+    private var busy = false {
+        didSet { if busy != oldValue { onChange?() } }
+    }
     /// True while "Download and Test" runs. Model switches wait until it ends,
     /// so the timings and the alert describe the models actually in use.
     var isTesting = false {
@@ -39,6 +41,20 @@ final class ModelManager: NSObject {
         self.engine = engine
         self.store = ModelStore(directory: ModelLocator.modelsDirectory, downloader: URLSessionDownloader())
     }
+
+    /// True while a download, switch or revert runs.
+    var isBusy: Bool { busy }
+
+    /// Download progress from 0 to 1, or nil when the model isn't downloading.
+    func downloadFraction(for id: String) -> Double? { downloading[id] }
+
+    /// The previous model, when its file is still on disk to go back to.
+    var revertTarget: CatalogModel? {
+        previousModel.flatMap { store.isInstalled($0) || store.hasUnverifiedFile($0) ? $0 : nil }
+    }
+
+    /// True when "Revert" can run now.
+    var canRevert: Bool { !busy && !isTesting && revertTarget != nil }
 
     var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) }
     var previousModel: CatalogModel? { store.selection.previousID.flatMap(catalog.model(id:)) }
@@ -118,6 +134,35 @@ final class ModelManager: NSObject {
         }
     }
 
+    /// Download a model without switching to it, telling the user how it went.
+    func download(_ model: CatalogModel) async {
+        guard canChangeModel() else { return }
+        if store.isInstalled(model) { return }
+        do {
+            try await prepare(model)
+            onMessage?("Downloaded \(model.displayName)")
+        } catch {
+            onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't download \(model.displayName)")
+        }
+    }
+
+    /// Delete a model's file. Refused for the active model and while another
+    /// model change or a test runs.
+    func delete(_ model: CatalogModel) {
+        guard canChangeModel() else { return }
+        if model.id == store.selection.activeID {
+            onMessage?("Switch to another model before deleting \(model.displayName)")
+            return
+        }
+        do {
+            try store.remove(model)
+            onMessage?("Deleted \(model.displayName)")
+        } catch {
+            onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't delete \(model.displayName)")
+        }
+        onChange?()
+    }
+
     func revert() async {
         guard let previous = previousModel, canChangeModel() else { return }
         busy = true
@@ -180,7 +225,7 @@ final class ModelManager: NSObject {
         let revert = NSMenuItem(title: previousModel.map { "Revert to \($0.displayName)" } ?? "Revert to Previous Model",
                                 action: #selector(menuRevert), keyEquivalent: "")
         revert.target = self
-        revert.isEnabled = !busy && !isTesting && previousModel.map { store.isInstalled($0) || store.hasUnverifiedFile($0) } == true
+        revert.isEnabled = canRevert
         menu.addItem(revert)
         return menu
     }

@@ -1,27 +1,34 @@
 import AppKit
 import CoreGraphics
+import DictationCore
 
-/// Push-to-talk on Right Option, with Escape to cancel.
+/// Dictation hotkey (any `HotkeyChoice`, hold or toggle), with Escape to cancel.
 ///
-/// Uses a session event tap, which needs the Accessibility permission. If
-/// another key is pressed while Right Option is held, the hold is treated as a
-/// normal Option chord (for typing special characters) and the recording is
-/// cancelled.
+/// Uses a session event tap, which needs the Accessibility permission. The
+/// key and mode decisions live in `HotkeyTracker`; this class only feeds it
+/// events. `configure` changes the key or mode without restarting the tap.
 @MainActor
 final class HotkeyMonitor {
-    static let rightOptionKeyCode: Int64 = 61
-    static let escapeKeyCode: Int64 = 53
-
     var onPress: (() -> Void)?
     var onRelease: ((TimeInterval) -> Void)?
     var onCancel: (() -> Void)?
     /// Set by the controller so Escape is swallowed only while dictation is active.
     var isDictating: () -> Bool = { false }
+    /// Set by the controller so toggle mode knows whether a press should stop.
+    var isRecording: () -> Bool = { false }
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var holding = false
-    private var pressedAt: Date?
+    private var tracker = HotkeyTracker()
+
+    var choice: HotkeyChoice { tracker.choice }
+    var mode: HotkeyMode { tracker.mode }
+
+    /// Use a different key or mode from the next event on.
+    func configure(choice: HotkeyChoice, mode: HotkeyMode) {
+        guard choice != tracker.choice || mode != tracker.mode else { return }
+        tracker.configure(choice: choice, mode: mode)
+    }
 
     /// Returns false if the tap could not be created (no Accessibility permission).
     @discardableResult
@@ -59,39 +66,34 @@ final class HotkeyMonitor {
             return false
 
         case .flagsChanged:
-            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-            guard keyCode == Self.rightOptionKeyCode else { return false }
-            let down = event.flags.contains(.maskAlternate)
-            if down && !holding {
-                holding = true
-                pressedAt = Date()
-                onPress?()
-            } else if !down && holding {
-                holding = false
-                let held = Date().timeIntervalSince(pressedAt ?? Date())
-                pressedAt = nil
-                onRelease?(held)
-            }
+            let action = tracker.flagsChanged(
+                keyCode: event.getIntegerValueField(.keyboardEventKeycode),
+                flags: event.flags.rawValue,
+                isRecording: isRecording(),
+                now: Date()
+            )
+            perform(action)
             return false
 
         case .keyDown:
-            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-            if keyCode == Self.escapeKeyCode, isDictating() {
-                holding = false
-                pressedAt = nil
-                onCancel?()
-                return true
-            }
-            if holding {
-                // An Option chord like Option+E: the user is typing, not dictating.
-                holding = false
-                pressedAt = nil
-                onCancel?()
-            }
-            return false
+            let result = tracker.keyDown(
+                keyCode: event.getIntegerValueField(.keyboardEventKeycode),
+                isDictating: isDictating()
+            )
+            perform(result.action)
+            return result.swallow
 
         default:
             return false
+        }
+    }
+
+    private func perform(_ action: HotkeyTracker.Action) {
+        switch action {
+        case .none: break
+        case .press: onPress?()
+        case let .release(held): onRelease?(held)
+        case .cancel: onCancel?()
         }
     }
 }

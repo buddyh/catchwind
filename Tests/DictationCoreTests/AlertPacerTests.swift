@@ -152,4 +152,40 @@ import Testing
         let data = try JSONEncoder().encode(p.state)
         #expect(try JSONDecoder().decode(AlertPacer.State.self, from: data) == p.state)
     }
+    @Test func restoreLetsADismissedCandidateAlertAgain() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        _ = p.candidateToShow(from: [c], now: t0)
+        p.dismiss(c)
+        #expect(p.candidateToShow(from: [c], now: t0 + 3 * day) == nil)
+        p.restore(key: AlertPacer.key(c))
+        #expect(p.dismissedKeys.isEmpty)
+        // Still qualifying since t0, so the hold has passed and no alert has used the cooldown.
+        #expect(p.candidateToShow(from: [c], now: t0 + 3 * day) == c)
+    }
+
+    @Test func restoreOfUnknownKeyChangesNothing() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        p.dismiss(c)
+        let before = p.state
+        p.restore(key: "nothing@1")
+        #expect(p.state == before)
+    }
+
+    @Test func dismissedKeysAreSorted() throws {
+        var p = AlertPacer()
+        p.dismiss(try nano(revision: "f00dbab"))
+        p.dismiss(try nano(revision: "aaa1111"))
+        let keys = p.dismissedKeys
+        #expect(keys == keys.sorted())
+        #expect(keys.count == 2)
+    }
+
+    @Test func modelIDComesFromTheKey() throws {
+        let c = try nano()
+        #expect(AlertPacer.modelID(fromKey: AlertPacer.key(c)) == c.model.id)
+        #expect(AlertPacer.modelID(fromKey: "a@b@rev") == "a@b")
+        #expect(AlertPacer.modelID(fromKey: "plain") == "plain")
+    }
 }

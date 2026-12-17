@@ -3,9 +3,16 @@ import ApplicationServices
 import Carbon.HIToolbox
 import DictationCore
 
-/// Inserts dictated text by pasting, and restores the user's clipboard afterwards.
+/// Inserts dictated text by pasting. Puts the user's clipboard back afterwards
+/// unless Settings says to leave the dictated text on it.
 @MainActor
 final class TextInserter {
+    private let settings: SettingsStore
+
+    init(settings: SettingsStore = .shared) {
+        self.settings = settings
+    }
+
     enum Outcome: Equatable {
         case pasted
         case leftOnClipboard(String)
@@ -47,11 +54,14 @@ final class TextInserter {
             return .leftOnClipboard(reason)
 
         case .paste:
-            let saved = savePasteboard(pasteboard)
+            // Read the setting once, so a change mid-paste can't drop the saved clipboard.
+            let restore = settings.restoreClipboard
+            let saved = restore ? savePasteboard(pasteboard) : []
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
             let ours = pasteboard.changeCount
             sendCommandV()
+            guard restore else { return .pasted }
             try? await Task.sleep(for: restoreDelay)
             if ClipboardRestorePolicy.shouldRestore(changeCountAfterOurWrite: ours, currentChangeCount: pasteboard.changeCount) {
                 restorePasteboard(pasteboard, items: saved)

@@ -183,6 +183,64 @@ private func tempDir() -> URL {
         #expect(store.isInstalled(a))
     }
 
+    @Test func removeDeletesFileAndRecord() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let b = model("b", payload: other)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        try await ModelStore(directory: dir, downloader: FakeDownloader(payload: other)).install(b)
+        try store.activate(b)
+        try store.remove(a)
+        #expect(!store.isInstalled(a))
+        #expect(store.selection.verified["a"] == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: a).path))
+        #expect(store.isInstalled(b))
+        #expect(store.selection.activeID == "b")
+    }
+
+    @Test func removeRefusesTheActiveModel() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        try store.activate(a)
+        #expect(throws: ModelStoreError.isActive("a")) { try store.remove(a) }
+        #expect(store.isInstalled(a))
+        #expect(FileManager.default.fileExists(atPath: store.fileURL(for: a).path))
+    }
+
+    @Test func removingThePreviousModelClearsRevert() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let b = model("b", payload: other)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        try await ModelStore(directory: dir, downloader: FakeDownloader(payload: other)).install(b)
+        try store.activate(a)
+        try store.activate(b)
+        #expect(store.selection.previousID == "a")
+        try store.remove(a)
+        #expect(store.selection.previousID == nil)
+        #expect(throws: ModelStoreError.nothingToRevert) { try store.revert() }
+    }
+
+    @Test func removeDeletesAnUnverifiedFile() throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try good.write(to: store.fileURL(for: a))
+        #expect(store.hasUnverifiedFile(a))
+        try store.remove(a)
+        #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: a).path))
+    }
+
+    @Test func removeOfMissingModelIsHarmless() throws {
+        let store = ModelStore(directory: tempDir(), downloader: FakeDownloader(payload: good))
+        try store.remove(model("a", payload: good))
+        #expect(store.selection == ModelSelection())
+    }
+
     @Test func bundledCatalogDecodes() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
