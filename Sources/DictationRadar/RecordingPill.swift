@@ -1,5 +1,27 @@
 import AppKit
+import Observation
 import SwiftUI
+import DictationCore
+
+/// Live bar heights for the listening pill, fed from the microphone.
+@MainActor
+@Observable
+final class PillLevels {
+    private(set) var heights: [Double] = Array(repeating: 0, count: 7)
+    private var meter = LevelMeter(count: 7)
+
+
+
+    func push(rms: Float) {
+        meter.push(rms: rms)
+        heights = meter.heights
+    }
+
+    func reset() {
+        meter.reset()
+        heights = meter.heights
+    }
+}
 
 /// A small floating capsule near the bottom of the screen. It never takes
 /// focus and ignores the mouse, so the app you are dictating into stays active.
@@ -11,6 +33,7 @@ final class RecordingPill {
     private let background = NSVisualEffectView()
     private let hosting: NSHostingView<PillView>
     private var hideTask: Task<Void, Never>?
+    private let levels = PillLevels()
 
     init() {
         panel = NSPanel(
@@ -35,14 +58,18 @@ final class RecordingPill {
         background.layer?.masksToBounds = true
         background.autoresizingMask = [.width, .height]
 
-        hosting = NSHostingView(rootView: PillView(content: nil))
+        hosting = NSHostingView(rootView: PillView(content: nil, levels: levels))
         hosting.autoresizingMask = [.width, .height]
         background.addSubview(hosting)
         panel.contentView = background
     }
 
+    /// Feed the loudness of the latest block of audio to the level bars.
+    func setLevel(rms: Float) { levels.push(rms: rms) }
+
     func show(_ mode: Mode) {
         hideTask?.cancel()
+        if mode == .listening { levels.reset() }
         present(mode == .listening ? .listening : .transcribing)
     }
 
@@ -61,11 +88,11 @@ final class RecordingPill {
         hideTask?.cancel()
         panel.orderOut(nil)
         // Drop the content so the animations stop while the pill is hidden.
-        hosting.rootView = PillView(content: nil)
+        hosting.rootView = PillView(content: nil, levels: levels)
     }
 
     private func present(_ content: PillView.Content) {
-        hosting.rootView = PillView(content: content)
+        hosting.rootView = PillView(content: content, levels: levels)
         let size = hosting.fittingSize
         panel.setContentSize(size)
         hosting.frame = NSRect(origin: .zero, size: size)
@@ -90,6 +117,8 @@ struct PillView: View {
 
     /// What the pill shows. Nil while hidden.
     let content: Content?
+    /// Live microphone levels for the listening bars.
+    var levels: PillLevels? = nil
 
     var body: some View {
         Group {
@@ -97,7 +126,7 @@ struct PillView: View {
             case .listening:
                 HStack(spacing: 10) {
                     RecordingDot()
-                    LevelBars()
+                    LevelBars(levels: levels)
                     Text("Listening")
                 }
             case .transcribing:
@@ -155,26 +184,17 @@ private struct RecordingDot: View {
     }
 }
 
-/// A gentle level meter. The pill has no audio level to show, so the bars
-/// move on their own to say "recording now".
+/// A level meter that follows your voice: the newest reading is on the
+/// right and older ones scroll left. Without live levels (the Settings
+/// snapshots), it shows a fixed resting shape.
 private struct LevelBars: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var levels: PillLevels?
     private static let count = 7
     private static let restingHeights: [Double] = [0.35, 0.6, 0.85, 1, 0.75, 0.5, 0.3]
 
     var body: some View {
-        if reduceMotion {
-            bars(Self.restingHeights)
-        } else {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                bars((0..<Self.count).map { i in
-                    let x = Double(i)
-                    let wave = sin(t * 5.1 + x * 0.9) * 0.5 + sin(t * 3.3 - x * 1.7) * 0.3 + sin(t * 8.7 + x * 2.3) * 0.2
-                    return 0.55 + 0.45 * wave
-                })
-            }
-        }
+        bars(levels?.heights ?? Self.restingHeights)
+            .animation(.linear(duration: 0.08), value: levels?.heights ?? [])
     }
 
     private func bars(_ heights: [Double]) -> some View {
@@ -182,7 +202,7 @@ private struct LevelBars: View {
             ForEach(0..<Self.count, id: \.self) { i in
                 Capsule()
                     .fill(Color.primary.opacity(0.75))
-                    .frame(width: 2.5, height: max(3, 16 * heights[i]))
+                    .frame(width: 2.5, height: max(3, 3 + 13 * heights[i]))
             }
         }
         .frame(height: 16)
