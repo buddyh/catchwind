@@ -134,7 +134,11 @@ final class RadarService: NSObject {
     func evaluate() {
         // During a switch the selection is provisional and may roll back.
         // ModelManager calls onChange when it ends, which evaluates again.
-        guard !models.isBusy else { return }
+        guard !models.isBusy else {
+            // Still honor turning alerts off right away; the full evaluation follows.
+            if !settings.upgradeAlerts, shown != nil { shown = nil; onChange?() }
+            return
+        }
         guard let manifest, let active = models.activeModel else {
             shown = nil
             onChange?()
