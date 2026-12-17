@@ -114,6 +114,14 @@ private func tempDir() -> URL {
         #expect(!store.isInstalled(a))
     }
 
+    @Test func unreadableSelectionIsKeptAside() throws {
+        let dir = tempDir()
+        try Data("not json".utf8).write(to: dir.appendingPathComponent("selection.json"))
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        #expect(store.selection == ModelSelection())
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("selection.json.unreadable").path))
+    }
+
     @Test func bundledCatalogDecodes() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
