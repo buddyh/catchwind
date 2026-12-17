@@ -93,10 +93,12 @@ final class RadarService: NSObject {
             return
         }
         let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id)
-        waitingCount = result.waitingOnRuntime.count
+        // Only suggest files this build's catalog knows exactly; others wait for an app update.
+        let runnable = result.upgrades.filter { models.catalog.model(id: $0.model.id) == $0.model }
+        waitingCount = result.waitingOnRuntime.count + result.upgrades.count - runnable.count
         // The cooldown limits new alerts. One already showing stays while it still qualifies.
-        let stillValid = shown.flatMap { s in result.upgrades.first { AlertPacer.key($0) == AlertPacer.key(s) } }
-        let fresh = pacer.candidateToShow(from: result.upgrades, now: Date(), demo: Self.demo)
+        let stillValid = shown.flatMap { s in runnable.first { AlertPacer.key($0) == AlertPacer.key(s) } }
+        let fresh = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
         let next = stillValid ?? fresh
         if let next, stillValid == nil {
             pacer.markShown(next, now: Date())
