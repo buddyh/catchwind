@@ -89,6 +89,8 @@ final class RadarService: NSObject {
             }
         } catch {
             NSLog("DictationRadar radar cache write failed: %@", String(describing: error))
+            lastRefreshOK = false
+            return
         }
         lastRefreshOK = true
         reloadManifest()
