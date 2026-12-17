@@ -25,24 +25,24 @@ extension AppModelBinder {
 
     // MARK: Mapping
 
-    /// Every entry as a row, best average WER first. An ID the leaderboard
-    /// lists more than once (one service, several settings) keeps only its
-    /// best score, so each row is one model and IDs stay unique.
+    /// Every entry as a row, best average WER first. The leaderboard can list
+    /// one link for several models (a company's models, or streaming and
+    /// batch variants), so each row gets its own ID and keeps its own score.
+    /// Scores outside 0...100 come from a broken feed and are left out.
     static func leaderboardRows(entries: [RadarManifest.Entry], active: CatalogModel?,
                                 catalog: RuntimeCatalog) -> [AppModel.LeaderboardRow] {
-        var seen = Set<String>()
         let best = entries.enumerated()
+            .filter { $0.element.averageWER.isFinite && (0...100).contains($0.element.averageWER) }
             .sorted { ($0.element.averageWER, $0.offset) < ($1.element.averageWER, $1.offset) }
             .map(\.element)
-            .filter { seen.insert($0.leaderboardId).inserted }
 
         return best.enumerated().map { index, entry in
             let (name, maker) = nameAndMaker(for: entry.leaderboardId)
             return AppModel.LeaderboardRow(
-                id: entry.leaderboardId,
+                id: "\(index)|\(entry.leaderboardId)",
                 name: name,
                 maker: maker,
-                rank: index + 1,
+                rank: entry.rank ?? index + 1, // the leaderboard's own rank when it gives one
                 averageWER: entry.averageWER,
                 rtfx: entry.rtfx,
                 released: entry.released.flatMap(releaseDate(from:)),
