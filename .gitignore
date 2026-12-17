@@ -5,3 +5,4 @@ spike/
 *.xcframework
 *.zip
 .DS_Store
+__pycache__/
