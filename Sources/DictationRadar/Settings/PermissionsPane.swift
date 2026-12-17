@@ -8,7 +8,7 @@ struct PermissionsPane: View {
             Section {
                 PermissionRow(
                     title: "Microphone",
-                    explanation: "Hears you while the dictation key is down. Audio stays on this Mac.",
+                    explanation: "Hears you only while you dictate. Audio stays on this Mac.",
                     symbol: "mic.fill", tint: .orange,
                     status: model.microphone,
                     ask: model.requestMicrophone,

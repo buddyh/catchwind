@@ -13,6 +13,6 @@
     <key>DRRadarURL</key><string>https://raw.githubusercontent.com/buddyh/dictation-radar/main/radar/v1.json</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>Dictation Radar uses the microphone only while you hold the dictation key. Audio is transcribed on this Mac and never uploaded.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Dictation Radar uses the microphone only while you dictate. Audio is transcribed on this Mac and never uploaded.</string>
 </dict>
 </plist>
