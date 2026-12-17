@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import ApplicationServices
+import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -9,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: DictationController!
     private var models: ModelManager?
     private let modelsItem = NSMenuItem(title: "Models", action: nil, keyEquivalent: "")
+    private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
 
     private let statusLine = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
     private let modelLine = NSMenuItem(title: "Model: none", action: nil, keyEquivalent: "")
@@ -28,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         accessibilityItem.target = self
         menu.addItem(accessibilityItem)
         menu.addItem(withTitle: "Show Model Folder", action: #selector(openModelFolder), keyEquivalent: "").target = self
+        loginItem.target = self
+        menu.addItem(loginItem)
+        renderLoginItem()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Dictation Radar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
@@ -108,6 +113,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeyRunning = true
         accessibilityItem.isHidden = true
         render(.idle)
+    }
+
+    private func renderLoginItem() {
+        switch SMAppService.mainApp.status {
+        case .enabled: loginItem.state = .on
+        case .requiresApproval: loginItem.state = .mixed // waiting in System Settings > Login Items
+        default: loginItem.state = .off
+        }
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled || SMAppService.mainApp.status == .requiresApproval {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            controller.flash("Couldn't change Launch at Login")
+            NSLog("DictationRadar login item: %@", String(describing: error))
+        }
+        renderLoginItem()
     }
 
     @objc private func openAccessibility() {
