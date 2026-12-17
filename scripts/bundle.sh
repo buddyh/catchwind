@@ -25,3 +25,6 @@ codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP/Con
 codesign --force --options runtime --timestamp=none --entitlements Resources/DictationRadar.entitlements --sign "$IDENTITY" "$APP"
 codesign --verify --strict "$APP"
 echo "built $APP (signed: $IDENTITY)"
+if [ -d "build/Dictation Radar.app" ]; then
+  echo "note: build/Dictation Radar.app is the same app under its old name. Quit it and delete it, so only one copy listens for the dictation key."
+fi
