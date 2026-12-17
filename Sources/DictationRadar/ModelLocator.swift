@@ -9,6 +9,7 @@ enum ModelLocator {
 
     static var supportDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            // The folder keeps its old name until a migration moves it (see the rename plan).
             .appendingPathComponent("Dictation Radar", isDirectory: true)
     }
 

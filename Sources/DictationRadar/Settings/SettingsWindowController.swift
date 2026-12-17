@@ -32,7 +32,7 @@ final class SettingsWindowController {
             backing: .buffered,
             defer: true
         )
-        window.title = "Dictation Radar Settings"
+        window.title = "Catchwind Settings"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         // An empty unified toolbar makes the tall title bar band that the
