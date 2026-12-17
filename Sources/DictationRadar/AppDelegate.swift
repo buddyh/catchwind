@@ -4,13 +4,15 @@ import ApplicationServices
 import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let engine = TranscriptionEngine()
     private let settings = SettingsStore.shared
+    private lazy var appModel = AppModel(settings: settings)
     private var controller: DictationController!
     private var models: ModelManager?
     private var radar: RadarService?
+    private var binder: AppModelBinder?
     private let radarLine = NSMenuItem(title: "Radar: starting…", action: nil, keyEquivalent: "")
     private var alertItem: NSMenuItem?
     private let modelsItem = NSMenuItem(title: "Models", action: nil, keyEquivalent: "")
@@ -39,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderLoginItem()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Dictation Radar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         statusItem.menu = menu
 
         controller = DictationController(engine: engine, settings: settings)
@@ -64,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.applySettings()
         radar?.evaluate() // upgrade alerts may have been turned on or off
         render(lastState)
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        renderLoginItem() // Settings or System Settings may have changed it
     }
 
     private var lastState: DictationCoreState = .idle
@@ -117,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await TryCandidateFlow.run(candidate, models: manager) { self?.controller.flash($0) } }
         }
         self.radar = radar
+        binder = AppModelBinder(model: appModel, models: manager, radar: radar, controller: controller)
         Task {
             await manager.loadActiveAtLaunch()
             radar.start()
@@ -173,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionTimer = nil
         hotkeyRunning = true
         accessibilityItem.isHidden = true
+        binder?.refreshSystemState()
         render(.idle)
     }
 
@@ -196,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("DictationRadar login item: %@", String(describing: error))
         }
         renderLoginItem()
+        binder?.refreshSystemState()
     }
 
     @objc private func openAccessibility() {
