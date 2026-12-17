@@ -14,15 +14,19 @@ enum ModelLocator {
 
     static var modelsDirectory: URL { supportDirectory.appendingPathComponent("Models", isDirectory: true) }
 
-    /// The catalog shipped inside the app bundle. During `swift run`, falls back
-    /// to the repo copy next to the build products.
+    /// The catalog shipped inside the app bundle. `DICTATION_RADAR_CATALOG`
+    /// overrides it; during `swift run` the repo copy is used.
     static func loadCatalog() -> RuntimeCatalog? {
         var candidates: [URL] = []
-        if let url = Bundle.main.url(forResource: "runtime-catalog", withExtension: "json") { candidates.append(url) }
         if let override = ProcessInfo.processInfo.environment["DICTATION_RADAR_CATALOG"] {
             candidates.append(URL(fileURLWithPath: override))
         }
-        candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("data/runtime-catalog.json"))
+        if let url = Bundle.main.url(forResource: "runtime-catalog", withExtension: "json") {
+            candidates.append(url)
+        } else {
+            // Not running from an app bundle (`swift run`): use the repo copy.
+            candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("data/runtime-catalog.json"))
+        }
         for url in candidates {
             if let data = try? Data(contentsOf: url), let catalog = try? RuntimeCatalog.decode(data) { return catalog }
         }

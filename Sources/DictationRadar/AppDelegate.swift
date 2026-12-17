@@ -71,8 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func renderModels() {
         guard let models else { return }
         modelsItem.submenu = models.buildMenu()
-        if let active = models.activeModel, engine.loadedPath != nil {
+        if let active = models.activeModel, models.isLoaded(active) {
             modelLine.title = "Model: \(active.displayName)"
+        } else if let active = models.activeModel {
+            modelLine.title = "Model: \(active.displayName) not loaded. Pick it under Models to retry."
         } else {
             modelLine.title = "Model: not installed. Pick one under Models."
         }
