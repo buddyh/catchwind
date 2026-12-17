@@ -144,6 +144,7 @@ final class RadarService: NSObject {
         let item = NSMenuItem(title: "Better model available: \(c.model.displayName)", action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "arrow.up.circle", accessibilityDescription: nil)
         let sub = NSMenu()
+        sub.autoenablesItems = false
         let detail = String(format: "%.2f points lower average WER than %@ (%d of %d test sets better). %@ download.",
                             c.gain, active.displayName, c.setWins, c.setCount, size)
         let info = NSMenuItem(title: detail, action: nil, keyEquivalent: "")
@@ -158,6 +159,10 @@ final class RadarService: NSObject {
                                 ("Don't Suggest This Model", #selector(dismiss))] {
             let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
             i.target = self
+            if action == #selector(tryCandidate), models.isTesting {
+                i.title = "Testing on this Mac…"
+                i.isEnabled = false
+            }
             sub.addItem(i)
         }
         item.submenu = sub
