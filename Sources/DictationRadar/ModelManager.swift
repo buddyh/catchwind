@@ -10,6 +10,24 @@ final class ModelManager: NSObject {
     private let engine: TranscriptionEngine
     private var downloading: [String: Double] = [:]
     private var busy = false
+    /// True while "Download and Test" runs. Model switches wait until it ends,
+    /// so the timings and the alert describe the models actually in use.
+    var isTesting = false {
+        didSet { onChange?() }
+    }
+
+    /// Returns false, and tells the user why, when a model change can't start now.
+    private func canChangeModel() -> Bool {
+        if isTesting {
+            onMessage?("Finish the model test first")
+            return false
+        }
+        if busy {
+            onMessage?("A model change is already in progress")
+            return false
+        }
+        return true
+    }
 
     /// Called whenever the menu or the loaded model should be redrawn.
     var onChange: (() -> Void)?
@@ -64,7 +82,7 @@ final class ModelManager: NSObject {
     /// Download or re-verify if needed, make it active, then load it. If the
     /// load fails, the store and the engine both go back to the old model.
     func select(_ model: CatalogModel) async {
-        guard !busy else { return }
+        guard canChangeModel() else { return }
         busy = true
         defer { busy = false; onChange?() }
         do {
@@ -101,7 +119,7 @@ final class ModelManager: NSObject {
     }
 
     func revert() async {
-        guard !busy, let previous = previousModel else { return }
+        guard let previous = previousModel, canChangeModel() else { return }
         busy = true
         defer { busy = false; onChange?() }
         await reverifyIfNeeded(previous)
@@ -138,6 +156,7 @@ final class ModelManager: NSObject {
 
     func buildMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.autoenablesItems = false // honor isEnabled while busy or testing
         let activeID = store.selection.activeID
         for model in catalog.models {
             let size = ByteCountFormatter.string(fromByteCount: model.bytes, countStyle: .file)
@@ -153,7 +172,7 @@ final class ModelManager: NSObject {
             item.target = self
             item.representedObject = model.id
             item.state = model.id == activeID ? .on : .off
-            item.isEnabled = !busy
+            item.isEnabled = !busy && !isTesting
             item.toolTip = "\(model.quant), \(model.license). Pinned revision \(model.revision.prefix(8))."
             menu.addItem(item)
         }
@@ -161,7 +180,7 @@ final class ModelManager: NSObject {
         let revert = NSMenuItem(title: previousModel.map { "Revert to \($0.displayName)" } ?? "Revert to Previous Model",
                                 action: #selector(menuRevert), keyEquivalent: "")
         revert.target = self
-        revert.isEnabled = !busy && previousModel.map { store.isInstalled($0) || store.hasUnverifiedFile($0) } == true
+        revert.isEnabled = !busy && !isTesting && previousModel.map { store.isInstalled($0) || store.hasUnverifiedFile($0) } == true
         menu.addItem(revert)
         return menu
     }

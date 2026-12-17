@@ -12,6 +12,7 @@ final class RadarService: NSObject {
     private var pacer: AlertPacer
     private var manifest: RadarManifest?
     private var lastChecked: Date?
+    private var lastRefreshOK = false
     private var timer: Timer?
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
@@ -62,23 +63,36 @@ final class RadarService: NSObject {
     }
 
     func refresh() async {
-        defer { lastChecked = Date(); onChange?() }
-        guard let url = refreshURL else { return }
+        // Always re-evaluate: holds and cooldowns end with time, not only on new data.
+        defer { lastChecked = Date(); evaluate() }
+        guard let url = refreshURL else { lastRefreshOK = false; return }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-        if let etag = try? String(contentsOf: Self.etagURL, encoding: .utf8), !etag.isEmpty {
+        // Only ask for "not modified" when the cached copy is actually usable.
+        let cache = try? Data(contentsOf: Self.cacheURL)
+        if cache.flatMap({ ManifestSource.choose(bundled: nil, fetched: $0) }) != nil,
+           let etag = try? String(contentsOf: Self.etagURL, encoding: .utf8), !etag.isEmpty {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse else { return }
-        if http.statusCode == 304 { return }
+              let http = response as? HTTPURLResponse else { lastRefreshOK = false; return }
+        if http.statusCode == 304 { lastRefreshOK = true; return }
         guard http.statusCode == 200, ManifestSource.choose(bundled: nil, fetched: data) != nil else {
             NSLog("DictationRadar radar refresh: HTTP %d, keeping the current manifest", http.statusCode)
+            lastRefreshOK = false
             return
         }
-        try? data.write(to: Self.cacheURL, options: .atomic)
-        if let etag = http.value(forHTTPHeaderField: "ETag") {
-            try? etag.write(to: Self.etagURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.removeItem(at: Self.etagURL)
+        do {
+            try data.write(to: Self.cacheURL, options: .atomic)
+            if let etag = http.value(forHTTPHeaderField: "ETag") {
+                try? etag.write(to: Self.etagURL, atomically: true, encoding: .utf8)
+            }
+        } catch {
+            NSLog("DictationRadar radar cache write failed: %@", String(describing: error))
+            lastRefreshOK = false
+            return
         }
+        lastRefreshOK = true
         reloadManifest()
     }
 
@@ -92,17 +106,17 @@ final class RadarService: NSObject {
             return
         }
         let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id)
-        waitingCount = result.waitingOnRuntime.count
-        // The cooldown limits new alerts. One already showing stays while it still qualifies.
-        let stillValid = shown.flatMap { s in result.upgrades.first { AlertPacer.key($0) == AlertPacer.key(s) } }
-        let fresh = pacer.candidateToShow(from: result.upgrades, now: Date(), demo: Self.demo)
-        let next = stillValid ?? fresh
-        if let next, stillValid == nil {
-            pacer.markShown(next, now: Date())
+        // Only suggest files this build's catalog knows exactly; others wait for an app update.
+        let runnable = result.upgrades.filter { models.catalog.model(id: $0.model.id) == $0.model }
+        waitingCount = result.waitingOnRuntime.count + result.upgrades.count - runnable.count
+        let before = pacer.state
+        let next = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
+        if let next, pacer.state.shownKey != AlertPacer.key(next) {
             NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
         }
+        if let next { pacer.markShown(next, now: Date()) }
         shown = next
-        savePacer()
+        if pacer.state != before { savePacer() }
         onChange?()
     }
 
@@ -114,7 +128,14 @@ final class RadarService: NSObject {
 
     var statusLine: String {
         guard let manifest else { return "Radar: no leaderboard data" }
-        let checked = lastChecked.map { "checked " + RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: Date()) } ?? "not checked yet"
+        let checked: String
+        if lastChecked == nil {
+            checked = "not checked yet"
+        } else if lastRefreshOK {
+            checked = "up to date"
+        } else {
+            checked = "update check failed, using saved data"
+        }
         return "Radar: leaderboard v\(manifest.source.leaderboardVersion), \(checked)"
     }
 
@@ -125,6 +146,7 @@ final class RadarService: NSObject {
         let item = NSMenuItem(title: "Better model available: \(c.model.displayName)", action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "arrow.up.circle", accessibilityDescription: nil)
         let sub = NSMenu()
+        sub.autoenablesItems = false
         let detail = String(format: "%.2f points lower average WER than %@ (%d of %d test sets better). %@ download.",
                             c.gain, active.displayName, c.setWins, c.setCount, size)
         let info = NSMenuItem(title: detail, action: nil, keyEquivalent: "")
@@ -139,6 +161,10 @@ final class RadarService: NSObject {
                                 ("Don't Suggest This Model", #selector(dismiss))] {
             let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
             i.target = self
+            if action == #selector(tryCandidate), models.isTesting {
+                i.title = "Testing on this Mac…"
+                i.isEnabled = false
+            }
             sub.addItem(i)
         }
         item.submenu = sub

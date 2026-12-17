@@ -6,10 +6,16 @@ import DictationCore
 @MainActor
 enum TryCandidateFlow {
     static func run(_ candidate: RadarCandidate, models: ModelManager, flash: @escaping (String) -> Void) async {
+        guard !models.isTesting else {
+            flash("A model test is already running")
+            return
+        }
         guard let active = models.activeModel, models.isLoaded(active) else {
             flash("Load a model first")
             return
         }
+        models.isTesting = true
+        defer { models.isTesting = false }
         do {
             flash("Downloading \(candidate.model.displayName)…")
             try await models.prepare(candidate.model)
@@ -19,6 +25,7 @@ enum TryCandidateFlow {
                 candidatePath: models.store.fileURL(for: candidate.model).path
             )
             if ask(candidate: candidate, active: active, result: result) {
+                models.isTesting = false
                 await models.select(candidate.model)
             }
         } catch is CancellationError {
@@ -44,10 +51,12 @@ enum TryCandidateFlow {
 
         You can go back any time with Models > Revert.
         """
-        alert.addButton(withTitle: v.passes ? "Switch" : "Switch Anyway")
+        // Return keeps the current model: switching always takes a deliberate click.
         alert.addButton(withTitle: v.passes ? "Not Now" : "Keep Current Model")
+        let switchButton = alert.addButton(withTitle: v.passes ? "Switch" : "Switch Anyway")
+        switchButton.keyEquivalent = ""
         NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private static func ms(_ value: Double) -> String { String(format: "%.0f ms", value) }
