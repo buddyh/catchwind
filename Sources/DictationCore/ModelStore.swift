@@ -23,16 +23,41 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
     }
 }
 
+/// What a file looked like when its SHA-256 was checked. If any of these
+/// change, the file is treated as unverified until it is hashed again.
+public struct VerifiedFile: Codable, Equatable, Sendable {
+    public var sha256: String
+    public var size: Int64
+    public var modified: Double
+    public var inode: UInt64
+
+    public static func current(at url: URL, sha256: String) -> VerifiedFile? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = (attrs[.size] as? NSNumber)?.int64Value,
+              let modified = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970,
+              let inode = (attrs[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }
+        return VerifiedFile(sha256: sha256, size: size, modified: modified, inode: inode)
+    }
+}
+
 /// Which model is active, and which one to go back to.
 public struct ModelSelection: Codable, Equatable, Sendable {
     public var activeID: String?
     public var previousID: String?
-    /// Model IDs whose file passed the SHA-256 check when installed.
-    public var verified: [String: String] = [:]
+    /// Model IDs whose file passed the SHA-256 check, with the file's fingerprint at that time.
+    public var verified: [String: VerifiedFile] = [:]
 
     public init(activeID: String? = nil, previousID: String? = nil) {
         self.activeID = activeID
         self.previousID = previousID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        activeID = try c.decodeIfPresent(String.self, forKey: .activeID)
+        previousID = try c.decodeIfPresent(String.self, forKey: .previousID)
+        // Older or partial files lose only the verified list, which re-hashing restores.
+        verified = (try? c.decodeIfPresent([String: VerifiedFile].self, forKey: .verified)) ?? [:]
     }
 }
 
@@ -78,13 +103,19 @@ public final class ModelStore: @unchecked Sendable {
         }
     }
 
-
     public func fileURL(for model: CatalogModel) -> URL { directory.appendingPathComponent(model.file) }
 
-    /// Installed means the file exists and was verified against this exact hash.
+    /// Installed means the file was verified against this exact hash and has
+    /// not changed since (same size, modification time and inode).
     public func isInstalled(_ model: CatalogModel) -> Bool {
-        selection.verified[model.id] == model.sha256
-            && FileManager.default.fileExists(atPath: fileURL(for: model).path)
+        guard let recorded = selection.verified[model.id], recorded.sha256 == model.sha256 else { return false }
+        return VerifiedFile.current(at: fileURL(for: model), sha256: model.sha256) == recorded
+    }
+
+    /// True when a file sits under the model's name but isn't verified: copied
+    /// in by hand, or changed after install. `adoptExisting` re-hashes it.
+    public func hasUnverifiedFile(_ model: CatalogModel) -> Bool {
+        !isInstalled(model) && FileManager.default.fileExists(atPath: fileURL(for: model).path)
     }
 
     /// Make `model` active and remember the one it replaces.
@@ -114,7 +145,14 @@ public final class ModelStore: @unchecked Sendable {
     public func adoptExisting(_ model: CatalogModel) throws {
         let url = fileURL(for: model)
         try Self.verify(url, against: model)
-        try update { $0.verified[model.id] = model.sha256 }
+        try record(model)
+    }
+
+    private func record(_ model: CatalogModel) throws {
+        guard let fingerprint = VerifiedFile.current(at: fileURL(for: model), sha256: model.sha256) else {
+            throw ModelStoreError.notInstalled(model.id)
+        }
+        try update { $0.verified[model.id] = fingerprint }
     }
 
     // MARK: Download and install
@@ -137,7 +175,7 @@ public final class ModelStore: @unchecked Sendable {
             try? FileManager.default.removeItem(at: partial)
             throw error
         }
-        try update { $0.verified[model.id] = model.sha256 }
+        try record(model)
     }
 
     /// Check size first (cheap), then stream the SHA-256.
