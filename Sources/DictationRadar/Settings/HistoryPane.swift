@@ -33,6 +33,20 @@ struct HistoryPane: View {
                 }
             }
 
+            if model.historyDeleteFailed {
+                Section {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label {
+                            Text("Some saved transcripts couldn't be deleted. They may still be on this Mac.")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        }
+                        Spacer()
+                        Button("Try Again") { model.clearHistory() }
+                    }
+                }
+            }
+
             if !model.settings.keepHistory {
                 Section {
                     EmptyHistory(symbol: "clock.badge.xmark", title: "History is off",
