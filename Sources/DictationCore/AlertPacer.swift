@@ -75,7 +75,8 @@ public struct AlertPacer: Sendable {
     /// Call when the alert is put on screen.
     public mutating func markShown(_ candidate: RadarCandidate, now: Date) {
         let key = Self.key(candidate)
-        if state.shownKey != key { state.lastAlertAt = now }
+        // A reminder the user asked for doesn't restart the cooldown for other alerts.
+        if state.shownKey != key, !state.reminders.contains(key) { state.lastAlertAt = now }
         state.shownKey = key
         state.reminders.remove(key)
     }
