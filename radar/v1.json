@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T03:16:38Z",
+  "generatedAt": "2026-12-17T19:43:36Z",
   "source": {
     "name": "Open ASR Leaderboard",
     "space": "hf-audio/open_asr_leaderboard",
@@ -45,7 +45,11 @@
         "private_scripted": 2.56,
         "private_conversational": 11.98
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://oruk.ai/docs#models",
@@ -63,7 +67,11 @@
         "private_scripted": 2.37,
         "private_conversational": 11.63
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://www.zoom.ai",
@@ -81,7 +89,11 @@
         "private_scripted": 2.87,
         "private_conversational": 11.67
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://spero.patientdesk.ai/docs/transcriptions",
@@ -99,7 +111,11 @@
         "private_scripted": 2.2,
         "private_conversational": 11.6
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "CohereLabs/cohere-transcribe-2.0",
@@ -145,7 +161,11 @@
         "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q8_0.gguf",
         "sha256": "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca",
         "bytes": 2352361856
-      }
+      },
+      "kind": "open",
+      "released": "2026-12-04",
+      "license": "apache-2.0",
+      "parameters": 2147302279
     },
     {
       "leaderboardId": "ishiki-labs/ishiki-asr-1.0",
@@ -163,7 +183,11 @@
         "private_scripted": 2.47,
         "private_conversational": 11.75
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-22",
+      "license": "cc-by-4.0",
+      "parameters": 13310602189
     },
     {
       "leaderboardId": "https://eesi.ai/",
@@ -181,7 +205,11 @@
         "private_scripted": 2.56,
         "private_conversational": 11.55
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://otter.ai/",
@@ -199,7 +227,11 @@
         "private_scripted": 3.08,
         "private_conversational": 11.79
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "AISpeech/aispeech-ASR-1206-hf",
@@ -217,7 +249,11 @@
         "private_scripted": 2.67,
         "private_conversational": 11.83
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-12-07",
+      "license": "apache-2.0",
+      "parameters": 2038052480
     },
     {
       "leaderboardId": "https://www.p99lab.com/docs/audrey",
@@ -235,7 +271,11 @@
         "private_scripted": 2.7,
         "private_conversational": 12.01
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://besselaudio.com/model-card",
@@ -253,7 +293,11 @@
         "private_scripted": 2.25,
         "private_conversational": 12.14
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://www.assemblyai.com/docs/getting-started/models#assemblyai-stt-3-7",
@@ -271,7 +315,11 @@
         "private_scripted": 2.99,
         "private_conversational": 11.89
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "Banafo/KrokoMusci",
@@ -289,7 +337,11 @@
         "private_scripted": 2.82,
         "private_conversational": 12.05
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-27",
+      "license": "other",
+      "parameters": null
     },
     {
       "leaderboardId": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/llm-speech?tabs=new-foundry%2Cmacos%2Cwindows&pivots=programming-language-rest",
@@ -307,7 +359,11 @@
         "private_scripted": 2.17,
         "private_conversational": 13.21
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "oruk/oruk-fourier-2b",
@@ -325,7 +381,11 @@
         "private_scripted": 2.84,
         "private_conversational": 12.19
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-20",
+      "license": "cc-by-nc-4.0",
+      "parameters": 2038052480
     },
     {
       "leaderboardId": "SperoAI/odesa-1-mini",
@@ -343,7 +403,11 @@
         "private_scripted": 2.81,
         "private_conversational": 12.25
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-29",
+      "license": "apache-2.0",
+      "parameters": 2038052480
     },
     {
       "leaderboardId": "https://docs.modulate.ai/api-reference/stt/batch",
@@ -361,7 +425,11 @@
         "private_scripted": 2.5,
         "private_conversational": 12.02
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "TheStageAI/thewhisper-large-v3-turbo",
@@ -379,7 +447,11 @@
         "private_scripted": 3.79,
         "private_conversational": 12.31
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-10-27",
+      "license": "cc-by-4.0",
+      "parameters": 808878080
     },
     {
       "leaderboardId": "https://platform.labs.opus.pro/models/opusclip/steno-v1-preview",
@@ -397,7 +469,11 @@
         "private_scripted": 2.8,
         "private_conversational": 12.61
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "Musci-research/Musci-ASR-qwen-1019-hf",
@@ -415,7 +491,11 @@
         "private_scripted": 2.96,
         "private_conversational": 12.32
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-27",
+      "license": "apache-2.0",
+      "parameters": 2038052480
     },
     {
       "leaderboardId": "CohereLabs/cohere-transcribe-2.0-nano",
@@ -461,7 +541,11 @@
         "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf",
         "sha256": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
         "bytes": 527797280
-      }
+      },
+      "kind": "open",
+      "released": "2026-12-04",
+      "license": "apache-2.0",
+      "parameters": 456018823
     },
     {
       "leaderboardId": "SperoAI/odesa-1-fast",
@@ -479,7 +563,11 @@
         "private_scripted": 2.87,
         "private_conversational": 12.28
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-29",
+      "license": "apache-2.0",
+      "parameters": 26630656030
     },
     {
       "leaderboardId": "https://docs.mistral.ai/models/voxtral-small-transcribe-3-0",
@@ -497,7 +585,11 @@
         "private_scripted": 3.04,
         "private_conversational": 12.78
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "OpenWhispr/ribbon-1",
@@ -515,7 +607,11 @@
         "private_scripted": 3.45,
         "private_conversational": 12.57
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-12-07",
+      "license": "agpl-3.0",
+      "parameters": null
     },
     {
       "leaderboardId": "https://docs.mistral.ai/models/voxtral-mini-transcribe-3-0",
@@ -533,7 +629,11 @@
         "private_scripted": 3.18,
         "private_conversational": 13.02
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://elevenlabs.io/speech-to-text",
@@ -551,7 +651,11 @@
         "private_scripted": 3.03,
         "private_conversational": 12.77
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://www.reson8.dev/blog/rumble-2",
@@ -569,7 +673,11 @@
         "private_scripted": 2.82,
         "private_conversational": 12.3
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "salesforce-sovereign-intelligence/SOV-Transcribe-1",
@@ -587,7 +695,11 @@
         "private_scripted": 3.24,
         "private_conversational": 12.3
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-10",
+      "license": "apache-2.0",
+      "parameters": 26630656030
     },
     {
       "leaderboardId": "HojoAI/Hojo-ASR-V1.5",
@@ -605,7 +717,11 @@
         "private_scripted": 3.07,
         "private_conversational": 13.09
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-26",
+      "license": "apache-2.0",
+      "parameters": null
     },
     {
       "leaderboardId": "oruk/orukqwen-asr-1.7b",
@@ -623,7 +739,11 @@
         "private_scripted": 2.82,
         "private_conversational": 12.19
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-02",
+      "license": "apache-2.0",
+      "parameters": 2038052480
     },
     {
       "leaderboardId": "https://gabsy.dev/",
@@ -641,7 +761,11 @@
         "private_scripted": 3.62,
         "private_conversational": 12.69
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "FluidVoice-Labs/fluid-speech-pro",
@@ -659,7 +783,11 @@
         "private_scripted": 3.67,
         "private_conversational": 12.8
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-30",
+      "license": "cc-by-4.0",
+      "parameters": 627057286
     },
     {
       "leaderboardId": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-FP8",
@@ -677,7 +805,11 @@
         "private_scripted": 3.58,
         "private_conversational": 12.89
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-12",
+      "license": "other",
+      "parameters": 33697781029
     },
     {
       "leaderboardId": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
@@ -695,7 +827,11 @@
         "private_scripted": 3.58,
         "private_conversational": 13.01
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-07",
+      "license": "other",
+      "parameters": 33697781029
     },
     {
       "leaderboardId": "Qwen/Qwen3-ASR-1.7B-hf",
@@ -713,7 +849,11 @@
         "private_scripted": 2.87,
         "private_conversational": 12.29
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-06-26",
+      "license": "apache-2.0",
+      "parameters": 2038052480
     },
     {
       "leaderboardId": "moondream/parakeet-ultra",
@@ -746,7 +886,11 @@
         "url": "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/a1539be1b849ea7463b88343e5277b373d0c4ea9/parakeet-ultra-Q8_0.gguf",
         "sha256": "007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59",
         "bytes": 740363168
-      }
+      },
+      "kind": "open",
+      "released": "2026-09-22",
+      "license": "cc-by-4.0",
+      "parameters": 627270663
     },
     {
       "leaderboardId": "https://smallest.ai/speech-to-text",
@@ -764,7 +908,11 @@
         "private_scripted": 3.59,
         "private_conversational": 13.76
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "Banafo/Kroko-ASR-XL-EN-Offline",
@@ -782,7 +930,11 @@
         "private_scripted": 3.91,
         "private_conversational": 13.52
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-10",
+      "license": "other",
+      "parameters": null
     },
     {
       "leaderboardId": "https://ai.google.dev/gemini-api/docs/transcribe",
@@ -800,7 +952,11 @@
         "private_scripted": 3.67,
         "private_conversational": 12.86
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "Reson8/Rumble-2-Flash",
@@ -818,7 +974,11 @@
         "private_scripted": 3.71,
         "private_conversational": 13.14
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-14",
+      "license": "apache-2.0",
+      "parameters": 508631552
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-5.0-2b",
@@ -836,7 +996,11 @@
         "private_scripted": 3.16,
         "private_conversational": 14.56
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-07",
+      "license": "apache-2.0",
+      "parameters": 2313207132
     },
     {
       "leaderboardId": "Edge0/ARK-ASR-0.6B",
@@ -854,7 +1018,11 @@
         "private_scripted": 3.68,
         "private_conversational": 13.06
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-05-25",
+      "license": "apache-2.0",
+      "parameters": 1299463168
     },
     {
       "leaderboardId": "https://platform.openai.com/docs/guides/speech-to-text",
@@ -872,7 +1040,11 @@
         "private_scripted": 3.24,
         "private_conversational": 13.28
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://sprag.ai/models/symphony",
@@ -890,7 +1062,11 @@
         "private_scripted": 4.0,
         "private_conversational": 13.38
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://docs.speechmatics.com/speech-to-text/batch/quickstart",
@@ -908,7 +1084,11 @@
         "private_scripted": 3.96,
         "private_conversational": 13.54
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "https://www.gladia.io/solaria-3",
@@ -926,7 +1106,11 @@
         "private_scripted": 3.12,
         "private_conversational": 12.57
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
@@ -944,7 +1128,11 @@
         "private_scripted": 4.69,
         "private_conversational": 13.52
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-05-19",
+      "license": "apache-2.0",
+      "parameters": 908513280
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
@@ -962,7 +1150,11 @@
         "private_scripted": 3.48,
         "private_conversational": 13.62
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "nvidia/parakeet-tdt-0.6b-v2",
@@ -980,7 +1172,11 @@
         "private_scripted": 3.63,
         "private_conversational": 13.7
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-04-15",
+      "license": "cc-by-4.0",
+      "parameters": null
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
@@ -998,7 +1194,11 @@
         "private_scripted": 4.54,
         "private_conversational": 13.4
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-5.0-470m-turboctc-nc",
@@ -1016,7 +1216,11 @@
         "private_scripted": 3.81,
         "private_conversational": 14.14
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-08-17",
+      "license": "cc-by-nc-sa-4.0",
+      "parameters": 472993792
     },
     {
       "leaderboardId": "https://developer.meta.com/ai/models/muse-voice-transcribe/",
@@ -1034,7 +1238,11 @@
         "private_scripted": 4.52,
         "private_conversational": 13.07
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-4.1-2b",
@@ -1052,7 +1260,11 @@
         "private_scripted": 3.16,
         "private_conversational": 15.17
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-04-16",
+      "license": "apache-2.0",
+      "parameters": 2313207132
     },
     {
       "leaderboardId": "nvidia/parakeet-tdt-0.6b-v3",
@@ -1085,7 +1297,11 @@
         "url": "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q8_0.gguf",
         "sha256": "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7",
         "bytes": 739508576
-      }
+      },
+      "kind": "open",
+      "released": "2025-08-04",
+      "license": "cc-by-4.0",
+      "parameters": 627057286
     },
     {
       "leaderboardId": "FermionResearch/Phonon-2.5-English",
@@ -1103,7 +1319,11 @@
         "private_scripted": 4.45,
         "private_conversational": 13.74
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-22",
+      "license": "cc-by-4.0",
+      "parameters": null
     },
     {
       "leaderboardId": "https://fonadalabs.ai/docs/speech-to-text/kapture-v3/",
@@ -1121,7 +1341,11 @@
         "private_scripted": 4.26,
         "private_conversational": 14.6
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "Qwen/Qwen3-ASR-0.6B-hf",
@@ -1139,7 +1363,11 @@
         "private_scripted": 3.92,
         "private_conversational": 13.47
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-06-26",
+      "license": "apache-2.0",
+      "parameters": 782426112
     },
     {
       "leaderboardId": "https://docs.speechmatics.com/speech-to-text/batch/quickstart",
@@ -1157,7 +1385,11 @@
         "private_scripted": 4.45,
         "private_conversational": 13.77
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "FermionResearch/Phonon-2.5",
@@ -1175,7 +1407,11 @@
         "private_scripted": 4.45,
         "private_conversational": 13.77
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-22",
+      "license": "cc-by-4.0",
+      "parameters": null
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-4.1-2b-nar",
@@ -1193,7 +1429,11 @@
         "private_scripted": 4.21,
         "private_conversational": 15.1
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-03-10",
+      "license": "apache-2.0",
+      "parameters": 2254635356
     },
     {
       "leaderboardId": "SpeedAudio261119/SpeedASR-v1-65M",
@@ -1211,7 +1451,11 @@
         "private_scripted": 4.51,
         "private_conversational": 13.61
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-19",
+      "license": "apache-2.0",
+      "parameters": null
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-5.0-470m-turboctc",
@@ -1229,7 +1473,11 @@
         "private_scripted": 4.13,
         "private_conversational": 14.69
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-08-04",
+      "license": "apache-2.0",
+      "parameters": 472993792
     },
     {
       "leaderboardId": "ai-sage/GigaAM-Multilingual-v2",
@@ -1247,7 +1495,11 @@
         "private_scripted": 3.62,
         "private_conversational": 14.63
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-26",
+      "license": "mit",
+      "parameters": 776477605
     },
     {
       "leaderboardId": "mistralai/Voxtral-Small-24B-2507",
@@ -1265,7 +1517,11 @@
         "private_scripted": 3.22,
         "private_conversational": 15.46
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-07-01",
+      "license": "apache-2.0",
+      "parameters": 24261800960
     },
     {
       "leaderboardId": "nvidia/nemotron-speech-streaming-en-0.6b",
@@ -1283,7 +1539,11 @@
         "private_scripted": 4.79,
         "private_conversational": 14.21
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-12-17",
+      "license": "other",
+      "parameters": 618084865
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
@@ -1301,7 +1561,11 @@
         "private_scripted": 4.32,
         "private_conversational": 16.7
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "openai/whisper-large-v3",
@@ -1319,7 +1583,11 @@
         "private_scripted": 3.6,
         "private_conversational": 15.66
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2023-11-07",
+      "license": "apache-2.0",
+      "parameters": 1543490560
     },
     {
       "leaderboardId": "mistralai/Voxtral-Mini-3B-2507",
@@ -1337,7 +1605,11 @@
         "private_scripted": 3.78,
         "private_conversational": 16.24
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-07-01",
+      "license": "apache-2.0",
+      "parameters": 4676271104
     },
     {
       "leaderboardId": "voxnexusai/VoxNexus-ASR-en-24M-v1",
@@ -1355,7 +1627,11 @@
         "private_scripted": 5.41,
         "private_conversational": 13.85
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-27",
+      "license": "other",
+      "parameters": null
     },
     {
       "leaderboardId": "nvidia/canary-1b-v2",
@@ -1373,7 +1649,11 @@
         "private_scripted": 4.66,
         "private_conversational": 15.84
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-08-04",
+      "license": "cc-by-4.0",
+      "parameters": 978998272
     },
     {
       "leaderboardId": "OpenLLM-France/Luciole-8B-Audio-1.0",
@@ -1391,7 +1671,11 @@
         "private_scripted": 5.02,
         "private_conversational": 16.78
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-09-18",
+      "license": "apache-2.0",
+      "parameters": 8688847376
     },
     {
       "leaderboardId": "openai/whisper-large-v3-turbo",
@@ -1409,7 +1693,11 @@
         "private_scripted": 4.06,
         "private_conversational": 15.95
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2024-10-01",
+      "license": "mit",
+      "parameters": 808878080
     },
     {
       "leaderboardId": "https://docs.lokutor.com/api-reference/speech-to-text",
@@ -1427,7 +1715,11 @@
         "private_scripted": 6.98,
         "private_conversational": 17.06
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "espnet/owsm_ctc_v4_1B",
@@ -1445,7 +1737,11 @@
         "private_scripted": 6.41,
         "private_conversational": 17.01
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-01-16",
+      "license": "cc-by-4.0",
+      "parameters": null
     },
     {
       "leaderboardId": "voxnexusai/VoxNexus-ASR-en-24M-v1",
@@ -1463,7 +1759,11 @@
         "private_scripted": 6.7,
         "private_conversational": 14.99
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-27",
+      "license": "other",
+      "parameters": null
     },
     {
       "leaderboardId": "hf-audio/omniasr-llm-7b-v2",
@@ -1481,7 +1781,11 @@
         "private_scripted": 7.55,
         "private_conversational": 16.06
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-13",
+      "license": "apache-2.0",
+      "parameters": 7811891712
     },
     {
       "leaderboardId": "microsoft/VibeVoice-ASR-HF",
@@ -1499,7 +1803,11 @@
         "private_scripted": 11.09,
         "private_conversational": 17.17
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-03-02",
+      "license": "mit",
+      "parameters": 8330325888
     },
     {
       "leaderboardId": "mistralai/Voxtral-Mini-4B-Realtime-2602",
@@ -1517,7 +1825,11 @@
         "private_scripted": 5.76,
         "private_conversational": 18.64
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-01-21",
+      "license": "apache-2.0",
+      "parameters": 4429679360
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
@@ -1535,7 +1847,11 @@
         "private_scripted": 6.99,
         "private_conversational": 19.47
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
     },
     {
       "leaderboardId": "futo-org/asr4all-l",
@@ -1553,7 +1869,11 @@
         "private_scripted": 7.45,
         "private_conversational": 18.56
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-08-08",
+      "license": "other",
+      "parameters": 96999005
     },
     {
       "leaderboardId": "qvac/TranscribePsy-250M-EU-sub",
@@ -1571,7 +1891,11 @@
         "private_scripted": 6.15,
         "private_conversational": 17.41
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-09-30",
+      "license": "apache-2.0",
+      "parameters": 253954838
     },
     {
       "leaderboardId": "abr-ai/niagara-84m-batch.en",
@@ -1589,7 +1913,11 @@
         "private_scripted": 8.7,
         "private_conversational": 20.2
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-09-12",
+      "license": "other",
+      "parameters": null
     },
     {
       "leaderboardId": "nvidia/nemotron-3.5-asr-streaming-0.6b",
@@ -1607,7 +1935,11 @@
         "private_scripted": 7.84,
         "private_conversational": 18.44
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-05-15",
+      "license": "other",
+      "parameters": 637997088
     },
     {
       "leaderboardId": "google/gemma-4-E4B-it",
@@ -1625,7 +1957,11 @@
         "private_scripted": 8.88,
         "private_conversational": 21.34
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-03-02",
+      "license": "apache-2.0",
+      "parameters": 7996156490
     },
     {
       "leaderboardId": "hf-audio/omniasr-ctc-7b-v2",
@@ -1643,7 +1979,11 @@
         "private_scripted": 14.7,
         "private_conversational": 20.76
       },
-      "runtime": null
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-13",
+      "license": "apache-2.0",
+      "parameters": 6505761328
     }
   ]
 }
