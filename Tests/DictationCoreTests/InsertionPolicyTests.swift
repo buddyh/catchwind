@@ -1,0 +1,45 @@
+import Testing
+@testable import DictationCore
+
+@Suite struct InsertionPolicyTests {
+    let field = FocusSnapshot(processID: 10, elementID: 5, isSecureField: false)
+
+    @Test func sameFieldPastes() {
+        #expect(InsertionPolicy.decide(atKeyDown: field, now: field, secureInputActive: false) == .paste)
+    }
+
+    @Test func passwordFieldRefuses() {
+        let secure = FocusSnapshot(processID: 10, elementID: 5, isSecureField: true)
+        if case .refuse = InsertionPolicy.decide(atKeyDown: secure, now: secure, secureInputActive: false) {} else {
+            Issue.record("expected refuse")
+        }
+        if case .refuse = InsertionPolicy.decide(atKeyDown: field, now: field, secureInputActive: true) {} else {
+            Issue.record("expected refuse when secure input is on")
+        }
+    }
+
+    @Test func appSwitchFallsBackToClipboard() {
+        let other = FocusSnapshot(processID: 11, elementID: 5, isSecureField: false)
+        if case .clipboardOnly = InsertionPolicy.decide(atKeyDown: field, now: other, secureInputActive: false) {} else {
+            Issue.record("expected clipboardOnly")
+        }
+    }
+
+    @Test func focusMoveFallsBackToClipboard() {
+        let moved = FocusSnapshot(processID: 10, elementID: 6, isSecureField: false)
+        if case .clipboardOnly = InsertionPolicy.decide(atKeyDown: field, now: moved, secureInputActive: false) {} else {
+            Issue.record("expected clipboardOnly")
+        }
+    }
+
+    @Test func unknownElementInSameAppPastes() {
+        // Some apps (Electron, terminals) expose no focused element. Same app is enough.
+        let a = FocusSnapshot(processID: 10, elementID: nil, isSecureField: false)
+        #expect(InsertionPolicy.decide(atKeyDown: a, now: a, secureInputActive: false) == .paste)
+    }
+
+    @Test func clipboardRestoreOnlyWhenUnchanged() {
+        #expect(ClipboardRestorePolicy.shouldRestore(changeCountAfterOurWrite: 7, currentChangeCount: 7))
+        #expect(!ClipboardRestorePolicy.shouldRestore(changeCountAfterOurWrite: 7, currentChangeCount: 8))
+    }
+}
