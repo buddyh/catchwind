@@ -132,6 +132,9 @@ final class RadarService: NSObject {
 
     /// Re-run the scorer and pacer, e.g. after the active model changes.
     func evaluate() {
+        // During a switch the selection is provisional and may roll back.
+        // ModelManager calls onChange when it ends, which evaluates again.
+        guard !models.isBusy else { return }
         guard let manifest, let active = models.activeModel else {
             shown = nil
             onChange?()
