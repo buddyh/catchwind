@@ -21,6 +21,7 @@ import re
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -232,6 +233,8 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
                 raise TimeoutError("metadata budget exhausted")
             return model_metadata(fetcher(model_id, min(10, remaining)))
         except Exception as exc:  # A single unavailable or malformed record is optional.
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
             log.warning("metadata unavailable for %s: %s", model_id, exc)
             return {}
 
