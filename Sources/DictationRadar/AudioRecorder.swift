@@ -1,4 +1,5 @@
 import AVFoundation
+import DictationCore
 
 /// Captures the default microphone and converts it to 16 kHz mono Float32,
 /// the input format every transcribe.cpp model expects.
@@ -7,6 +8,8 @@ final class AudioRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var samples: [Float] = []
     private var converter: AVAudioConverter?
+    /// Called on the audio thread with the RMS loudness of each new block.
+    var onLevel: (@Sendable (Float) -> Void)?
     private let targetFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false
     )!
@@ -23,7 +26,7 @@ final class AudioRecorder: @unchecked Sendable {
         converter = AVAudioConverter(from: inputFormat, to: targetFormat)
 
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
             self?.append(buffer)
         }
         engine.prepare()
@@ -61,5 +64,6 @@ final class AudioRecorder: @unchecked Sendable {
         guard error == nil, let channel = out.floatChannelData?[0] else { return }
         let chunk = UnsafeBufferPointer(start: channel, count: Int(out.frameLength))
         lock.withLock { samples.append(contentsOf: chunk) }
+        onLevel?(LevelMeter.rms(chunk))
     }
 }
