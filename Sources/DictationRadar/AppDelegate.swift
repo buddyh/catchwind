@@ -108,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setUpModels() {
         guard let catalog = ModelLocator.loadCatalog() else {
             modelLine.title = "Model catalog missing"
+            showSettingsOnFirstLaunch()
             return
         }
         let manager = ModelManager(catalog: catalog, engine: engine)
@@ -129,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task {
             await manager.loadActiveAtLaunch()
             radar.start()
+            showSettingsOnFirstLaunch()
         }
     }
 
@@ -137,6 +139,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openSettings() {
         binder?.refreshAll()
         SettingsWindowController.shared.show(model: appModel)
+    }
+
+    private static let settingsShownKey = "SettingsShownOnFirstLaunch"
+
+    /// Open Settings once, the first time the app runs, so the user sees the hotkey and permissions.
+    private func showSettingsOnFirstLaunch() {
+        guard !UserDefaults.standard.bool(forKey: Self.settingsShownKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.settingsShownKey)
+        openSettings()
     }
 
     private func renderRadar() {
