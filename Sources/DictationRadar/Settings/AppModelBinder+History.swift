@@ -58,7 +58,12 @@ final class HistoryRecorder {
             history = file.load()
         } else {
             // Left over from a run that ended before it could clear.
-            try? file.remove()
+            do {
+                try file.remove()
+            } catch {
+                NSLog("DictationRadar history clear at launch: %@", String(describing: error))
+                model.historyDeleteFailed = true
+            }
         }
         publish()
         quitObserver = NotificationCenter.default.addObserver(
@@ -95,13 +100,16 @@ final class HistoryRecorder {
         history.clear()
         publish()
         let file = self.file
-        queue.sync {
+        let failed: Bool = queue.sync {
             do {
                 try file.remove()
+                return false
             } catch {
                 NSLog("DictationRadar history clear: %@", String(describing: error))
+                return true
             }
         }
+        if model.historyDeleteFailed != failed { model.historyDeleteFailed = failed }
     }
 
     /// Finish pending writes, e.g. before the app quits.
