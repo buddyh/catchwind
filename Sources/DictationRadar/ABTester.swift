@@ -49,8 +49,17 @@ enum ABTester {
         }
         let short = try SelfTest.loadWav16kMono(clips.short)
         let long = try SelfTest.loadWav16kMono(clips.long)
-        let samples = voice?.samples() ?? []
-        let recordings = try samples.map { try voice?.load($0) ?? [] }
+        // A recording that can't be read is left out rather than failing the whole test.
+        var samples: [VoiceSample] = []
+        var recordings: [[Float]] = []
+        for sample in voice?.samples() ?? [] {
+            guard let pcm = try? voice?.load(sample), !pcm.isEmpty else {
+                NSLog("DictationRadar voice test: skipping unreadable %@", sample.file)
+                continue
+            }
+            samples.append(sample)
+            recordings.append(pcm)
+        }
         let (active, activeVoice) = try await measure(modelPath: activePath, short: short, long: long,
                                                       samples: samples, recordings: recordings)
         let (candidate, candidateVoice) = try await measure(modelPath: candidatePath, short: short, long: long,
