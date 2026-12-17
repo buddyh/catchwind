@@ -14,7 +14,23 @@ public struct AlertPacer: Sendable {
         public var snoozedUntil: [String: Date] = [:]
         public var dismissed: Set<String> = []
         public var lastAlertAt: Date?
+        /// The candidate currently on screen. It stays up across relaunches
+        /// while it still qualifies, even inside the cooldown.
+        public var shownKey: String?
+        /// Snoozes that ran out. These come back even inside the cooldown,
+        /// because the user asked to be reminded.
+        public var reminders: Set<String> = []
         public init() {}
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            firstSeen = try c.decodeIfPresent([String: Date].self, forKey: .firstSeen) ?? [:]
+            snoozedUntil = try c.decodeIfPresent([String: Date].self, forKey: .snoozedUntil) ?? [:]
+            dismissed = try c.decodeIfPresent(Set<String>.self, forKey: .dismissed) ?? []
+            lastAlertAt = try c.decodeIfPresent(Date.self, forKey: .lastAlertAt)
+            shownKey = try c.decodeIfPresent(String.self, forKey: .shownKey)
+            reminders = try c.decodeIfPresent(Set<String>.self, forKey: .reminders) ?? []
+        }
     }
 
     public static let hold: TimeInterval = 48 * 3600
@@ -34,25 +50,44 @@ public struct AlertPacer: Sendable {
         let current = Set(upgrades.map(Self.key))
         state.firstSeen = state.firstSeen.filter { current.contains($0.key) }
         for key in current where state.firstSeen[key] == nil { state.firstSeen[key] = now }
+        for (key, until) in state.snoozedUntil where until <= now { state.reminders.insert(key) }
         state.snoozedUntil = state.snoozedUntil.filter { $0.value > now }
+        state.reminders = state.reminders.intersection(current).subtracting(state.dismissed)
 
+        let available = upgrades.filter { c in
+            let key = Self.key(c)
+            return !state.dismissed.contains(key) && state.snoozedUntil[key] == nil
+        }
+        // 1. Keep the alert that is already up, while it still qualifies.
+        if let shown = state.shownKey, let c = available.first(where: { Self.key($0) == shown }) { return c }
+        state.shownKey = nil
+        // 2. A snooze that ran out.
+        if let c = available.first(where: { state.reminders.contains(Self.key($0)) }) { return c }
+        // 3. Something new, after the hold and outside the cooldown.
         if !demo, let last = state.lastAlertAt, now.timeIntervalSince(last) < Self.cooldown { return nil }
-        return upgrades.first { candidate in
-            let key = Self.key(candidate)
-            guard !state.dismissed.contains(key), state.snoozedUntil[key] == nil else { return false }
-            return demo || now.timeIntervalSince(state.firstSeen[key] ?? now) >= Self.hold
+        return available.first { candidate in
+            demo || now.timeIntervalSince(state.firstSeen[Self.key(candidate)] ?? now) >= Self.hold
         }
     }
 
+    /// Call when the alert is put on screen.
     public mutating func markShown(_ candidate: RadarCandidate, now: Date) {
-        state.lastAlertAt = now
+        let key = Self.key(candidate)
+        if state.shownKey != key { state.lastAlertAt = now }
+        state.shownKey = key
+        state.reminders.remove(key)
     }
 
     public mutating func snooze(_ candidate: RadarCandidate, until: Date) {
-        state.snoozedUntil[Self.key(candidate)] = until
+        let key = Self.key(candidate)
+        state.snoozedUntil[key] = until
+        if state.shownKey == key { state.shownKey = nil }
     }
 
     public mutating func dismiss(_ candidate: RadarCandidate) {
-        state.dismissed.insert(Self.key(candidate))
+        let key = Self.key(candidate)
+        state.dismissed.insert(key)
+        state.reminders.remove(key)
+        if state.shownKey == key { state.shownKey = nil }
     }
 }
