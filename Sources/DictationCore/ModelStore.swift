@@ -140,6 +140,14 @@ public final class ModelStore: @unchecked Sendable {
         }
     }
 
+    /// Put back an earlier selection, keeping the verified list as it is now.
+    public func restoreSelection(activeID: String?, previousID: String?) throws {
+        try update { s in
+            s.activeID = activeID
+            s.previousID = previousID
+        }
+    }
+
     /// Register a file that is already in place, such as a model copied in by hand.
     /// It is hashed and only recorded if it matches.
     public func adoptExisting(_ model: CatalogModel) throws {
