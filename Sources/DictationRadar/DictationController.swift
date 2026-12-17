@@ -127,11 +127,10 @@ final class DictationController {
             let pcm = recorder.stop()
             pill.show(.transcribing)
             let seconds = Double(pcm.count) / 16_000
-            let modelPath = engine.loadedPath // the model this audio goes to, even if a switch follows
             Task {
                 let started = ContinuousClock.now
                 do {
-                    let text = try await engine.transcribe(pcm)
+                    let (text, modelPath) = try await engine.transcribeNamingModel(pcm)
                     let ms = (ContinuousClock.now - started) / .milliseconds(1)
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
                     lastMeasure = (session, seconds, ms, modelPath)
