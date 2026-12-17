@@ -158,7 +158,7 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
             raise ValidationError(
                 f"catalog model {entry['id']} matched {len(matches)} leaderboard rows (expected 1)")
         seen.add(entry["leaderboardId"])
-        runtime = {k: entry[k] for k in ("id", "displayName", "license", "languages", "minEngine",
+        runtime = {k: entry[k] for k in ("id", "leaderboardId", "displayName", "license", "languages", "minEngine",
                                          "quant", "file", "revision", "url", "sha256", "bytes")}
         models.append({**matches[0], "runtime": runtime})
     # Rows with no runnable artifact stay in the manifest so the app can tell
