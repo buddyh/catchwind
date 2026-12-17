@@ -107,7 +107,10 @@ private struct RadarStatusHeader: View {
             : "\(waiting) better models can't run on this engine yet."
         if model.radarLastChecked == nil { return "The radar checks the leaderboard every 6 hours." }
         if model.suggestion != nil || !model.radarLastCheckOK { return waitingText }
-        return [ "No better model this app can run.", waitingText ].compactMap { $0 }.joined(separator: " ")
+        let none = model.settings.upgradeAlerts
+            ? "Nothing to suggest right now. A better model shows here once it has led for 48 hours, at most once every 14 days."
+            : "Upgrade alerts are off, so suggestions are hidden."
+        return [ none, waitingText ].compactMap { $0 }.joined(separator: " ")
     }
 
     /// One bright blip for the suggestion, a dim one for each model the
