@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T19:57:31Z",
+  "generatedAt": "2026-12-17T20:01:26Z",
   "source": {
     "name": "Open ASR Leaderboard",
     "space": "hf-audio/open_asr_leaderboard",
@@ -1159,29 +1159,6 @@
       "parameters": null
     },
     {
-      "leaderboardId": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
-      "rank": 48,
-      "averageWER": 6.91,
-      "rtfx": 387.46,
-      "scores": {
-        "ami": 8.33,
-        "earnings22": 6.09,
-        "gigaspeech": 7.69,
-        "spgispeech": 1.7,
-        "urgent24": 12.74,
-        "monsoon": 3.87,
-        "voxpopuli": 3.6,
-        "private_scripted": 4.69,
-        "private_conversational": 13.52
-      },
-      "name": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
-      "runtime": null,
-      "kind": "open",
-      "released": "2026-05-19",
-      "license": "apache-2.0",
-      "parameters": 908513280
-    },
-    {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
       "rank": 47,
       "averageWER": 6.91,
@@ -1203,6 +1180,29 @@
       "released": null,
       "license": null,
       "parameters": null
+    },
+    {
+      "leaderboardId": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
+      "rank": 48,
+      "averageWER": 6.91,
+      "rtfx": 387.46,
+      "scores": {
+        "ami": 8.33,
+        "earnings22": 6.09,
+        "gigaspeech": 7.69,
+        "spgispeech": 1.7,
+        "urgent24": 12.74,
+        "monsoon": 3.87,
+        "voxpopuli": 3.6,
+        "private_scripted": 4.69,
+        "private_conversational": 13.52
+      },
+      "name": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-05-19",
+      "license": "apache-2.0",
+      "parameters": 908513280
     },
     {
       "leaderboardId": "nvidia/parakeet-tdt-0.6b-v2",
@@ -1358,29 +1358,6 @@
       "parameters": 627057286
     },
     {
-      "leaderboardId": "FermionResearch/Phonon-2.5-English",
-      "rank": 56,
-      "averageWER": 7.05,
-      "rtfx": 2110.51,
-      "scores": {
-        "ami": 8.68,
-        "earnings22": 6.2,
-        "gigaspeech": 7.99,
-        "spgispeech": 3.32,
-        "urgent24": 12.3,
-        "monsoon": 4.47,
-        "voxpopuli": 2.29,
-        "private_scripted": 4.45,
-        "private_conversational": 13.74
-      },
-      "name": "FermionResearch/Phonon-2.5-English",
-      "runtime": null,
-      "kind": "open",
-      "released": "2026-10-22",
-      "license": "cc-by-4.0",
-      "parameters": null
-    },
-    {
       "leaderboardId": "https://fonadalabs.ai/docs/speech-to-text/kapture-v3/",
       "rank": 55,
       "averageWER": 7.05,
@@ -1401,6 +1378,29 @@
       "kind": "api",
       "released": null,
       "license": null,
+      "parameters": null
+    },
+    {
+      "leaderboardId": "FermionResearch/Phonon-2.5-English",
+      "rank": 56,
+      "averageWER": 7.05,
+      "rtfx": 2110.51,
+      "scores": {
+        "ami": 8.68,
+        "earnings22": 6.2,
+        "gigaspeech": 7.99,
+        "spgispeech": 3.32,
+        "urgent24": 12.3,
+        "monsoon": 4.47,
+        "voxpopuli": 2.29,
+        "private_scripted": 4.45,
+        "private_conversational": 13.74
+      },
+      "name": "FermionResearch/Phonon-2.5-English",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-22",
+      "license": "cc-by-4.0",
       "parameters": null
     },
     {
@@ -1450,29 +1450,6 @@
       "parameters": null
     },
     {
-      "leaderboardId": "FermionResearch/Phonon-2.5",
-      "rank": 60,
-      "averageWER": 7.16,
-      "rtfx": 1898.26,
-      "scores": {
-        "ami": 9.0,
-        "earnings22": 6.74,
-        "gigaspeech": 8.01,
-        "spgispeech": 3.3,
-        "urgent24": 11.87,
-        "monsoon": 4.3,
-        "voxpopuli": 2.98,
-        "private_scripted": 4.45,
-        "private_conversational": 13.77
-      },
-      "name": "FermionResearch/Phonon-2.5",
-      "runtime": null,
-      "kind": "open",
-      "released": "2026-10-22",
-      "license": "cc-by-4.0",
-      "parameters": null
-    },
-    {
       "leaderboardId": "ibm-granite/granite-speech-4.1-2b-nar",
       "rank": 59,
       "averageWER": 7.16,
@@ -1494,6 +1471,29 @@
       "released": "2026-03-10",
       "license": "apache-2.0",
       "parameters": 2254635356
+    },
+    {
+      "leaderboardId": "FermionResearch/Phonon-2.5",
+      "rank": 60,
+      "averageWER": 7.16,
+      "rtfx": 1898.26,
+      "scores": {
+        "ami": 9.0,
+        "earnings22": 6.74,
+        "gigaspeech": 8.01,
+        "spgispeech": 3.3,
+        "urgent24": 11.87,
+        "monsoon": 4.3,
+        "voxpopuli": 2.98,
+        "private_scripted": 4.45,
+        "private_conversational": 13.77
+      },
+      "name": "FermionResearch/Phonon-2.5",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-10-22",
+      "license": "cc-by-4.0",
+      "parameters": null
     },
     {
       "leaderboardId": "SpeedAudio261119/SpeedASR-v1-65M",
@@ -1542,29 +1542,6 @@
       "parameters": 472993792
     },
     {
-      "leaderboardId": "ai-sage/GigaAM-Multilingual-v2",
-      "rank": 64,
-      "averageWER": 7.44,
-      "rtfx": 3056.93,
-      "scores": {
-        "ami": 7.12,
-        "earnings22": 7.86,
-        "gigaspeech": 8.26,
-        "spgispeech": 1.94,
-        "urgent24": 14.79,
-        "monsoon": 3.74,
-        "voxpopuli": 5.04,
-        "private_scripted": 3.62,
-        "private_conversational": 14.63
-      },
-      "name": "ai-sage/GigaAM-Multilingual-v2",
-      "runtime": null,
-      "kind": "open",
-      "released": "2026-11-26",
-      "license": "mit",
-      "parameters": 776477605
-    },
-    {
       "leaderboardId": "mistralai/Voxtral-Small-24B-2507",
       "rank": 63,
       "averageWER": 7.44,
@@ -1586,6 +1563,29 @@
       "released": "2025-07-01",
       "license": "apache-2.0",
       "parameters": 24261800960
+    },
+    {
+      "leaderboardId": "ai-sage/GigaAM-Multilingual-v2",
+      "rank": 64,
+      "averageWER": 7.44,
+      "rtfx": 3056.93,
+      "scores": {
+        "ami": 7.12,
+        "earnings22": 7.86,
+        "gigaspeech": 8.26,
+        "spgispeech": 1.94,
+        "urgent24": 14.79,
+        "monsoon": 3.74,
+        "voxpopuli": 5.04,
+        "private_scripted": 3.62,
+        "private_conversational": 14.63
+      },
+      "name": "ai-sage/GigaAM-Multilingual-v2",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-26",
+      "license": "mit",
+      "parameters": 776477605
     },
     {
       "leaderboardId": "nvidia/nemotron-speech-streaming-en-0.6b",
