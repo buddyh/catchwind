@@ -14,6 +14,9 @@ enum ModelLocator {
 
     static var modelsDirectory: URL { supportDirectory.appendingPathComponent("Models", isDirectory: true) }
 
+    /// The user's voice recordings for Download and Test. Private to the user.
+    static var voiceDirectory: URL { supportDirectory.appendingPathComponent("Voice", isDirectory: true) }
+
     /// The catalog shipped inside the app bundle. `DICTATION_RADAR_CATALOG`
     /// overrides it; during `swift run` the repo copy is used.
     static func loadCatalog() -> RuntimeCatalog? {

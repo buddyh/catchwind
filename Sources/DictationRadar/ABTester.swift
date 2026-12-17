@@ -4,15 +4,34 @@ import Foundation
 /// Times the active model and a candidate on the same bundled clips, one
 /// after the other, on this Mac. Each model gets its own engine instance;
 /// model load is excluded, then 1 warm-up and 5 timed runs per clip.
+///
+/// When the user has recorded voice samples, each model also transcribes
+/// every recording once, and its word errors against the sentence that was
+/// read are counted. The recordings are read from disk and never leave it.
 enum ABTester {
     static let warmups = 1
     static let runs = 5
 
+    /// One model's results on the user's recordings.
+    struct VoiceRun {
+        var errors: WordErrors
+        /// One transcript per recording, in recording order.
+        var transcripts: [String]
+        /// Word errors per recording, in recording order.
+        var perSample: [WordErrors]
+        var totalMs: Double
+    }
+
     struct Result {
         var active: ClipTimings
         var candidate: ClipTimings
+        var activeVoice: VoiceRun?
+        var candidateVoice: VoiceRun?
+        var voiceSamples: [VoiceSample]
         var verdict: ABTiming.Verdict
     }
+
+    static var voiceStore: VoiceSampleStore { VoiceSampleStore(directory: ModelLocator.voiceDirectory) }
 
     static func clipURLs() -> (short: URL, long: URL)? {
         if let s = Bundle.main.url(forResource: "jfk-3s", withExtension: "wav", subdirectory: "clips"),
@@ -24,20 +43,45 @@ enum ABTester {
         return FileManager.default.fileExists(atPath: s.path) ? (s, l) : nil
     }
 
-    static func run(activePath: String, candidatePath: String) async throws -> Result {
+    static func run(activePath: String, candidatePath: String, voice: VoiceSampleStore? = voiceStore) async throws -> Result {
         guard let clips = clipURLs() else {
             throw NSError(domain: "ABTester", code: 1, userInfo: [NSLocalizedDescriptionKey: "Test clips are missing."])
         }
         let short = try SelfTest.loadWav16kMono(clips.short)
         let long = try SelfTest.loadWav16kMono(clips.long)
-        let active = try await time(modelPath: activePath, short: short, long: long)
-        let candidate = try await time(modelPath: candidatePath, short: short, long: long)
-        return Result(active: active, candidate: candidate, verdict: ABTiming.verdict(active: active, candidate: candidate))
+        let samples = voice?.samples() ?? []
+        let recordings = try samples.map { try voice?.load($0) ?? [] }
+        let (active, activeVoice) = try await measure(modelPath: activePath, short: short, long: long,
+                                                      samples: samples, recordings: recordings)
+        let (candidate, candidateVoice) = try await measure(modelPath: candidatePath, short: short, long: long,
+                                                            samples: samples, recordings: recordings)
+        let verdict = ABTiming.verdict(active: active, candidate: candidate,
+                                       activeVoice: activeVoice?.errors, candidateVoice: candidateVoice?.errors)
+        return Result(active: active, candidate: candidate, activeVoice: activeVoice,
+                      candidateVoice: candidateVoice, voiceSamples: samples, verdict: verdict)
     }
 
-    private static func time(modelPath: String, short: [Float], long: [Float]) async throws -> ClipTimings {
+    private static func measure(modelPath: String, short: [Float], long: [Float],
+                                samples: [VoiceSample], recordings: [[Float]]) async throws -> (ClipTimings, VoiceRun?) {
         let engine = TranscriptionEngine()
         try await engine.load(path: modelPath)
+        let timings = try await time(engine: engine, short: short, long: long)
+        guard !samples.isEmpty else { return (timings, nil) }
+        // The engine is warm from the timing runs, so one pass per recording is enough.
+        var run = VoiceRun(errors: .zero, transcripts: [], perSample: [], totalMs: 0)
+        for (sample, pcm) in zip(samples, recordings) {
+            let start = ContinuousClock.now
+            let text = try await engine.transcribe(pcm)
+            run.totalMs += (ContinuousClock.now - start) / .milliseconds(1)
+            let errors = WordErrorRate.errors(reference: sample.text, hypothesis: text)
+            run.transcripts.append(text)
+            run.perSample.append(errors)
+            run.errors = run.errors + errors
+        }
+        return (timings, run)
+    }
+
+    private static func time(engine: TranscriptionEngine, short: [Float], long: [Float]) async throws -> ClipTimings {
         func measure(_ pcm: [Float]) async throws -> [Double] {
             for _ in 0..<warmups { _ = try await engine.transcribe(pcm) }
             var out: [Double] = []
