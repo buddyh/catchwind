@@ -10,6 +10,10 @@ if args.count > 1, args[1] == "--install-model" {
     exit(code)
 }
 
+if args.count > 1, args[1] == "--radar-check" {
+    exit(SelfTest.radarCheck(arguments: Array(args.dropFirst(2))))
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

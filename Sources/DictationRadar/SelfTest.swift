@@ -60,6 +60,32 @@ enum SelfTest {
         }
     }
 
+    /// `DictationRadar --radar-check <active model id> [manifest.json]` prints
+    /// what the radar would suggest, using demo pacing and saving nothing.
+    static func radarCheck(arguments: [String]) -> Int32 {
+        guard let active = arguments.first else {
+            print("usage: DictationRadar --radar-check <active model id> [manifest.json]")
+            return 2
+        }
+        let path = arguments.count > 1 ? arguments[1]
+            : Bundle.main.path(forResource: "radar-v1", ofType: "json") ?? "radar/v1.json"
+        guard let data = FileManager.default.contents(atPath: path),
+              let manifest = ManifestSource.choose(bundled: data, fetched: nil) else {
+            print("no usable manifest at \(path)")
+            return 1
+        }
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active)
+        var pacer = AlertPacer()
+        let shown = pacer.candidateToShow(from: result.upgrades, now: Date(), demo: true)
+        print("leaderboard v\(manifest.source.leaderboardVersion), active \(active)")
+        for c in result.upgrades {
+            print(String(format: "upgrade: %@ gain=%.2f wins=%d/%d bytes=%lld", c.model.id, c.gain, c.setWins, c.setCount, c.model.bytes))
+        }
+        print("waiting on runtime: \(result.waitingOnRuntime.count)")
+        print("would show: \(shown?.model.id ?? "nothing")")
+        return 0
+    }
+
     static func loadWav16kMono(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
