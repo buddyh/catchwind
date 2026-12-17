@@ -66,7 +66,10 @@ final class RadarService: NSObject {
         defer { lastChecked = Date(); evaluate() }
         guard let url = refreshURL else { return }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-        if let etag = try? String(contentsOf: Self.etagURL, encoding: .utf8), !etag.isEmpty {
+        // Only ask for "not modified" when the cached copy is actually usable.
+        let cache = try? Data(contentsOf: Self.cacheURL)
+        if cache.flatMap({ ManifestSource.choose(bundled: nil, fetched: $0) }) != nil,
+           let etag = try? String(contentsOf: Self.etagURL, encoding: .utf8), !etag.isEmpty {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
         guard let (data, response) = try? await URLSession.shared.data(for: request),
@@ -76,9 +79,14 @@ final class RadarService: NSObject {
             NSLog("DictationRadar radar refresh: HTTP %d, keeping the current manifest", http.statusCode)
             return
         }
-        try? data.write(to: Self.cacheURL, options: .atomic)
-        if let etag = http.value(forHTTPHeaderField: "ETag") {
-            try? etag.write(to: Self.etagURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.removeItem(at: Self.etagURL)
+        do {
+            try data.write(to: Self.cacheURL, options: .atomic)
+            if let etag = http.value(forHTTPHeaderField: "ETag") {
+                try? etag.write(to: Self.etagURL, atomically: true, encoding: .utf8)
+            }
+        } catch {
+            NSLog("DictationRadar radar cache write failed: %@", String(describing: error))
         }
         reloadManifest()
     }
