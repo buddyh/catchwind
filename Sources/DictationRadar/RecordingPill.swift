@@ -196,13 +196,16 @@ private struct RecordingDot: View {
 /// right and older ones scroll left. Without live levels (the Settings
 /// snapshots), it shows a fixed resting shape.
 private struct LevelBars: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var levels: PillLevels?
     private static let count = 7
     private static let restingHeights: [Double] = [0.35, 0.6, 0.85, 1, 0.75, 0.5, 0.3]
 
     var body: some View {
+        // The tap delivers about 10 readings a second; ease between them so
+        // the bars glide. With Reduce Motion, jump straight to each reading.
         bars(levels?.heights ?? Self.restingHeights)
-            .animation(.linear(duration: 0.08), value: levels?.heights ?? [])
+            .animation(reduceMotion ? nil : .linear(duration: 0.1), value: levels?.heights ?? [])
     }
 
     private func bars(_ heights: [Double]) -> some View {
