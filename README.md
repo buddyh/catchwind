@@ -48,14 +48,31 @@ pick one. The app downloads it, checks it, and loads it.
 
 ## Use
 
-- Hold Right Option and speak. Release to transcribe and paste.
+- Hold Right Option and speak. Release to transcribe and paste. While you
+  speak, a small pill at the bottom of the screen shows your voice level.
 - Holds shorter than 0.25 seconds are ignored as accidental taps.
 - Press Escape while dictating to cancel.
-- If you press another key while holding Right Option, the hold is treated as a
-  normal Option chord and the recording is cancelled.
+- If you press another key while holding the dictation key, the hold is treated
+  as a normal shortcut (such as an Option chord) and the recording is cancelled.
 - The menu shows the active model, the radar status, and the timing of the last
   dictation.
 - Models > Revert to <model name> goes back to the previous model.
+
+## Settings
+
+Choose Settings... in the menu (Command-comma while the menu is open). The
+window also opens once on first launch.
+
+- **General:** the dictation key (Right Option, Right Command, Right Control or
+  Fn), hold to talk or press to start and stop, restoring the clipboard after a
+  paste, and Launch at Login. To use Fn, set the Globe key option ("Press Globe key to") to "Do Nothing"
+  in System Settings > Keyboard, or macOS will also react to it.
+- **Models:** use, download, delete or revert models, with each model's size
+  and leaderboard word error rate.
+- **Radar:** when the leaderboard was last checked, Check Now, the current
+  suggestion, upgrade alerts on or off, and suggestions you dismissed.
+- **Permissions:** microphone and Accessibility status, with links to System
+  Settings.
 
 When the text is ready, the app pastes it with Command-V and then restores your
 previous clipboard if nothing else wrote to it in the meantime. It does not
@@ -73,9 +90,9 @@ If the frontmost app has no focused field, the app still pastes.
 
 | Permission | Why |
 | --- | --- |
-| Microphone | Records audio while you hold the dictation key. The app requests it at launch. |
-| Accessibility | Needed for the global key listener (Right Option and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks again every 1.5 seconds until you grant it. Until then the menu shows "Needs Accessibility access". |
-| Login Items (optional) | Only if you turn on Launch at Login in the menu. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
+| Microphone | Records audio only while you dictate. The app requests it at launch. |
+| Accessibility | Needed for the global key listener (the dictation key and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks again every 1.5 seconds until you grant it. Until then the menu shows "Needs Accessibility access". |
+| Login Items (optional) | Only if you turn on Launch at Login in the menu or in Settings. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
 
 The app does not ask for Input Monitoring in code or in its Info.plist. It runs
 as a menu bar app without a Dock icon (`LSUIElement`).
