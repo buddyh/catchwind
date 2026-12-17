@@ -54,18 +54,30 @@ public final class ModelStore: @unchecked Sendable {
 
     // MARK: Selection
 
-    public var selection: ModelSelection {
-        lock.withLock {
-            guard let data = try? Data(contentsOf: stateURL),
-                  let s = try? JSONDecoder().decode(ModelSelection.self, from: data) else { return ModelSelection() }
-            return s
+    public var selection: ModelSelection { lock.withLock { readSelection() } }
+
+    /// Must be called with `lock` held.
+    private func readSelection() -> ModelSelection {
+        guard let data = try? Data(contentsOf: stateURL) else { return ModelSelection() }
+        if let s = try? JSONDecoder().decode(ModelSelection.self, from: data) { return s }
+        // Keep an unreadable file for inspection instead of silently overwriting it.
+        let backup = stateURL.appendingPathExtension("unreadable")
+        try? FileManager.default.removeItem(at: backup)
+        try? FileManager.default.moveItem(at: stateURL, to: backup)
+        return ModelSelection()
+    }
+
+    /// Read, change and write the selection as one step.
+    @discardableResult
+    private func update<T>(_ change: (inout ModelSelection) throws -> T) throws -> T {
+        try lock.withLock {
+            var s = readSelection()
+            let result = try change(&s)
+            try JSONEncoder().encode(s).write(to: stateURL, options: .atomic)
+            return result
         }
     }
 
-    private func save(_ s: ModelSelection) throws {
-        let data = try JSONEncoder().encode(s)
-        try lock.withLock { try data.write(to: stateURL, options: .atomic) }
-    }
 
     public func fileURL(for model: CatalogModel) -> URL { directory.appendingPathComponent(model.file) }
 
@@ -78,23 +90,23 @@ public final class ModelStore: @unchecked Sendable {
     /// Make `model` active and remember the one it replaces.
     public func activate(_ model: CatalogModel) throws {
         guard isInstalled(model) else { throw ModelStoreError.notInstalled(model.id) }
-        var s = selection
-        if s.activeID != model.id {
-            s.previousID = s.activeID
-            s.activeID = model.id
+        try update { s in
+            if s.activeID != model.id {
+                s.previousID = s.activeID
+                s.activeID = model.id
+            }
         }
-        try save(s)
     }
 
     /// Swap back to the previous model. Returns the ID that is now active.
     @discardableResult
     public func revert() throws -> String {
-        var s = selection
-        guard let previous = s.previousID else { throw ModelStoreError.nothingToRevert }
-        s.previousID = s.activeID
-        s.activeID = previous
-        try save(s)
-        return previous
+        try update { s in
+            guard let previous = s.previousID else { throw ModelStoreError.nothingToRevert }
+            s.previousID = s.activeID
+            s.activeID = previous
+            return previous
+        }
     }
 
     /// Register a file that is already in place, such as a model copied in by hand.
@@ -102,9 +114,7 @@ public final class ModelStore: @unchecked Sendable {
     public func adoptExisting(_ model: CatalogModel) throws {
         let url = fileURL(for: model)
         try Self.verify(url, against: model)
-        var s = selection
-        s.verified[model.id] = model.sha256
-        try save(s)
+        try update { $0.verified[model.id] = model.sha256 }
     }
 
     // MARK: Download and install
@@ -127,9 +137,7 @@ public final class ModelStore: @unchecked Sendable {
             try? FileManager.default.removeItem(at: partial)
             throw error
         }
-        var s = selection
-        s.verified[model.id] = model.sha256
-        try save(s)
+        try update { $0.verified[model.id] = model.sha256 }
     }
 
     /// Check size first (cheap), then stream the SHA-256.
