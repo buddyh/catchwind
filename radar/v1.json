@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T03:15:39Z",
+  "generatedAt": "2026-12-17T03:16:38Z",
   "source": {
     "name": "Open ASR Leaderboard",
     "space": "hf-audio/open_asr_leaderboard",
@@ -119,6 +119,7 @@
       },
       "runtime": {
         "id": "cohere-transcribe-2.0",
+        "leaderboardId": "CohereLabs/cohere-transcribe-2.0",
         "displayName": "Cohere Transcribe 2",
         "license": "Apache-2.0",
         "languages": [
@@ -434,6 +435,7 @@
       },
       "runtime": {
         "id": "cohere-transcribe-2.0-nano",
+        "leaderboardId": "CohereLabs/cohere-transcribe-2.0-nano",
         "displayName": "Cohere Transcribe 2 Nano",
         "license": "Apache-2.0",
         "languages": [
@@ -731,6 +733,7 @@
       },
       "runtime": {
         "id": "parakeet-ultra",
+        "leaderboardId": "moondream/parakeet-ultra",
         "displayName": "Parakeet Ultra",
         "license": "CC-BY-4.0",
         "languages": [
@@ -1069,6 +1072,7 @@
       },
       "runtime": {
         "id": "parakeet-tdt-0.6b-v3",
+        "leaderboardId": "nvidia/parakeet-tdt-0.6b-v3",
         "displayName": "Parakeet TDT 0.6B v3",
         "license": "CC-BY-4.0",
         "languages": [
