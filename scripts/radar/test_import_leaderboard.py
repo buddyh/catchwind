@@ -65,6 +65,26 @@ class BuildManifestTests(unittest.TestCase):
         m = imp.build_manifest(broken, CATALOG, NOW)
         self.assertEqual(m["source"]["rowsValid"], 84)
 
+    def test_wer_bounds_are_inclusive(self):
+        t = table(copy.deepcopy(FIXTURE))
+        for row, value in zip(t["data"], (0, 100)):
+            for name in ("Average WER ⬇️", *imp.DATASETS):
+                row[t["headers"].index(name)] = value
+        rows = imp.parse_rows(t["headers"], t["data"])
+        self.assertEqual([row["averageWER"] for row in rows[:2]], [0, 100])
+
+    def test_invalid_wer_counts_toward_bad_row_budget(self):
+        for column in ("Average WER ⬇️", "AMI-Cleaned"):
+            with self.subTest(column=column), self.assertLogs("radar", level="WARNING"):
+                t = table(copy.deepcopy(FIXTURE))
+                index = t["headers"].index(column)
+                for row, value in zip(t["data"], ("NaN", "inf", "-inf", -0.01, 100.01)):
+                    row[index] = value
+                with self.assertRaisesRegex(imp.ValidationError, "5 of 85"):
+                    imp.parse_rows(t["headers"], t["data"])
+        self.assertIsNone(imp.to_float(10**500))
+        self.assertIsNone(imp.to_float("inf"))
+
     def test_many_bad_rows_fail(self):
         broken = copy.deepcopy(FIXTURE)
         t = table(broken)

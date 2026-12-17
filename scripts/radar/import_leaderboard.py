@@ -16,6 +16,7 @@ import argparse
 import datetime as dt
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -121,9 +122,9 @@ def model_kind(model_id: str, cell: str = "") -> str:
 def to_float(value) -> float | None:
     try:
         f = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return f if f == f else None  # drop NaN
+    return f if math.isfinite(f) else None
 
 
 def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
@@ -135,9 +136,9 @@ def parse_rows(headers: list[str], data: list[list]) -> list[dict]:
         average = to_float(raw[index["average wer"]])
         scores = {key: to_float(raw[index[normalize_header(col)]]) for col, key in DATASETS.items()}
         reasons = []
-        if average is None or not 0 < average < 100:
+        if average is None or not 0 <= average <= 100:
             reasons.append("average missing or out of range")
-        if any(v is None or not 0 <= v < 100 for v in scores.values()):
+        if any(v is None or not 0 <= v <= 100 for v in scores.values()):
             reasons.append("a per-set score is missing or out of range")
         elif average is not None and abs(sum(scores.values()) / len(scores) - average) > AVERAGE_TOLERANCE:
             reasons.append("average does not match the nine sets")
