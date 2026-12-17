@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Build Dictation Radar.app (arm64, release) and sign it.
+# SIGN_IDENTITY defaults to the first Developer ID Application identity, else ad hoc.
+# A stable Developer ID signature keeps Microphone and Accessibility grants across rebuilds.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./scripts/fetch-engine.sh
+swift build -c release --arch arm64
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/DictationRadar"
+APP="build/Dictation Radar.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/DictationRadar"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+# The engine ships as a dynamic framework: embed it and point the binary at it.
+mkdir -p "$APP/Contents/Frameworks"
+ditto vendor/TranscribeCpp.xcframework/macos-arm64_x86_64/CTranscribe.framework "$APP/Contents/Frameworks/CTranscribe.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/DictationRadar"
+IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n1)}"
+IDENTITY="${IDENTITY:--}"
+codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP/Contents/Frameworks/CTranscribe.framework"
+codesign --force --options runtime --timestamp=none --entitlements Resources/DictationRadar.entitlements --sign "$IDENTITY" "$APP"
+codesign --verify --strict "$APP"
+echo "built $APP (signed: $IDENTITY)"
