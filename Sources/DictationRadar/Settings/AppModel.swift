@@ -103,6 +103,9 @@ final class AppModel {
 
     /// Newest first.
     var history: [HistoryItem] = []
+    /// True when deleting the history file failed, so transcripts may still
+    /// be on disk although the list is empty. The pane offers a retry.
+    var historyDeleteFailed = false
 
     var microphone: Permission = .notAsked
     var accessibility: Permission = .notAsked
