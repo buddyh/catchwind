@@ -47,14 +47,28 @@ final class DictationController {
     @discardableResult
     func startHotkey() -> Bool { hotkey.start() }
 
-    /// Show a short message in the pill.
-    func flash(_ message: String) { pill.flash(message) }
+    /// A message that arrived while dictating, shown once dictation ends.
+    private var pendingFlash: String?
+
+    /// Show a short message in the pill. While dictating, the pill shows the
+    /// recording state instead, and the message waits until dictation ends.
+    func flash(_ message: String) {
+        if machine.state == .idle {
+            pill.flash(message)
+        } else {
+            pendingFlash = message
+        }
+    }
 
     private func send(_ event: DictationStateMachine.Event) {
         let effect = machine.handle(event)
         onStateChange?(machine.state)
         if event == .cancel { pill.hide() }
         perform(effect)
+        if machine.state == .idle, let message = pendingFlash {
+            pendingFlash = nil
+            pill.flash(message)
+        }
     }
 
     private func perform(_ effect: DictationStateMachine.Effect) {
