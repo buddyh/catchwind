@@ -74,7 +74,7 @@ class MainTests(unittest.TestCase):
     def run_main(self, config, out):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump(config, f)
-        return imp.main(["--config-file", f.name, "--out", str(out)])
+        return imp.main(["--config-file", f.name, "--out", str(out), "--no-metadata"])
 
     def test_malformed_input_leaves_existing_file(self):
         with tempfile.TemporaryDirectory() as d:

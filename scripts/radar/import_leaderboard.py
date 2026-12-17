@@ -3,9 +3,9 @@
 
 Reads the leaderboard Space's public Gradio config, finds the English results
 table by its column names, validates every row, joins the hand-reviewed
-runtime catalog, and writes one manifest. Any validation failure exits non-zero
-and leaves the existing manifest untouched, so a broken upstream never reaches
-users.
+runtime catalog, adds best-effort model metadata, and writes one manifest.
+Any validation failure exits non-zero and leaves the existing manifest
+untouched, so a broken upstream never reaches users.
 
 Standard library only.
 """
@@ -21,11 +21,16 @@ import re
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
 SPACE_ID = "hf-audio/open_asr_leaderboard"
+METADATA_BUDGET = 90  # seconds for all model lookups
+MetadataFetcher = Callable[[str, float], dict]
 
 # Leaderboard column -> manifest key. All nine are required.
 DATASETS = {
@@ -170,12 +175,81 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
     return models
 
 
-def build_manifest(config: dict, catalog: dict, now: dt.datetime) -> dict:
+def fetch_metadata(model_id: str, timeout: float) -> dict:
+    """Read a public Hugging Face model record without credentials."""
+    url = "https://huggingface.co/api/models/" + urllib.parse.quote(model_id)
+    req = urllib.request.Request(url, headers={"User-Agent": "dictation-radar-importer"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.load(resp)
+
+
+def model_metadata(record: dict) -> dict:
+    """Keep only stable fields that the Swift manifest can decode."""
+    created = record.get("createdAt")
+    released = None
+    if isinstance(created, str):
+        try:
+            released = dt.date.fromisoformat(created.split("T", 1)[0]).isoformat()
+        except ValueError:
+            pass
+
+    card = record.get("cardData")
+    license_id = card.get("license") if isinstance(card, dict) else None
+    if not isinstance(license_id, str) or not license_id.strip():
+        license_id = ""
+        for tag in record.get("tags") or []:
+            if isinstance(tag, str) and tag.startswith("license:") and tag[8:].strip():
+                license_id = tag[8:]
+                break
+
+    tensors = record.get("safetensors")
+    total = tensors.get("total") if isinstance(tensors, dict) else None
+    return {
+        "released": released,
+        "license": license_id.strip().lower() or None,
+        "parameters": total if type(total) is int and 0 < total < 2**63 else None,
+    }
+
+
+def enrich_models(models: list[dict], fetcher: MetadataFetcher | None) -> None:
+    """Classify every row, sharing one optional lookup per repository."""
+    by_id: dict[str, list[dict]] = {}
+    for model in models:
+        model_id = model["leaderboardId"]
+        kind = "api" if "://" in model_id else "open"
+        model.update(kind=kind, released=None, license=None, parameters=None)
+        if kind == "open":
+            by_id.setdefault(model_id, []).append(model)
+    if fetcher is None:
+        return
+
+    deadline = time.monotonic() + METADATA_BUDGET
+
+    def lookup(model_id: str) -> dict:
+        remaining = deadline - time.monotonic()
+        try:
+            if remaining <= 0:
+                raise TimeoutError("metadata budget exhausted")
+            return model_metadata(fetcher(model_id, min(10, remaining)))
+        except Exception as exc:  # A single unavailable or malformed record is optional.
+            log.warning("metadata unavailable for %s: %s", model_id, exc)
+            return {}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for matches, metadata in zip(by_id.values(), pool.map(lookup, by_id)):
+            for model in matches:
+                model.update(metadata)
+
+
+def build_manifest(config: dict, catalog: dict, now: dt.datetime,
+                   fetcher: MetadataFetcher | None = None) -> dict:
     headers, data = find_english_table(config)
     version, updated = find_version(config)
     if version is None:
         raise ValidationError("leaderboard version not found")
     rows = parse_rows(headers, data)
+    models = join_catalog(rows, catalog)
+    enrich_models(models, fetcher)
     return {
         "schema": 1,
         "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -190,7 +264,7 @@ def build_manifest(config: dict, catalog: dict, now: dt.datetime) -> dict:
         "engine": {"name": catalog["engine"], "version": catalog["engineVersion"]},
         "datasets": list(DATASETS.values()),
         "guardSets": GUARD_SETS,
-        "models": join_catalog(rows, catalog),
+        "models": models,
     }
 
 
@@ -208,19 +282,21 @@ def write_atomic(path: Path, manifest: dict) -> None:
     os.replace(tmp, path)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata) -> int:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=root / "radar/v1.json")
     parser.add_argument("--catalog", type=Path, default=root / "data/runtime-catalog.json")
     parser.add_argument("--config-file", type=Path, help="read a saved Space config instead of fetching")
+    parser.add_argument("--no-metadata", action="store_true", help="skip Hugging Face model lookups")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     try:
         config = json.loads(args.config_file.read_text()) if args.config_file else fetch_config()
         catalog = json.loads(args.catalog.read_text())
-        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc))
+        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc),
+                                  fetcher=None if args.no_metadata else fetcher)
     except (ValidationError, KeyError, ValueError, OSError) as exc:
         log.error("not writing %s: %s", args.out, exc)
         return 1
