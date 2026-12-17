@@ -1,0 +1,270 @@
+# Dictation Radar
+
+Dictation Radar is a macOS menu bar app for dictation. You hold a key, speak,
+and the text is pasted into the app you are using. Speech recognition runs on
+your Mac with local models, using [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
+The app also watches the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard).
+When a model that the app can run scores clearly better than the one you use,
+it tells you in the menu. You can time the new model on your own Mac before you
+switch. Nothing switches without a click.
+
+## Requirements
+
+- macOS 14 or later (`LSMinimumSystemVersion` is 14.0).
+- Apple Silicon. The bundle script builds an arm64 binary.
+- Swift 6 toolchain (Xcode 16 or later) to build from source.
+- Disk space and a network connection for the first model download. The models
+  are 0.5 GB to 2.4 GB (see Models).
+
+## Install
+
+There is no packaged release yet. Build from source:
+
+```sh
+git clone https://github.com/buddyh/dictation-radar.git
+cd dictation-radar
+./scripts/bundle.sh
+open "build/Dictation Radar.app"
+```
+
+`scripts/bundle.sh` does this:
+
+1. Runs `scripts/fetch-engine.sh`. It downloads the pinned transcribe.cpp
+   v0.6.0 xcframework from the transcribe.cpp GitHub release and checks its
+   SHA-256 before use. The result goes in `vendor/`.
+2. Builds the release binary for arm64 with `swift build`.
+3. Assembles `build/Dictation Radar.app` with the model catalog, the bundled
+   radar manifest, the two test clips and the engine framework.
+4. Signs the app. It uses the first "Developer ID Application" identity in your
+   keychain, or `SIGN_IDENTITY` if you set it, or an ad hoc signature. A stable
+   identity keeps your Microphone and Accessibility grants across rebuilds. An
+   ad hoc signature does not.
+
+Releases will appear on the project's GitHub releases page once published.
+
+On first launch the app has no model. Open the menu bar icon, choose Models, and
+pick one. The app downloads it, checks it, and loads it.
+
+## Use
+
+- Hold Right Option and speak. Release to transcribe and paste.
+- Holds shorter than 0.25 seconds are ignored as accidental taps.
+- Press Escape while dictating to cancel.
+- If you press another key while holding Right Option, the hold is treated as a
+  normal Option chord and the recording is cancelled.
+- The menu shows the active model, the radar status, and the timing of the last
+  dictation.
+- Models > Revert to <model name> goes back to the previous model.
+
+When the text is ready, the app pastes it with Command-V and then restores your
+previous clipboard if nothing else wrote to it in the meantime. It does not
+paste in these cases:
+
+- The focused field is a password field, or secure input is on. Nothing is
+  typed.
+- You switched apps, or the focused field changed, between key down and the
+  moment the text is ready. The text is left on the clipboard instead.
+- No frontmost app was found. The text is left on the clipboard.
+
+If the frontmost app has no focused field, the app still pastes.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| Microphone | Records audio while you hold the dictation key. The app requests it at launch. |
+| Accessibility | Needed for the global key listener (Right Option and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks again every 1.5 seconds until you grant it. Until then the menu shows "Needs Accessibility access". |
+| Login Items (optional) | Only if you turn on Launch at Login in the menu. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
+
+The app does not ask for Input Monitoring in code or in its Info.plist. It runs
+as a menu bar app without a Dock icon (`LSUIElement`).
+
+## Privacy
+
+Audio and transcripts stay on your Mac. The app has no upload code, no
+analytics, and no account. Audio is recorded to memory while you hold the key,
+transcribed by the local engine, and discarded. The transcript is pasted or
+placed on your clipboard. The menu keeps only a timing line for the last
+dictation.
+
+The app makes these network requests, and no others:
+
+| Request | When | What is sent |
+| --- | --- | --- |
+| Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | A plain GET for one pinned file. No audio, no text. |
+| Radar refresh from `https://raw.githubusercontent.com/buddyh/dictation-radar/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch and every 6 hours | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
+
+As with any HTTPS request, the servers can see your IP address.
+
+Building from source also fetches the engine from GitHub (`scripts/fetch-engine.sh`).
+That happens in the build, not in the running app.
+
+Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
+downloaded models and the model selection (`Models/`), and the cached radar
+manifest, its ETag and the alert state (`Radar/`).
+
+## Models
+
+The app runs only models listed in `data/runtime-catalog.json`. Each entry pins
+one GGUF file by Hugging Face revision and SHA-256. A download is checked for
+size and SHA-256 first. A file that does not match is not installed, so a bad
+or partial download cannot become the active model.
+
+All four files are Q8_0 conversions made by handy-computer for transcribe.cpp.
+
+| Model | Publisher | License | Languages in catalog | Download |
+| --- | --- | --- | --- | --- |
+| Cohere Transcribe 2 Nano | Cohere Labs | Apache-2.0 | 14 | 528 MB |
+| Cohere Transcribe 2 | Cohere Labs | Apache-2.0 | 14 | 2.35 GB |
+| Parakeet TDT 0.6B v3 | NVIDIA | CC-BY-4.0 | en | 740 MB |
+| Parakeet Ultra | Moondream | CC-BY-4.0 | en | 740 MB |
+
+The 14 languages are English, French, German, Italian, Spanish, Portuguese,
+Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. The
+catalog lists Parakeet as English only, because the radar compares English
+results. If Cohere Transcribe 2 Nano is installed and no model is active, the
+app activates it at launch. Nothing is downloaded without your action.
+
+The converted files are modified from the originals. See
+`THIRD_PARTY_NOTICES.md` for attribution, the conversion sources and license
+texts.
+
+## Radar
+
+### Data source
+
+`radar/v1.json` is built by `scripts/radar/import_leaderboard.py` from the public
+Gradio config of the Open ASR Leaderboard Space (`hf-audio/open_asr_leaderboard`).
+A GitHub Actions workflow (`.github/workflows/radar.yml`) runs the importer once
+a day at 07:17 UTC, runs its tests first, and commits the manifest when it
+changes. The app ships a copy of the manifest and refreshes it from the repository
+(see Privacy).
+
+The importer reads the English results table and uses nine test sets: AMI,
+Earnings22, Gigaspeech, SPGISpeech, URGENT24, Voice Arena Monsoon, Voxpopuli,
+and the two private sets (scripted and conversational). Average WER is the
+board's own average of those nine. It rejects a run, and leaves the existing
+manifest untouched, when:
+
+- the leaderboard version cannot be found,
+- the table cannot be found exactly once,
+- fewer than 50 rows are valid,
+- more than 5 percent of rows fail validation (a missing or out-of-range score,
+  or an average that differs from the nine-set mean by more than 0.02),
+- or a catalog model does not match exactly one leaderboard row.
+
+### Joining rows to the catalog
+
+Each catalog entry has a `leaderboardId`, the Hugging Face repo in the row's
+model link. The importer joins on it. A matched row carries the pinned file
+(`runtime`). Rows with no catalog entry stay in the manifest with
+`runtime: null`, so the app can tell "nothing better" from "better, but not
+runnable yet". The catalog is reviewed by hand. Hashes come from Hugging Face
+LFS metadata at the pinned revision.
+
+The app also checks that a suggested model matches its own bundled catalog
+entry exactly. If not, it is not suggested until the app is updated.
+
+### How the scorer decides an upgrade
+
+`RadarScorer` compares the active model with every other entry in one manifest.
+A candidate counts as an upgrade only if all of these hold:
+
+- It has a score on all nine sets, and so does the active model.
+- Average WER is at least 0.50 points lower, and at least 8 percent lower than
+  the active model's average.
+- It is better on at least 6 of the 9 sets.
+- On the two guard sets (URGENT24 and Voice Arena Monsoon, the noisy and accented
+  ones), it is not worse than the active model by more than 0.50 points.
+- It has a runnable file in the catalog.
+- That file supports English, is under 1 GiB, uses an allowed license
+  (Apache-2.0, MIT or CC-BY-4.0), and needs no newer engine than 0.6.0.
+
+If several candidates pass, the app keeps only those that no other candidate
+beats on both average WER and download size, best WER first. Because of the 1 GiB
+limit, Cohere Transcribe 2 (2.35 GB) is never suggested. You can still pick it
+under Models.
+
+The scores are reference numbers from the leaderboard. The menu says so. They
+were not measured on your Mac.
+
+### Local A/B timing
+
+Leaderboard speed comes from datacenter GPUs, so the app times the candidate
+on your Mac. Choose Download and Test in the alert. The app downloads and
+verifies the candidate, then runs the active model and the candidate on two
+bundled clips of about 3 and 11 seconds. Each model gets one warm-up run and
+five timed runs per clip, and the app takes the median. Model load time is not
+counted.
+
+The result is "Ready to switch" when both of these hold:
+
+- The 3 second clip is no more than 150 ms slower than with the active model.
+- The 11 second clip takes 400 ms or less, or at most 1.25 times the active
+  model's time.
+
+If the check fails, the dialog says the model is slower on this Mac than the
+rule allows. You can still choose Switch Anyway. In both cases the default
+button keeps your current model.
+
+The same check is available from the command line:
+`DictationRadar --ab-test <active.gguf> <candidate.gguf>`.
+
+## Alert rules
+
+`AlertPacer` decides when an upgrade is shown in the menu. State is saved on
+your Mac.
+
+- Hold: a candidate must keep qualifying for 48 hours before it is shown. If it
+  stops qualifying, the clock restarts.
+- Cooldown: at most one new alert every 14 days.
+- Revision: snooze and dismiss apply to one model at one pinned revision
+  (`model id@revision`). A new pinned file for the same model can alert again.
+  A refreshed manifest alone cannot.
+- Snooze: "Remind Me in a Week" hides the alert for 7 days. When the snooze
+  ends, the alert returns even inside the cooldown, and it does not restart the
+  cooldown. A snooze is dropped if the candidate stops qualifying.
+- Dismiss: "Don't Suggest This Model" stops alerts for that model revision.
+- An alert that is already showing stays up across relaunches while it still
+  qualifies, even inside the cooldown.
+
+The app re-checks at launch and every 6 hours. When an alert shows, the menu
+bar icon changes. Setting the `DICTATION_RADAR_DEMO=1` environment variable or
+the `RadarDemo` default skips the hold and cooldown so you can see an alert on
+day one.
+
+`DictationRadar --radar-check <active model id> [manifest.json]` prints what the
+scorer would suggest for a given active model.
+
+## Development
+
+```sh
+./scripts/fetch-engine.sh   # once, to get vendor/TranscribeCpp.xcframework
+swift build
+swift test
+```
+
+Layout:
+
+- `Sources/DictationCore`: logic with no AppKit (state machine, insertion and
+  clipboard rules, model store, radar scorer, alert pacer, A/B timing). Unit
+  tested in `Tests/DictationCoreTests`.
+- `Sources/DictationRadar`: the menu bar app.
+- `Sources/TranscribeCpp`: the transcribe.cpp Swift wrapper, copied from the
+  transcribe.cpp repository (see `Sources/TranscribeCpp/VENDORED.md`).
+- `scripts/radar`: the leaderboard importer and its tests
+  (`python3 -m unittest discover -s scripts/radar`).
+- `data/runtime-catalog.json`: the pinned model catalog.
+- `radar/v1.json`: the generated radar manifest.
+
+When run with `swift run` instead of from the app bundle, the app reads the
+catalog, manifest and clips from the current directory, so run it from the
+repository root.
+
+## License
+
+Dictation Radar is released under the MIT License. See `LICENSE`.
+
+Third-party code and model licenses, with attribution, are in
+`THIRD_PARTY_NOTICES.md`.
