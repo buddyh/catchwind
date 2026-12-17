@@ -96,16 +96,14 @@ final class RadarService: NSObject {
         // Only suggest files this build's catalog knows exactly; others wait for an app update.
         let runnable = result.upgrades.filter { models.catalog.model(id: $0.model.id) == $0.model }
         waitingCount = result.waitingOnRuntime.count + result.upgrades.count - runnable.count
-        // The cooldown limits new alerts. One already showing stays while it still qualifies.
-        let stillValid = shown.flatMap { s in runnable.first { AlertPacer.key($0) == AlertPacer.key(s) } }
-        let fresh = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
-        let next = stillValid ?? fresh
-        if let next, stillValid == nil {
-            pacer.markShown(next, now: Date())
+        let before = pacer.state
+        let next = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
+        if let next, pacer.state.shownKey != AlertPacer.key(next) {
             NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
         }
+        if let next { pacer.markShown(next, now: Date()) }
         shown = next
-        savePacer()
+        if pacer.state != before { savePacer() }
         onChange?()
     }
 
