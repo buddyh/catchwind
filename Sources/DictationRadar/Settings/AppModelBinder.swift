@@ -1,0 +1,219 @@
+import AppKit
+import AVFoundation
+import ApplicationServices
+import DictationCore
+import ServiceManagement
+
+/// Connects an `AppModel` to the running app: fills in its actions and keeps
+/// its state current from `ModelManager`, `RadarService`, the dictation
+/// controller and system state (permissions, Launch at Login).
+///
+/// It adds to the existing `onChange` and `onTiming` callbacks instead of
+/// replacing them, so the menu keeps updating too.
+@MainActor
+final class AppModelBinder {
+    let model: AppModel
+    private let models: ModelManager
+    private let radar: RadarService
+    private let controller: DictationController
+    private var activationObserver: NSObjectProtocol?
+
+    private enum SystemSettingsURL {
+        static let microphone = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        static let accessibility = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        static let loginItems = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
+    }
+
+    init(model: AppModel, models: ModelManager, radar: RadarService, controller: DictationController) {
+        self.model = model
+        self.models = models
+        self.radar = radar
+        self.controller = controller
+        chainCallbacks()
+        bindActions()
+        // Permissions change in System Settings; re-read them when the user comes back.
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshSystemState() }
+        }
+        refreshAll()
+    }
+
+    // MARK: Updates
+
+    /// Re-read everything the Settings window shows.
+    func refreshAll() {
+        updateModels()
+        updateRadar()
+        refreshSystemState()
+    }
+
+    private func chainCallbacks() {
+        let modelsChanged = models.onChange
+        models.onChange = { [weak self] in
+            modelsChanged?()
+            self?.updateModels()
+            self?.updateRadar() // the active model changes what the radar suggests
+        }
+        let radarChanged = radar.onChange
+        radar.onChange = { [weak self] in
+            radarChanged?()
+            self?.updateRadar()
+            self?.updateModels() // a new manifest brings new WER figures
+        }
+        let timing = controller.onTiming
+        controller.onTiming = { [weak self] line in
+            timing?(line)
+            self?.model.lastTiming = line
+        }
+    }
+
+    private func updateModels() {
+        let store = models.store
+        let selection = store.selection
+        let rows = models.catalog.models.map { m -> AppModel.ModelRow in
+            AppModel.ModelRow(
+                id: m.id,
+                displayName: m.displayName,
+                detail: m.detailLine(),
+                sizeText: ByteCountFormatter.string(fromByteCount: m.bytes, countStyle: .file),
+                status: status(of: m, activeID: selection.activeID),
+                isDefault: m.id == ModelLocator.defaultModelID,
+                averageWER: radar.averageWER(forRuntimeID: m.id)
+            )
+        }
+        setIfChanged(\.models, rows)
+        let downloading = models.catalog.models.contains { models.downloadFraction(for: $0.id) != nil }
+        setIfChanged(\.canChangeModel, !models.isBusy && !models.isTesting && !downloading)
+        setIfChanged(\.previousModelName, models.revertTarget?.displayName)
+    }
+
+    private func status(of m: CatalogModel, activeID: String?) -> AppModel.ModelStatus {
+        if let fraction = models.downloadFraction(for: m.id) { return .downloading(fraction) }
+        if m.id == activeID { return models.isLoaded(m) ? .active : .activeNotLoaded }
+        return models.store.isInstalled(m) ? .installed : .notInstalled
+    }
+
+    private func updateRadar() {
+        setIfChanged(\.leaderboardVersion, radar.leaderboardVersion)
+        setIfChanged(\.radarLastChecked, radar.lastChecked)
+        setIfChanged(\.radarLastCheckOK, radar.lastRefreshOK)
+        setIfChanged(\.radarChecking, radar.checking)
+        setIfChanged(\.waitingOnRuntimeCount, radar.waitingCount)
+
+        let suggestion = radar.shown.map { c in
+            AppModel.Suggestion(
+                modelID: c.model.id,
+                displayName: c.model.displayName,
+                gain: c.gain,
+                setWins: c.setWins,
+                setCount: c.setCount,
+                sizeText: ByteCountFormatter.string(fromByteCount: c.model.bytes, countStyle: .file)
+            )
+        }
+        setIfChanged(\.suggestion, suggestion)
+
+        let dismissed = radar.dismissedKeys.map { key -> AppModel.DismissedSuggestion in
+            let id = AlertPacer.modelID(fromKey: key)
+            let name = models.catalog.model(id: id)?.displayName ?? radar.displayName(forRuntimeID: id) ?? id
+            return AppModel.DismissedSuggestion(id: key, displayName: name)
+        }
+        setIfChanged(\.dismissed, dismissed)
+    }
+
+    /// Permissions and Launch at Login. These change outside the app.
+    func refreshSystemState() {
+        let mic: AppModel.Permission = switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .granted
+        case .notDetermined: .notAsked
+        default: .denied // denied or restricted
+        }
+        setIfChanged(\.microphone, mic)
+        // Accessibility has no "not asked" state the app can read.
+        setIfChanged(\.accessibility, AXIsProcessTrusted() ? .granted : .denied)
+
+        let login = SMAppService.mainApp.status
+        setIfChanged(\.launchAtLogin, login == .enabled || login == .requiresApproval)
+        setIfChanged(\.launchAtLoginNeedsApproval, login == .requiresApproval)
+    }
+
+    /// Assign only real changes, so observing views don't redraw for nothing.
+    private func setIfChanged<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<AppModel, T>, _ value: T) {
+        if model[keyPath: keyPath] != value { model[keyPath: keyPath] = value }
+    }
+
+    // MARK: Actions
+
+    private func bindActions() {
+        model.selectModel = { [weak self] id in self?.selectModel(id) }
+        model.downloadModel = { [weak self] id in
+            guard let self, let m = self.models.catalog.model(id: id) else { return }
+            Task { await self.models.download(m) }
+        }
+        model.deleteModel = { [weak self] id in
+            guard let self, let m = self.models.catalog.model(id: id) else { return }
+            self.models.delete(m)
+        }
+        model.revertModel = { [weak self] in
+            guard let self else { return }
+            Task { await self.models.revert() }
+        }
+        model.showModelFolder = {
+            let dir = ModelLocator.modelsDirectory
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(dir)
+        }
+
+        model.checkRadarNow = { [weak self] in self?.radar.checkNow() }
+        model.trySuggestion = { [weak self] in self?.radar.tryShown() }
+        model.snoozeSuggestion = { [weak self] in self?.radar.snoozeShown() }
+        model.dismissSuggestion = { [weak self] in self?.radar.dismissShown() }
+        model.restoreDismissed = { [weak self] key in self?.radar.restore(key: key) }
+
+        model.setLaunchAtLogin = { [weak self] on in self?.setLaunchAtLogin(on) }
+        model.requestMicrophone = { [weak self] in self?.requestMicrophone() }
+        model.openMicrophoneSettings = { Self.open(SystemSettingsURL.microphone) }
+        model.openAccessibilitySettings = { Self.open(SystemSettingsURL.accessibility) }
+        model.openLoginItemsSettings = { Self.open(SystemSettingsURL.loginItems) }
+
+        model.refresh = { [weak self] in self?.refreshAll() }
+    }
+
+    private func selectModel(_ id: String) {
+        guard let m = models.catalog.model(id: id) else { return }
+        // Already active and running: nothing to do. Active but not loaded: retry.
+        if m.id == models.store.selection.activeID, models.isLoaded(m) { return }
+        Task { await models.select(m) }
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        let service = SMAppService.mainApp
+        do {
+            if on {
+                if service.status != .enabled { try service.register() }
+            } else if service.status == .enabled || service.status == .requiresApproval {
+                try service.unregister()
+            }
+        } catch {
+            controller.flash("Couldn't change Launch at Login")
+            NSLog("DictationRadar login item: %@", String(describing: error))
+        }
+        refreshSystemState()
+    }
+
+    /// Ask once; after a denial macOS won't ask again, so open System Settings.
+    private func requestMicrophone() {
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else {
+            Self.open(SystemSettingsURL.microphone)
+            return
+        }
+        AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in
+            Task { @MainActor in self?.refreshSystemState() }
+        }
+    }
+
+    private static func open(_ url: String) {
+        if let url = URL(string: url) { NSWorkspace.shared.open(url) }
+    }
+}
