@@ -108,21 +108,27 @@ public struct HotkeyTracker: Sendable {
 
     /// Handle a flagsChanged event. `isRecording` is the dictation state right
     /// now, so toggle mode stops a recording that is actually running.
-    public mutating func flagsChanged(keyCode: Int64, flags: UInt64, isRecording: Bool, now: Date) -> Action {
+    /// `isDictating` is true while recording, transcribing or inserting: a
+    /// press then can't start dictation, so it must not arm chord cancelling.
+    public mutating func flagsChanged(keyCode: Int64, flags: UInt64, isRecording: Bool,
+                                      isDictating: Bool = false, now: Date) -> Action {
         guard keyCode == choice.keyCode else { return .none }
         let down = Self.isDown(choice, flags: flags, wasDown: isKeyDown)
         guard down != isKeyDown else { return .none }
         isKeyDown = down
-        return down ? keyPressed(isRecording: isRecording, now: now) : keyReleased(now: now)
+        return down ? keyPressed(isRecording: isRecording, isDictating: isDictating, now: now) : keyReleased(now: now)
     }
 
-    private mutating func keyPressed(isRecording: Bool, now: Date) -> Action {
+    private mutating func keyPressed(isRecording: Bool, isDictating: Bool, now: Date) -> Action {
         if mode == .toggle, isRecording {
             let held = max(now.timeIntervalSince(startedAt ?? now), Self.toggleMinimumHeld)
             pressStartedDictation = false
             startedAt = nil
             return .release(heldFor: held)
         }
+        // Busy transcribing or inserting: this press does nothing, so a chord
+        // like Command-C typed now must not cancel the transcription.
+        guard !isDictating else { return .none }
         pressStartedDictation = true
         startedAt = now
         return .press

@@ -176,4 +176,13 @@ import Testing
         #expect(HotkeyTracker.isDown(.rightOption, flags: ModifierFlags.option, wasDown: false))
         #expect(!HotkeyTracker.isDown(.rightOption, flags: ModifierFlags.option, wasDown: true))
     }
+
+    @Test func pressWhileTranscribingDoesNotArmChordCancel() {
+        var t = HotkeyTracker(choice: .rightCommand, mode: .hold)
+        let down = ModifierFlags.command | ModifierFlags.rightCommandDevice
+        #expect(t.flagsChanged(keyCode: 54, flags: down, isRecording: false, isDictating: true, now: now) == .none)
+        // Command-C during transcription must not cancel it.
+        #expect(t.keyDown(keyCode: 8, isDictating: true) == (.none, false))
+        #expect(t.flagsChanged(keyCode: 54, flags: 0, isRecording: false, isDictating: true, now: now) == .none)
+    }
 }

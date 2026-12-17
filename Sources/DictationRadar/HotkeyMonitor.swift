@@ -70,6 +70,7 @@ final class HotkeyMonitor {
                 keyCode: event.getIntegerValueField(.keyboardEventKeycode),
                 flags: event.flags.rawValue,
                 isRecording: isRecording(),
+                isDictating: isDictating(),
                 now: Date()
             )
             perform(action)
