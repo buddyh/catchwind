@@ -68,7 +68,11 @@ window also opens once on first launch.
   paste, and Launch at Login. To use Fn, set the Globe key option ("Press Globe key to") to "Do Nothing"
   in System Settings > Keyboard, or macOS will also react to it.
 - **Models:** use, download, delete or revert models, with each model's size
-  and leaderboard word error rate.
+  and leaderboard word error rate. Below them, the leaderboard: every model's
+  rank, error rate, speed, release date, size and license, and whether it runs
+  in this app, has open weights, or is a cloud service.
+- **History:** your recent transcripts, with search, copy and delete. See
+  Privacy for how they are stored.
 - **Radar:** when the leaderboard was last checked, Check Now, the current
   suggestion, upgrade alerts on or off, and suggestions you dismissed.
 - **Permissions:** microphone and Accessibility status, with links to System
@@ -102,8 +106,13 @@ as a menu bar app without a Dock icon (`LSUIElement`).
 Audio and transcripts stay on your Mac. The app has no upload code, no
 analytics, and no account. Audio is recorded to memory while you hold the key,
 transcribed by the local engine, and discarded. The transcript is pasted or
-placed on your clipboard. The menu keeps only a timing line for the last
-dictation.
+placed on your clipboard.
+
+Transcript history is on by default. The app saves the newest 100 transcripts
+to `history.json` (see below), readable only by your user account, so you can
+recover text that was pasted in the wrong place. Text refused for a password
+field or secure input is never saved. Turn off Keep history in Settings >
+History, or choose Clear History, and the file is deleted at once.
 
 The app makes these network requests, and no others:
 
@@ -118,8 +127,9 @@ Building from source also fetches the engine from GitHub (`scripts/fetch-engine.
 That happens in the build, not in the running app.
 
 Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
-downloaded models and the model selection (`Models/`), and the cached radar
-manifest, its ETag and the alert state (`Radar/`).
+downloaded models and the model selection (`Models/`), the cached radar
+manifest, its ETag and the alert state (`Radar/`), and the transcript history
+(`history.json`, only while Keep history is on).
 
 ## Models
 
