@@ -41,6 +41,15 @@ class BuildManifestTests(unittest.TestCase):
         self.assertIsNone(by_id["FermionResearch/Phonon-2.5-English"]["runtime"])
         self.assertEqual(sum(1 for x in m["models"] if x["runtime"]), len(CATALOG["models"]))
 
+    def test_source_rank_survives_rank_delta_and_sorting(self):
+        config = copy.deepcopy(FIXTURE)
+        t = table(config)
+        t["data"][0][t["headers"].index("Rank")] = 12
+        t["data"][0][t["headers"].index("Rank Δ")] = "+3"
+        models = imp.build_manifest(config, CATALOG, NOW)["models"]
+        self.assertEqual(models[0]["rank"], 12)
+        self.assertCountEqual([m["rank"] for m in models], [r[0] for r in t["data"]])
+
     def test_missing_column_fails(self):
         broken = copy.deepcopy(FIXTURE)
         t = table(broken)
@@ -55,6 +64,26 @@ class BuildManifestTests(unittest.TestCase):
         t["data"][0][col] = "1.00"
         m = imp.build_manifest(broken, CATALOG, NOW)
         self.assertEqual(m["source"]["rowsValid"], 84)
+
+    def test_wer_bounds_are_inclusive(self):
+        t = table(copy.deepcopy(FIXTURE))
+        for row, value in zip(t["data"], (0, 100)):
+            for name in ("Average WER ⬇️", *imp.DATASETS):
+                row[t["headers"].index(name)] = value
+        rows = imp.parse_rows(t["headers"], t["data"])
+        self.assertEqual([row["averageWER"] for row in rows[:2]], [0, 100])
+
+    def test_invalid_wer_counts_toward_bad_row_budget(self):
+        for column in ("Average WER ⬇️", "AMI-Cleaned"):
+            with self.subTest(column=column), self.assertLogs("radar", level="WARNING"):
+                t = table(copy.deepcopy(FIXTURE))
+                index = t["headers"].index(column)
+                for row, value in zip(t["data"], ("NaN", "inf", "-inf", -0.01, 100.01)):
+                    row[index] = value
+                with self.assertRaisesRegex(imp.ValidationError, "5 of 85"):
+                    imp.parse_rows(t["headers"], t["data"])
+        self.assertIsNone(imp.to_float(10**500))
+        self.assertIsNone(imp.to_float("inf"))
 
     def test_many_bad_rows_fail(self):
         broken = copy.deepcopy(FIXTURE)
@@ -73,6 +102,15 @@ class BuildManifestTests(unittest.TestCase):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_open_weights_badge_overrides_url_without_hub_lookup(self):
+        fetch = Mock(return_value={})
+        models = imp.build_manifest(FIXTURE, CATALOG, NOW, fetcher=fetch)["models"]
+        open_urls = [m for m in models if "://" in m["leaderboardId"] and m["kind"] == "open"]
+        self.assertCountEqual([m["rank"] for m in open_urls], [47, 50, 66, 79])
+        self.assertTrue(all("github.com" in m["leaderboardId"] for m in open_urls))
+        self.assertFalse(any("://" in call.args[0] for call in fetch.call_args_list))
+        self.assertEqual(imp.model_kind(open_urls[0]["leaderboardId"], "no badge"), "api")
+
     def test_only_fetches_distinct_repositories(self):
         models = [{"leaderboardId": name} for name in ("org/model", "https://otter.ai/", "org/model")]
         fetch = Mock(return_value={
@@ -120,6 +158,16 @@ class MetadataTests(unittest.TestCase):
                 self.assertIsNone(by_id[name][field])
         self.assertEqual(by_id["CohereLabs/cohere-transcribe-2.0-nano"]["license"], "apache-2.0")
 
+    def test_failed_lookup_only_reuses_safe_metadata_by_repository(self):
+        models = [{"leaderboardId": "org/new"}, {"leaderboardId": "org/known", "rank": 2}]
+        previous = {"models": [{"leaderboardId": "org/known", "rank": 1,
+                                "license": "bad\ud800", "parameters": 42, "released": "2025-12-01"}]}
+        with self.assertLogs("radar", level="WARNING"):
+            imp.enrich_models(models, Mock(side_effect=TimeoutError), previous)
+        self.assertIsNone(models[0]["parameters"])
+        self.assertEqual(models[1], {"leaderboardId": "org/known", "rank": 2, "kind": "open",
+                                     "license": None, "parameters": 42, "released": "2025-12-01"})
+
     def test_exhausted_budget_skips_requests(self):
         fetch = Mock()
         with patch.object(imp, "METADATA_BUDGET", 0), self.assertLogs("radar", level="WARNING"):
@@ -127,10 +175,30 @@ class MetadataTests(unittest.TestCase):
         fetch.assert_not_called()
 
     def test_invalid_fields_cannot_break_swift_decoding(self):
-        for total in (True, -1, 2**63, "1200", 1.5):
-            result = imp.model_metadata({"createdAt": "bad date", "safetensors": {"total": total}})
+        for total in (True, 0, -1, 10**14, 2**63, "1200", 1.5):
+            with self.assertLogs("radar", level="WARNING") as logs:
+                result = imp.model_metadata({"createdAt": "2025-02-29", "safetensors": {"total": total}})
+            self.assertIn("parameters", " ".join(logs.output))
+            self.assertIn("released", " ".join(logs.output))
             self.assertIsNone(result["released"])
             self.assertIsNone(result["parameters"])
+
+    def test_invalid_license_cannot_break_utf8_output(self):
+        for value in ("mit\ud800", "x" * 129, "cc\nby", "mit\x00", ["mit"]):
+            with self.subTest(value=value), self.assertLogs("radar", level="WARNING") as logs:
+                models = [{"leaderboardId": "org/model"}]
+                imp.enrich_models(models, Mock(return_value={
+                    "cardData": {"license": value}, "createdAt": "2024-02-29",
+                    "safetensors": {"total": 123},
+                }))
+                self.assertIn("invalid license for org/model", " ".join(logs.output))
+                with tempfile.TemporaryDirectory() as d:
+                    out = Path(d) / "manifest.json"
+                    imp.write_atomic(out, {"models": models})
+                    row = json.loads(out.read_bytes())["models"][0]
+                self.assertIsNone(row["license"])
+                self.assertEqual(row["released"], "2024-02-29")
+                self.assertEqual(row["parameters"], 123)
 
 
 class MainTests(unittest.TestCase):
@@ -157,6 +225,33 @@ class MainTests(unittest.TestCase):
             first = out.read_text()
             self.assertEqual(self.run_main(FIXTURE, out), 0)
             self.assertEqual(out.read_text(), first)
+
+    def test_lookup_outage_then_recovery_preserves_published_file(self):
+        target = "openai/whisper-large-v3"
+        offline = False
+
+        def fetch(model_id, timeout):
+            if model_id != target:
+                return {"cardData": {"license": "mit"}}
+            if offline:
+                raise TimeoutError("timed out")
+            return {"createdAt": "2025-08-04", "cardData": {"license": "Apache-2.0"},
+                    "safetensors": {"total": 123}}
+
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "published.json"
+            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            original = out.read_bytes()
+            with patch.object(imp, "write_atomic") as write:
+                offline = True
+                with self.assertLogs("radar", level="WARNING") as logs:
+                    self.assertEqual(imp.main(args, fetcher=fetch), 0)
+                self.assertIn(target, " ".join(logs.output))
+                offline = False
+                self.assertEqual(imp.main(args, fetcher=fetch), 0)
+                write.assert_not_called()
+            self.assertEqual(out.read_bytes(), original)
 
     def test_unchanged_metadata_ignores_downloads_and_timestamp(self):
         with tempfile.TemporaryDirectory() as d:
