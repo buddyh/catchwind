@@ -37,7 +37,8 @@ extension AppModelBinder {
             .map(\.element)
 
         return best.enumerated().map { index, entry in
-            let (name, maker) = nameAndMaker(for: entry.leaderboardId)
+            let (name, maker) = entry.name.flatMap(nameAndMaker(fromBoardName:))
+                ?? nameAndMaker(for: entry.leaderboardId)
             return AppModel.LeaderboardRow(
                 id: "\(index)|\(entry.leaderboardId)",
                 name: name,
@@ -77,6 +78,15 @@ extension AppModelBinder {
 
     private static func isURL(_ id: String) -> Bool {
         id.hasPrefix("https://") || id.hasPrefix("http://")
+    }
+
+    /// The leaderboard's own label: "speechmatics/melia-1" gives
+    /// ("melia-1", "speechmatics"). A note in parentheses stays with the name.
+    static func nameAndMaker(fromBoardName label: String) -> (name: String, maker: String?)? {
+        let trimmed = label.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        let parts = trimmed.split(separator: "/", maxSplits: 1).map(String.init)
+        return parts.count == 2 && !parts[0].contains(" ") ? (parts[1], parts[0]) : (trimmed, nil)
     }
 
     /// "nvidia/parakeet-tdt-0.6b-v3" gives ("parakeet-tdt-0.6b-v3", "nvidia").
