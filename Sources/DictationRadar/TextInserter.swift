@@ -17,6 +17,11 @@ final class TextInserter {
         case pasted
         case leftOnClipboard(String)
         case refused(String)
+
+        var isRefused: Bool {
+            if case .refused = self { return true }
+            return false
+        }
     }
 
     /// Delay before restoring the clipboard, so the target app has read the paste.

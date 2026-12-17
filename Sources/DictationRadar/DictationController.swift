@@ -141,13 +141,16 @@ final class DictationController {
 
         case let .insert(session, text):
             pill.hide()
-            if let measure = lastMeasure, measure.session == session {
-                lastMeasure = nil
-                onTranscript?(text, measure.seconds, measure.ms)
-            }
+            let measure = lastMeasure?.session == session ? lastMeasure : nil
+            lastMeasure = nil
             let start = focusAtKeyDown
             Task {
                 let outcome = await inserter.insert(text, startedIn: start)
+                // Text refused for a password field or secure input is never
+                // kept anywhere, including the history.
+                if outcome.isRefused == false, let measure {
+                    onTranscript?(text, measure.seconds, measure.ms)
+                }
                 switch outcome {
                 case .pasted: break
                 case let .leftOnClipboard(reason): pill.flash(reason)
