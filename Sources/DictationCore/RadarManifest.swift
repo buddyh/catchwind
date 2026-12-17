@@ -29,6 +29,9 @@ public struct RadarManifest: Codable, Equatable, Sendable {
 
         /// "open" for a model with public weights on Hugging Face, "api" for a
         /// hosted service that can only be used over the network.
+        /// The name the leaderboard shows, e.g. "speechmatics/melia-1". Several
+        /// rows can share one link, so this tells them apart.
+        public var name: String?
         public var kind: String?
         /// When the model was first published, as "YYYY-MM-DD".
         public var released: String?
