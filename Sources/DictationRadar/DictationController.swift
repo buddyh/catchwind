@@ -65,6 +65,7 @@ final class DictationController {
         case .startRecording:
             guard engine.loadedPath != nil else {
                 machine.handle(.cancel)
+                onStateChange?(machine.state)
                 pill.flash("No model loaded")
                 return
             }
