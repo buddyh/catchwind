@@ -1,0 +1,99 @@
+import AppKit
+import AVFoundation
+import DictationCore
+
+/// Connects the hotkey, microphone, engine, pill and inserter through one state machine.
+@MainActor
+final class DictationController {
+    private var machine = DictationStateMachine()
+    private let hotkey = HotkeyMonitor()
+    private let recorder = AudioRecorder()
+    private let inserter = TextInserter()
+    private let pill = RecordingPill()
+    let engine: TranscriptionEngine
+
+    private var focusAtKeyDown: FocusSnapshot?
+
+    /// Called after every state change, so the menu can show what's happening.
+    var onStateChange: ((DictationStateMachine.State) -> Void)?
+    /// Called with a timing line after each transcription (for the menu and logs).
+    var onTiming: ((String) -> Void)?
+
+    init(engine: TranscriptionEngine) {
+        self.engine = engine
+        hotkey.onPress = { [weak self] in self?.send(.hotkeyDown) }
+        hotkey.onRelease = { [weak self] held in self?.send(.hotkeyUp(heldFor: held)) }
+        hotkey.onCancel = { [weak self] in self?.send(.cancel) }
+        hotkey.isDictating = { [weak self] in self?.machine.state != .idle }
+    }
+
+    @discardableResult
+    func startHotkey() -> Bool { hotkey.start() }
+
+    private func send(_ event: DictationStateMachine.Event) {
+        let effect = machine.handle(event)
+        onStateChange?(machine.state)
+        if event == .cancel { pill.hide() }
+        perform(effect)
+    }
+
+    private func perform(_ effect: DictationStateMachine.Effect) {
+        switch effect {
+        case .none:
+            break
+
+        case .startRecording:
+            guard engine.loadedPath != nil else {
+                machine.handle(.cancel)
+                pill.flash("No model loaded")
+                return
+            }
+            focusAtKeyDown = inserter.snapshotFocus()
+            do {
+                try recorder.start()
+                pill.show(.listening)
+            } catch {
+                machine.handle(.cancel)
+                onStateChange?(machine.state)
+                pill.flash("Microphone unavailable")
+            }
+
+        case .discardRecording:
+            _ = recorder.stop()
+            pill.hide()
+
+        case let .stopRecordingAndTranscribe(session):
+            let pcm = recorder.stop()
+            pill.show(.transcribing)
+            let seconds = Double(pcm.count) / 16_000
+            Task {
+                let started = ContinuousClock.now
+                do {
+                    let text = try await engine.transcribe(pcm)
+                    let ms = (ContinuousClock.now - started) / .milliseconds(1)
+                    onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
+                    send(.transcriptReady(session: session, text: text))
+                    if machine.state == .idle { pill.hide() }
+                } catch {
+                    send(.transcriptionFailed(session: session))
+                }
+            }
+
+        case let .insert(session, text):
+            pill.hide()
+            let start = focusAtKeyDown
+            Task {
+                let outcome = await inserter.insert(text, startedIn: start)
+                switch outcome {
+                case .pasted: break
+                case let .leftOnClipboard(reason): pill.flash(reason)
+                case let .refused(reason): pill.flash(reason)
+                }
+                send(.insertionFinished(session: session))
+            }
+
+        case let .showError(message):
+            pill.flash(message)
+        }
+    }
+}

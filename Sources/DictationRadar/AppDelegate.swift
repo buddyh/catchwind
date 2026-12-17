@@ -1,0 +1,111 @@
+import AppKit
+import AVFoundation
+import ApplicationServices
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem!
+    private let engine = TranscriptionEngine()
+    private var controller: DictationController!
+
+    private let statusLine = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
+    private let modelLine = NSMenuItem(title: "Model: none", action: nil, keyEquivalent: "")
+    private let timingLine = NSMenuItem(title: "Last: –", action: nil, keyEquivalent: "")
+    private let accessibilityItem = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openAccessibility), keyEquivalent: "")
+    private var hotkeyRunning = false
+    private var permissionTimer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Dictation Radar")
+
+        let menu = NSMenu()
+        for item in [statusLine, modelLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
+        menu.addItem(.separator())
+        accessibilityItem.target = self
+        menu.addItem(accessibilityItem)
+        menu.addItem(withTitle: "Show Model Folder", action: #selector(openModelFolder), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Dictation Radar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem.menu = menu
+
+        controller = DictationController(engine: engine)
+        controller.onStateChange = { [weak self] state in self?.render(state) }
+        controller.onTiming = { [weak self] line in
+            self?.timingLine.title = "Last: \(line)"
+            NSLog("DictationRadar timing: %@", line)
+        }
+
+        requestMicrophone()
+        startHotkeyWhenTrusted()
+        Task { await loadModel() }
+    }
+
+    private func render(_ state: DictationCoreState) {
+        switch state {
+        case .idle: statusLine.title = hotkeyRunning ? "Ready: hold Right Option to dictate" : "Needs Accessibility access"
+        case .recording: statusLine.title = "Listening…"
+        case .transcribing: statusLine.title = "Transcribing…"
+        case .inserting: statusLine.title = "Inserting…"
+        }
+        let symbol = state == .idle ? "waveform" : "waveform.badge.mic"
+        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictation Radar")
+    }
+
+    private func loadModel() async {
+        guard let url = ModelLocator.activeModelURL() else {
+            modelLine.title = "Model: not installed"
+            statusLine.title = "No model. See Show Model Folder."
+            return
+        }
+        modelLine.title = "Model: loading \(url.lastPathComponent)…"
+        do {
+            try await engine.load(path: url.path)
+            modelLine.title = "Model: \(url.deletingPathExtension().lastPathComponent)"
+            render(.idle)
+        } catch {
+            modelLine.title = "Model failed to load"
+            NSLog("DictationRadar model load failed: %@", String(describing: error))
+        }
+    }
+
+    private func requestMicrophone() {
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .audio) { _ in }
+        }
+    }
+
+    /// The event tap needs Accessibility. Prompt once, then poll until it's granted.
+    private func startHotkeyWhenTrusted() {
+        let prompt = "AXTrustedCheckOptionPrompt" // kAXTrustedCheckOptionPrompt, not concurrency-safe to read in Swift 6
+        if AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary), controller.startHotkey() {
+            hotkeyGranted()
+            return
+        }
+        render(.idle)
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, AXIsProcessTrusted(), self.controller.startHotkey() else { return }
+                self.hotkeyGranted()
+            }
+        }
+    }
+
+    private func hotkeyGranted() {
+        permissionTimer?.invalidate()
+        permissionTimer = nil
+        hotkeyRunning = true
+        accessibilityItem.isHidden = true
+        render(.idle)
+    }
+
+    @objc private func openAccessibility() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
+    @objc private func openModelFolder() {
+        let dir = ModelLocator.modelsDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(dir)
+    }
+}
