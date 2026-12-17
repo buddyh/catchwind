@@ -152,12 +152,15 @@ public final class ModelStore: @unchecked Sendable {
     /// It is hashed and only recorded if it matches.
     public func adoptExisting(_ model: CatalogModel) throws {
         let url = fileURL(for: model)
+        // Fingerprint first: if the file changes while it is hashed, don't record it.
+        let before = VerifiedFile.current(at: url, sha256: model.sha256)
         try Self.verify(url, against: model)
-        try record(model)
+        try record(model, expected: before)
     }
 
-    private func record(_ model: CatalogModel) throws {
-        guard let fingerprint = VerifiedFile.current(at: fileURL(for: model), sha256: model.sha256) else {
+    private func record(_ model: CatalogModel, expected: VerifiedFile? = nil) throws {
+        guard let fingerprint = VerifiedFile.current(at: fileURL(for: model), sha256: model.sha256),
+              expected == nil || expected == fingerprint else {
             throw ModelStoreError.notInstalled(model.id)
         }
         try update { $0.verified[model.id] = fingerprint }
