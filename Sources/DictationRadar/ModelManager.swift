@@ -73,10 +73,7 @@ final class ModelManager: NSObject {
                 downloading[model.id] = 0
                 onChange?()
                 try await store.install(model) { [weak self] fraction in
-                    Task { @MainActor in
-                        self?.downloading[model.id] = fraction
-                        self?.onChange?()
-                    }
+                    Task { @MainActor in self?.downloadProgress(model.id, fraction) }
                 }
                 downloading[model.id] = nil
             }
@@ -113,6 +110,13 @@ final class ModelManager: NSObject {
             try? store.restoreSelection(activeID: before.activeID, previousID: before.previousID)
             throw error
         }
+    }
+
+    /// Redraw only when the whole percent changes, and never after the download ended.
+    private func downloadProgress(_ id: String, _ fraction: Double) {
+        guard let old = downloading[id], Int(fraction * 100) != Int(old * 100) else { return }
+        downloading[id] = fraction
+        onChange?()
     }
 
     // MARK: Menu
