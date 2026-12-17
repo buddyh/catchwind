@@ -48,6 +48,9 @@ struct RadarPane: View {
             }
         }
         .settingsForm()
+        // Leaving the pane ends a voice recording, so the mic never stays on unseen. This sits on the
+        // Form, not the Section: a Section's rows disappear whenever they scroll out of view.
+        .onDisappear { if model.voiceRecordingPrompt != nil { model.stopVoiceRecording() } }
     }
 }
 
@@ -281,7 +284,5 @@ private struct VoiceSection: View {
         } footer: {
             FormFooter("Read these once. Download and Test then runs both models on your recordings and counts each one's word errors. The recordings stay in a private folder on this Mac and are never uploaded.")
         }
-        // Leaving the pane or closing the window ends a recording, so the mic never stays on unseen.
-        .onDisappear { if model.voiceRecordingPrompt != nil { model.stopVoiceRecording() } }
     }
 }
