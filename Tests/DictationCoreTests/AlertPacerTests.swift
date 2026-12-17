@@ -32,15 +32,18 @@ import Testing
         #expect(p.candidateToShow(from: [c], now: t0 + 98 * hour) == c)
     }
 
-    @Test func fourteenDayCap() throws {
+    @Test func fourteenDayCapBlocksOtherNewAlerts() throws {
         var p = AlertPacer()
         let c = try nano()
-        _ = p.candidateToShow(from: [c], now: t0)
-        let next = p.candidateToShow(from: [c], now: t0 + 2 * day)
+        let other = try nano(revision: "f00dbab") // a different candidate key
+        _ = p.candidateToShow(from: [c, other], now: t0)
+        let next = p.candidateToShow(from: [c, other], now: t0 + 2 * day)
         let shown = try #require(next)
+        #expect(shown == c)
         p.markShown(shown, now: t0 + 2 * day)
-        #expect(p.candidateToShow(from: [c], now: t0 + 15 * day) == nil)
-        #expect(p.candidateToShow(from: [c], now: t0 + 16 * day) == c)
+        p.dismiss(c)
+        #expect(p.candidateToShow(from: [c, other], now: t0 + 15 * day) == nil)
+        #expect(p.candidateToShow(from: [c, other], now: t0 + 16 * day) == other)
     }
 
     @Test func snoozeExpires() throws {
@@ -77,6 +80,45 @@ import Testing
         let c = try nano()
         p.dismiss(c)
         #expect(p.candidateToShow(from: [c], now: t0, demo: true) == nil)
+    }
+
+    @Test func shownAlertSurvivesRelaunchInsideCooldown() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        _ = p.candidateToShow(from: [c], now: t0)
+        let next = p.candidateToShow(from: [c], now: t0 + 2 * day)
+        let shown = try #require(next)
+        p.markShown(shown, now: t0 + 2 * day)
+        // Relaunch: only the saved state survives.
+        let saved = try JSONEncoder().encode(p.state)
+        var relaunched = AlertPacer(state: try JSONDecoder().decode(AlertPacer.State.self, from: saved))
+        #expect(relaunched.candidateToShow(from: [c], now: t0 + 3 * day) == c)
+    }
+
+    @Test func shownAlertClearsWhenNoLongerQualifying() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        p.markShown(c, now: t0)
+        #expect(p.candidateToShow(from: [], now: t0 + day) == nil)
+        #expect(p.state.shownKey == nil)
+    }
+
+    @Test func expiredSnoozeComesBackInsideCooldown() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        _ = p.candidateToShow(from: [c], now: t0)
+        p.markShown(c, now: t0 + 2 * day)
+        p.snooze(c, until: t0 + 9 * day)
+        #expect(p.candidateToShow(from: [c], now: t0 + 8 * day) == nil)
+        // Day 9 is still inside the 14-day cooldown from day 2, but the user asked for a reminder.
+        #expect(p.candidateToShow(from: [c], now: t0 + 9 * day + 1) == c)
+    }
+
+    @Test func oldStateFileWithoutNewFieldsDecodes() throws {
+        let json = #"{"firstSeen":{},"snoozedUntil":{},"dismissed":["x@1"]}"#
+        let s = try JSONDecoder().decode(AlertPacer.State.self, from: Data(json.utf8))
+        #expect(s.dismissed == ["x@1"])
+        #expect(s.shownKey == nil)
     }
 
     @Test func stateRoundTripsThroughJSON() throws {
