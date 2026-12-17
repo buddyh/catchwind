@@ -62,14 +62,15 @@ final class ModelManager: NSObject {
     /// On launch: verify any file copied in by hand, pick a default if nothing
     /// is active yet, then load the active model.
     func loadActiveAtLaunch() async {
+        // Hold the busy flag so a switch or delete can't run while launch
+        // verifies and loads, and launch can't load over a newer choice.
+        busy = true
+        defer { busy = false; onChange?() }
         if store.selection.activeID == nil, let fallback = catalog.model(id: ModelLocator.defaultModelID) {
             await reverifyIfNeeded(fallback)
             if store.isInstalled(fallback) { try? store.activate(fallback) }
         }
-        guard let model = activeModel else {
-            onChange?()
-            return
-        }
+        guard let model = activeModel else { return }
         await reverifyIfNeeded(model)
         if store.isInstalled(model) {
             do {
@@ -78,7 +79,6 @@ final class ModelManager: NSObject {
                 onMessage?("\(model.displayName) failed to load")
             }
         }
-        onChange?()
     }
 
     /// Hash a file that exists but isn't verified (copied in, or changed since install).
