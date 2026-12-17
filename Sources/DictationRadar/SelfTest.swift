@@ -1,4 +1,5 @@
 import AVFoundation
+import DictationCore
 import Foundation
 
 /// `DictationRadar --selftest <model.gguf> <clip.wav> [runs]` loads a model,
@@ -31,6 +32,30 @@ enum SelfTest {
             return 0
         } catch {
             print("selftest failed: \(error)")
+            return 1
+        }
+    }
+
+    /// `DictationRadar --install-model <id> [directory]` downloads, verifies and
+    /// installs one catalog model with the same store the app uses.
+    static func installModel(arguments: [String]) async -> Int32 {
+        guard let id = arguments.first, let catalog = ModelLocator.loadCatalog(), let model = catalog.model(id: id) else {
+            print("usage: DictationRadar --install-model <catalog id> [directory]")
+            return 2
+        }
+        let dir = arguments.count > 1 ? URL(fileURLWithPath: arguments[1]) : ModelLocator.modelsDirectory
+        let store = ModelStore(directory: dir, downloader: URLSessionDownloader())
+        let started = ContinuousClock.now
+        do {
+            try await store.install(model) { fraction in
+                let pct = Int(fraction * 100)
+                if pct % 10 == 0 { FileHandle.standardError.write(Data("\r\(pct)%".utf8)) }
+            }
+            let s = (ContinuousClock.now - started) / .seconds(1)
+            print("\ninstalled \(model.id) in \(String(format: "%.0f", s)) s, verified=\(store.isInstalled(model))")
+            return 0
+        } catch {
+            print("\ninstall failed: \(error)")
             return 1
         }
     }

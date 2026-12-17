@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let engine = TranscriptionEngine()
     private var controller: DictationController!
+    private var models: ModelManager?
+    private let modelsItem = NSMenuItem(title: "Models", action: nil, keyEquivalent: "")
 
     private let statusLine = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
     private let modelLine = NSMenuItem(title: "Model: none", action: nil, keyEquivalent: "")
@@ -22,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         for item in [statusLine, modelLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
         menu.addItem(.separator())
+        menu.addItem(modelsItem)
         accessibilityItem.target = self
         menu.addItem(accessibilityItem)
         menu.addItem(withTitle: "Show Model Folder", action: #selector(openModelFolder), keyEquivalent: "").target = self
@@ -38,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         requestMicrophone()
         startHotkeyWhenTrusted()
-        Task { await loadModel() }
+        setUpModels()
     }
 
     private func render(_ state: DictationCoreState) {
@@ -52,20 +55,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictation Radar")
     }
 
-    private func loadModel() async {
-        guard let url = ModelLocator.activeModelURL() else {
-            modelLine.title = "Model: not installed"
-            statusLine.title = "No model. See Show Model Folder."
+    private func setUpModels() {
+        guard let catalog = ModelLocator.loadCatalog() else {
+            modelLine.title = "Model catalog missing"
             return
         }
-        modelLine.title = "Model: loading \(url.lastPathComponent)…"
-        do {
-            try await engine.load(path: url.path)
-            modelLine.title = "Model: \(url.deletingPathExtension().lastPathComponent)"
-            render(.idle)
-        } catch {
-            modelLine.title = "Model failed to load"
-            NSLog("DictationRadar model load failed: %@", String(describing: error))
+        let manager = ModelManager(catalog: catalog, engine: engine)
+        manager.onChange = { [weak self] in self?.renderModels() }
+        manager.onMessage = { [weak self] message in self?.controller.flash(message) }
+        models = manager
+        modelLine.title = "Model: loading…"
+        Task { await manager.loadActiveAtLaunch() }
+    }
+
+    private func renderModels() {
+        guard let models else { return }
+        modelsItem.submenu = models.buildMenu()
+        if let active = models.activeModel, engine.loadedPath != nil {
+            modelLine.title = "Model: \(active.displayName)"
+        } else {
+            modelLine.title = "Model: not installed. Pick one under Models."
         }
     }
 

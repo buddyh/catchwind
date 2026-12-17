@@ -5,6 +5,10 @@ if args.count > 1, args[1] == "--selftest" {
     let code = await SelfTest.run(arguments: Array(args.dropFirst(2)))
     exit(code)
 }
+if args.count > 1, args[1] == "--install-model" {
+    let code = await SelfTest.installModel(arguments: Array(args.dropFirst(2)))
+    exit(code)
+}
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
