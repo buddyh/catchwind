@@ -65,7 +65,13 @@ final class RecordingPill {
     }
 
     /// Feed the loudness of the latest block of audio to the level bars.
-    func setLevel(rms: Float) { levels.push(rms: rms) }
+    /// Readings that arrive after listening ended are dropped.
+    func setLevel(rms: Float) {
+        guard isListening else { return }
+        levels.push(rms: rms)
+    }
+
+    private var isListening = false
 
     func show(_ mode: Mode) {
         hideTask?.cancel()
@@ -87,11 +93,13 @@ final class RecordingPill {
     func hide() {
         hideTask?.cancel()
         panel.orderOut(nil)
+        isListening = false
         // Drop the content so the animations stop while the pill is hidden.
         hosting.rootView = PillView(content: nil, levels: levels)
     }
 
     private func present(_ content: PillView.Content) {
+        isListening = content == .listening
         hosting.rootView = PillView(content: content, levels: levels)
         let size = hosting.fittingSize
         panel.setContentSize(size)
