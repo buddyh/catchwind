@@ -225,14 +225,40 @@ private func tempDir() -> URL {
         #expect(throws: ModelStoreError.nothingToRevert) { try store.revert() }
     }
 
-    @Test func removeDeletesAnUnverifiedFile() throws {
+    @Test func removeRefusesAnUnverifiedFile() throws {
         let dir = tempDir()
         let a = model("a", payload: good)
         let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
         try good.write(to: store.fileURL(for: a))
         #expect(store.hasUnverifiedFile(a))
-        try store.remove(a)
-        #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: a).path))
+        #expect(throws: ModelStoreError.changedOnDisk("a")) { try store.remove(a) }
+        #expect(FileManager.default.fileExists(atPath: store.fileURL(for: a).path))
+    }
+
+    @Test func removeRefusesAFolderSwappedInForTheModel() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        let url = store.fileURL(for: a)
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        let keep = url.appendingPathComponent("unrelated.txt")
+        try Data("keep me".utf8).write(to: keep)
+        #expect(throws: ModelStoreError.changedOnDisk("a")) { try store.remove(a) }
+        #expect(FileManager.default.fileExists(atPath: keep.path))
+    }
+
+    @Test func removeRefusesAFileReplacedSinceVerification() async throws {
+        let dir = tempDir()
+        let a = model("a", payload: good)
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        try await store.install(a)
+        let url = store.fileURL(for: a)
+        try FileManager.default.removeItem(at: url)
+        try Data("someone else's file".utf8).write(to: url)
+        #expect(throws: ModelStoreError.changedOnDisk("a")) { try store.remove(a) }
+        #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test func removeOfMissingModelIsHarmless() throws {

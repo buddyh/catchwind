@@ -13,6 +13,7 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
     case notInstalled(String)
     case nothingToRevert
     case isActive(String)
+    case changedOnDisk(String)
 
     public var errorDescription: String? {
         switch self {
@@ -21,6 +22,7 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
         case let .notInstalled(id): "\(id) is not installed."
         case .nothingToRevert: "There is no previous model to go back to."
         case let .isActive(id): "\(id) is the active model. Switch to another model before deleting it."
+        case let .changedOnDisk(id): "The file for \(id) changed since it was checked, so it was not deleted. Use Show in Finder to remove it."
         }
     }
 }
@@ -157,7 +159,15 @@ public final class ModelStore: @unchecked Sendable {
         try update { s in
             guard s.activeID != model.id else { throw ModelStoreError.isActive(model.id) }
             let url = fileURL(for: model)
-            if FileManager.default.fileExists(atPath: url.path) {
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
+                // Only delete the exact file that was verified: never a folder
+                // or a file that was swapped in since.
+                guard !isDirectory.boolValue,
+                      let recorded = s.verified[model.id],
+                      VerifiedFile.current(at: url, sha256: model.sha256) == recorded else {
+                    throw ModelStoreError.changedOnDisk(model.id)
+                }
                 try FileManager.default.removeItem(at: url)
             }
             s.verified[model.id] = nil
