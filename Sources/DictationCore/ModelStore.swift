@@ -12,6 +12,7 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
     case sizeMismatch(expected: Int64, actual: Int64)
     case notInstalled(String)
     case nothingToRevert
+    case isActive(String)
 
     public var errorDescription: String? {
         switch self {
@@ -19,6 +20,7 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
         case .sizeMismatch: "The download was the wrong size. Nothing was installed."
         case let .notInstalled(id): "\(id) is not installed."
         case .nothingToRevert: "There is no previous model to go back to."
+        case let .isActive(id): "\(id) is the active model. Switch to another model before deleting it."
         }
     }
 }
@@ -145,6 +147,21 @@ public final class ModelStore: @unchecked Sendable {
         try update { s in
             s.activeID = activeID
             s.previousID = previousID
+        }
+    }
+
+    /// Delete a model's file and forget its verified record, as one step under
+    /// the selection lock. The active model can't be removed. If it was the
+    /// previous model, there is nothing left to revert to.
+    public func remove(_ model: CatalogModel) throws {
+        try update { s in
+            guard s.activeID != model.id else { throw ModelStoreError.isActive(model.id) }
+            let url = fileURL(for: model)
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
+            s.verified[model.id] = nil
+            if s.previousID == model.id { s.previousID = nil }
         }
     }
 
