@@ -9,6 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let engine = TranscriptionEngine()
     private var controller: DictationController!
     private var models: ModelManager?
+    private var radar: RadarService?
+    private let radarLine = NSMenuItem(title: "Radar: starting…", action: nil, keyEquivalent: "")
+    private var alertItem: NSMenuItem?
     private let modelsItem = NSMenuItem(title: "Models", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
 
@@ -24,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Dictation Radar")
 
         let menu = NSMenu()
-        for item in [statusLine, modelLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
+        for item in [statusLine, modelLine, radarLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
         menu.addItem(.separator())
         menu.addItem(modelsItem)
         accessibilityItem.target = self
@@ -49,15 +52,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setUpModels()
     }
 
+    private var lastState: DictationCoreState = .idle
+
     private func render(_ state: DictationCoreState) {
+        lastState = state
         switch state {
         case .idle: statusLine.title = hotkeyRunning ? "Ready: hold Right Option to dictate" : "Needs Accessibility access"
         case .recording: statusLine.title = "Listening…"
         case .transcribing: statusLine.title = "Transcribing…"
         case .inserting: statusLine.title = "Inserting…"
         }
-        let symbol = state == .idle ? "waveform" : "waveform.badge.mic"
+        let symbol: String
+        if state != .idle {
+            symbol = "waveform.badge.mic"
+        } else if radar?.shown != nil {
+            symbol = "waveform.badge.plus" // an upgrade is waiting in the menu
+        } else {
+            symbol = "waveform"
+        }
         statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictation Radar")
+            ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Dictation Radar")
     }
 
     private func setUpModels() {
@@ -66,11 +80,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let manager = ModelManager(catalog: catalog, engine: engine)
-        manager.onChange = { [weak self] in self?.renderModels() }
+        manager.onChange = { [weak self] in
+            self?.renderModels()
+            self?.radar?.evaluate()
+        }
         manager.onMessage = { [weak self] message in self?.controller.flash(message) }
         models = manager
         modelLine.title = "Model: loading…"
-        Task { await manager.loadActiveAtLaunch() }
+
+        let radar = RadarService(models: manager)
+        radar.onChange = { [weak self] in self?.renderRadar() }
+        radar.onTry = { candidate in Task { await manager.select(candidate.model) } }
+        self.radar = radar
+        Task {
+            await manager.loadActiveAtLaunch()
+            radar.start()
+        }
+    }
+
+    private func renderRadar() {
+        guard let radar, let menu = statusItem.menu else { return }
+        radarLine.title = radar.statusLine
+        if let old = alertItem { menu.removeItem(old) }
+        alertItem = radar.alertItem()
+        if let item = alertItem {
+            menu.insertItem(item, at: 0)
+        }
+        render(lastState)
     }
 
     private func renderModels() {
