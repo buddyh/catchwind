@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(loginItem)
         renderLoginItem()
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Quit Dictation Radar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         statusItem.menu = menu
@@ -129,6 +130,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             await manager.loadActiveAtLaunch()
             radar.start()
         }
+    }
+
+    // MARK: Settings window
+
+    @objc private func openSettings() {
+        binder?.refreshAll()
+        SettingsWindowController.shared.show(model: appModel)
     }
 
     private func renderRadar() {
