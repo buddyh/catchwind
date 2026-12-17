@@ -24,5 +24,9 @@ let package = Package(
             ]
         ),
 
+        // Pure logic with no AppKit: state machine, insertion and clipboard rules,
+        // and later the benchmark radar. Everything here is unit tested.
+        .target(name: "DictationCore"),
+
     ]
 )
