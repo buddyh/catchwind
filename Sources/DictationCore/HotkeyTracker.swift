@@ -10,6 +10,9 @@ public enum ModifierFlags {
     public static let rightCommandDevice: UInt64 = 0x0000_0010 // NX_DEVICERCMDKEYMASK
     public static let rightOptionDevice: UInt64 = 0x0000_0040  // NX_DEVICERALTKEYMASK
     public static let rightControlDevice: UInt64 = 0x0000_2000 // NX_DEVICERCTLKEYMASK
+    public static let leftControlDevice: UInt64 = 0x0000_0001  // NX_DEVICELCTLKEYMASK
+    public static let leftCommandDevice: UInt64 = 0x0000_0008  // NX_DEVICELCMDKEYMASK
+    public static let leftOptionDevice: UInt64 = 0x0000_0020   // NX_DEVICELALTKEYMASK
 }
 
 extension HotkeyChoice {
@@ -29,6 +32,16 @@ extension HotkeyChoice {
         case .rightOption: ModifierFlags.rightOptionDevice
         case .rightCommand: ModifierFlags.rightCommandDevice
         case .rightControl: ModifierFlags.rightControlDevice
+        case .fn: nil
+        }
+    }
+
+    /// The flag set only for the left-hand twin of this key.
+    var twinDeviceFlag: UInt64? {
+        switch self {
+        case .rightOption: ModifierFlags.leftOptionDevice
+        case .rightCommand: ModifierFlags.leftCommandDevice
+        case .rightControl: ModifierFlags.leftControlDevice
         case .fn: nil
         }
     }
@@ -81,14 +94,15 @@ public struct HotkeyTracker: Sendable {
 
     /// Is the hotkey down after this flagsChanged event for its own key code?
     ///
-    /// The generic flag clear means up. The device flag set means down. When
-    /// the generic flag is set but the device flag isn't, the other side's key
-    /// is held (or the keyboard doesn't report device flags): each event for
-    /// our key code flips our key, so flip the tracked state.
+    /// The generic flag clear means up. Our device flag set means down. When
+    /// only the left-hand twin's device flag is set, the keyboard does report
+    /// device flags and our key is up. Only when no device flag is set at all
+    /// (a keyboard that doesn't report them) does each event flip our key.
     public static func isDown(_ choice: HotkeyChoice, flags: UInt64, wasDown: Bool) -> Bool {
         guard flags & choice.genericFlag != 0 else { return false }
         guard let device = choice.deviceFlag else { return true }
         if flags & device != 0 { return true }
+        if let twin = choice.twinDeviceFlag, flags & twin != 0 { return false }
         return !wasDown
     }
 

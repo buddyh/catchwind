@@ -151,3 +151,29 @@ import Testing
         #expect(t.flagsChanged(keyCode: 62, flags: ctl, isRecording: false, now: t0 + 2) == .press)
     }
 }
+
+@Suite struct HotkeyTrackerReviewFixTests {
+    let now = Date(timeIntervalSince1970: 1_000)
+
+    @Test func releaseWithLeftTwinHeldAfterReconfigureIsNotAPress() {
+        var t = HotkeyTracker(choice: .rightOption, mode: .toggle)
+        t.configure(choice: .rightOption, mode: .hold) // forgets that the key was down
+        // Right Option released, Left Option still held: the keyboard reports the left device bit.
+        let flags = ModifierFlags.option | ModifierFlags.leftOptionDevice
+        #expect(t.flagsChanged(keyCode: 61, flags: flags, isRecording: false, now: now) == .none)
+        #expect(!t.isKeyDown)
+    }
+
+    @Test func leftTwinDeviceFlagMeansOurKeyIsUp() {
+        for choice in [HotkeyChoice.rightOption, .rightCommand, .rightControl] {
+            let flags = choice.genericFlag | choice.twinDeviceFlag!
+            #expect(!HotkeyTracker.isDown(choice, flags: flags, wasDown: false))
+            #expect(!HotkeyTracker.isDown(choice, flags: flags, wasDown: true))
+        }
+    }
+
+    @Test func noDeviceFlagsStillFlips() {
+        #expect(HotkeyTracker.isDown(.rightOption, flags: ModifierFlags.option, wasDown: false))
+        #expect(!HotkeyTracker.isDown(.rightOption, flags: ModifierFlags.option, wasDown: true))
+    }
+}
