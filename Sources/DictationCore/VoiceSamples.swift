@@ -2,15 +2,16 @@ import Foundation
 
 /// The sentences the user reads aloud. The text is the reference the
 /// transcripts are scored against, so it avoids numbers and contractions,
-/// which models may write in more than one correct way.
+/// which models may write in more than one correct way. It does include
+/// names and product words, the part of real dictation that models get wrong.
 public enum VoicePrompts {
     public static let sentences: [String] = [
-        "Please send the quarterly report to the whole team before the meeting on Thursday afternoon.",
-        "I think we should move the launch back a week so the documentation has time to catch up.",
-        "Remind me to call the brewery about the delivery schedule and the missing invoice.",
-        "Can you check whether the build passed, and if it did, merge the branch into main?",
-        "The new model runs entirely on this laptop, so nothing I say ever leaves the machine.",
-        "Honestly, the coffee in this office is better than anything I have found downtown.",
+        "Please send the quarterly report to the whole team before Thursday afternoon.",
+        "Can you check whether the build passed on GitHub, and if it did, merge the branch into main?",
+        "The Postgres migration failed again, so roll back the schema and page whoever is on call.",
+        "Remind me to ask Priya about the Kubernetes cluster and the missing invoice from Datadog.",
+        "I think we should push the launch back a week so the documentation has time to catch up.",
+        "Honestly, the espresso at that little cafe on Fremont Street beats anything downtown.",
     ]
 }
 
