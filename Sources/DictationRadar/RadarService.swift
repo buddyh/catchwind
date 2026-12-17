@@ -12,6 +12,7 @@ final class RadarService: NSObject {
     private var pacer: AlertPacer
     private var manifest: RadarManifest?
     private var lastChecked: Date?
+    private var lastRefreshOK = false
     private var timer: Timer?
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
@@ -64,7 +65,7 @@ final class RadarService: NSObject {
     func refresh() async {
         // Always re-evaluate: holds and cooldowns end with time, not only on new data.
         defer { lastChecked = Date(); evaluate() }
-        guard let url = refreshURL else { return }
+        guard let url = refreshURL else { lastRefreshOK = false; return }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         // Only ask for "not modified" when the cached copy is actually usable.
         let cache = try? Data(contentsOf: Self.cacheURL)
@@ -73,10 +74,11 @@ final class RadarService: NSObject {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse else { return }
-        if http.statusCode == 304 { return }
+              let http = response as? HTTPURLResponse else { lastRefreshOK = false; return }
+        if http.statusCode == 304 { lastRefreshOK = true; return }
         guard http.statusCode == 200, ManifestSource.choose(bundled: nil, fetched: data) != nil else {
             NSLog("DictationRadar radar refresh: HTTP %d, keeping the current manifest", http.statusCode)
+            lastRefreshOK = false
             return
         }
         try? FileManager.default.removeItem(at: Self.etagURL)
@@ -88,6 +90,7 @@ final class RadarService: NSObject {
         } catch {
             NSLog("DictationRadar radar cache write failed: %@", String(describing: error))
         }
+        lastRefreshOK = true
         reloadManifest()
     }
 
@@ -123,7 +126,14 @@ final class RadarService: NSObject {
 
     var statusLine: String {
         guard let manifest else { return "Radar: no leaderboard data" }
-        let checked = lastChecked.map { "checked " + RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: Date()) } ?? "not checked yet"
+        let checked: String
+        if lastChecked == nil {
+            checked = "not checked yet"
+        } else if lastRefreshOK {
+            checked = "up to date"
+        } else {
+            checked = "update check failed, using saved data"
+        }
         return "Radar: leaderboard v\(manifest.source.leaderboardVersion), \(checked)"
     }
 
