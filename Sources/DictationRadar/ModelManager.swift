@@ -85,6 +85,21 @@ final class ModelManager: NSObject {
         }
     }
 
+    /// Download (or re-verify) a model without switching to it, for the local test.
+    func prepare(_ model: CatalogModel) async throws {
+        guard !busy else { throw CancellationError() }
+        busy = true
+        defer { busy = false; onChange?() }
+        await reverifyIfNeeded(model)
+        if store.isInstalled(model) { return }
+        downloading[model.id] = 0
+        onChange?()
+        defer { downloading[model.id] = nil }
+        try await store.install(model) { [weak self] fraction in
+            Task { @MainActor in self?.downloadProgress(model.id, fraction) }
+        }
+    }
+
     func revert() async {
         guard !busy, let previous = previousModel else { return }
         busy = true
