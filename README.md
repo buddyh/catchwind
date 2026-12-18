@@ -24,8 +24,8 @@ click.
 There is no packaged release yet. Build from source:
 
 ```sh
-git clone https://github.com/buddyh/dictation-radar.git
-cd dictation-radar
+git clone https://github.com/buddyh/catchwind.git
+cd catchwind
 ./scripts/bundle.sh
 open build/Catchwind.app
 ```
@@ -128,7 +128,7 @@ The app makes these network requests, and no others:
 | Request | When | What is sent |
 | --- | --- | --- |
 | Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | A plain GET for one pinned file. No audio, no text. |
-| Radar refresh from `https://raw.githubusercontent.com/buddyh/dictation-radar/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch and every 6 hours | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
+| Radar refresh from `https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch and every 6 hours | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
 
 As with any HTTPS request, the servers can see your IP address.
 
