@@ -10,7 +10,7 @@
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>DRRadarURL</key><string>https://raw.githubusercontent.com/buddyh/dictation-radar/main/radar/v1.json</string>
+    <key>DRRadarURL</key><string>https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Catchwind uses the microphone only while you dictate or record voice samples in Settings. Audio stays on this Mac and is never uploaded.</string>

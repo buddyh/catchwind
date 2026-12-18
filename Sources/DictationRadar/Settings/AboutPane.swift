@@ -24,10 +24,10 @@ struct AboutPane: View {
                 .padding(.top, 14)
 
             VStack(spacing: 8) {
-                link("Source code", "https://github.com/buddyh/dictation-radar")
+                link("Source code", "https://github.com/buddyh/catchwind")
                 link("Speech engine: transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")
                 link("Scores: Open ASR Leaderboard", "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")
-                link("Licenses and notices", "https://github.com/buddyh/dictation-radar/blob/main/THIRD_PARTY_NOTICES.md")
+                link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/main/THIRD_PARTY_NOTICES.md")
             }
             .font(.callout)
             .padding(.top, 22)
