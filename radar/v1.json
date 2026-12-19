@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T20:01:26Z",
+  "generatedAt": "2026-12-19T13:15:23Z",
   "source": {
     "name": "Open ASR Leaderboard",
     "space": "hf-audio/open_asr_leaderboard",
-    "leaderboardVersion": "1.19.1",
-    "lastUpdated": "15 December 2026",
-    "rowsRead": 85,
-    "rowsValid": 85
+    "leaderboardVersion": "1.20.0",
+    "lastUpdated": "18 December 2026",
+    "rowsRead": 89,
+    "rowsValid": 89
   },
   "engine": {
     "name": "transcribe.cpp",
@@ -53,8 +53,54 @@
       "parameters": null
     },
     {
-      "leaderboardId": "https://oruk.ai/docs#models",
+      "leaderboardId": "AISpeech/aispeech-ASR-pro-1212-hf",
       "rank": 2,
+      "averageWER": 4.7,
+      "rtfx": 83.23,
+      "scores": {
+        "ami": 6.04,
+        "earnings22": 3.98,
+        "gigaspeech": 6.64,
+        "spgispeech": 1.52,
+        "urgent24": 6.29,
+        "monsoon": 2.73,
+        "voxpopuli": 1.3,
+        "private_scripted": 2.38,
+        "private_conversational": 11.41
+      },
+      "name": "AISpeech/aispeech-ASR-pro-1212-hf",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-12-11",
+      "license": "other",
+      "parameters": null
+    },
+    {
+      "leaderboardId": "https://platform.sophea.ai/docs",
+      "rank": 3,
+      "averageWER": 4.8,
+      "rtfx": null,
+      "scores": {
+        "ami": 6.01,
+        "earnings22": 4.08,
+        "gigaspeech": 6.64,
+        "spgispeech": 1.59,
+        "urgent24": 6.61,
+        "monsoon": 2.79,
+        "voxpopuli": 1.37,
+        "private_scripted": 2.49,
+        "private_conversational": 11.64
+      },
+      "name": "kiefer/sophea-asr-k2",
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
+    },
+    {
+      "leaderboardId": "https://oruk.ai/docs#models",
+      "rank": 4,
       "averageWER": 4.86,
       "rtfx": null,
       "scores": {
@@ -77,7 +123,7 @@
     },
     {
       "leaderboardId": "https://www.zoom.ai",
-      "rank": 3,
+      "rank": 5,
       "averageWER": 4.87,
       "rtfx": null,
       "scores": {
@@ -99,31 +145,31 @@
       "parameters": null
     },
     {
-      "leaderboardId": "https://spero.patientdesk.ai/docs/transcriptions",
-      "rank": 4,
+      "leaderboardId": "SperoAI/odesa-1-pro",
+      "rank": 6,
       "averageWER": 4.96,
-      "rtfx": null,
+      "rtfx": 46.02,
       "scores": {
-        "ami": 6.58,
-        "earnings22": 4.31,
-        "gigaspeech": 6.76,
-        "spgispeech": 1.81,
-        "urgent24": 7.48,
-        "monsoon": 2.74,
+        "ami": 6.5,
+        "earnings22": 4.46,
+        "gigaspeech": 6.8,
+        "spgispeech": 1.72,
+        "urgent24": 7.39,
+        "monsoon": 2.75,
         "voxpopuli": 1.18,
-        "private_scripted": 2.2,
-        "private_conversational": 11.6
+        "private_scripted": 2.25,
+        "private_conversational": 11.62
       },
       "name": "SperoAI/odesa-1-pro",
       "runtime": null,
-      "kind": "api",
-      "released": null,
-      "license": null,
-      "parameters": null
+      "kind": "open",
+      "released": "2026-12-09",
+      "license": "cc-by-nc-4.0",
+      "parameters": 26630656030
     },
     {
       "leaderboardId": "CohereLabs/cohere-transcribe-2.0",
-      "rank": 5,
+      "rank": 7,
       "averageWER": 4.97,
       "rtfx": 8717.57,
       "scores": {
@@ -174,7 +220,7 @@
     },
     {
       "leaderboardId": "ishiki-labs/ishiki-asr-1.0",
-      "rank": 6,
+      "rank": 8,
       "averageWER": 5.02,
       "rtfx": 281.09,
       "scores": {
@@ -197,7 +243,7 @@
     },
     {
       "leaderboardId": "https://eesi.ai/",
-      "rank": 7,
+      "rank": 9,
       "averageWER": 5.07,
       "rtfx": null,
       "scores": {
@@ -220,7 +266,7 @@
     },
     {
       "leaderboardId": "https://otter.ai/",
-      "rank": 8,
+      "rank": 10,
       "averageWER": 5.21,
       "rtfx": null,
       "scores": {
@@ -243,7 +289,7 @@
     },
     {
       "leaderboardId": "AISpeech/aispeech-ASR-1206-hf",
-      "rank": 9,
+      "rank": 11,
       "averageWER": 5.3,
       "rtfx": 296.53,
       "scores": {
@@ -266,7 +312,7 @@
     },
     {
       "leaderboardId": "https://www.p99lab.com/docs/audrey",
-      "rank": 10,
+      "rank": 12,
       "averageWER": 5.37,
       "rtfx": null,
       "scores": {
@@ -289,7 +335,7 @@
     },
     {
       "leaderboardId": "https://besselaudio.com/model-card",
-      "rank": 11,
+      "rank": 13,
       "averageWER": 5.4,
       "rtfx": null,
       "scores": {
@@ -312,7 +358,7 @@
     },
     {
       "leaderboardId": "https://www.assemblyai.com/docs/getting-started/models#assemblyai-stt-3-7",
-      "rank": 12,
+      "rank": 14,
       "averageWER": 5.41,
       "rtfx": null,
       "scores": {
@@ -335,7 +381,7 @@
     },
     {
       "leaderboardId": "Banafo/KrokoMusci",
-      "rank": 13,
+      "rank": 15,
       "averageWER": 5.49,
       "rtfx": 1717.06,
       "scores": {
@@ -358,7 +404,7 @@
     },
     {
       "leaderboardId": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/llm-speech?tabs=new-foundry%2Cmacos%2Cwindows&pivots=programming-language-rest",
-      "rank": 14,
+      "rank": 16,
       "averageWER": 5.5,
       "rtfx": null,
       "scores": {
@@ -381,7 +427,7 @@
     },
     {
       "leaderboardId": "oruk/oruk-fourier-2b",
-      "rank": 15,
+      "rank": 17,
       "averageWER": 5.52,
       "rtfx": 254.07,
       "scores": {
@@ -404,7 +450,7 @@
     },
     {
       "leaderboardId": "SperoAI/odesa-1-mini",
-      "rank": 16,
+      "rank": 18,
       "averageWER": 5.53,
       "rtfx": 928.94,
       "scores": {
@@ -427,7 +473,7 @@
     },
     {
       "leaderboardId": "https://docs.modulate.ai/api-reference/stt/batch",
-      "rank": 17,
+      "rank": 19,
       "averageWER": 5.57,
       "rtfx": null,
       "scores": {
@@ -450,7 +496,7 @@
     },
     {
       "leaderboardId": "TheStageAI/thewhisper-large-v3-turbo",
-      "rank": 18,
+      "rank": 20,
       "averageWER": 5.65,
       "rtfx": 1210.76,
       "scores": {
@@ -473,7 +519,7 @@
     },
     {
       "leaderboardId": "https://platform.labs.opus.pro/models/opusclip/steno-v1-preview",
-      "rank": 19,
+      "rank": 21,
       "averageWER": 5.67,
       "rtfx": null,
       "scores": {
@@ -496,7 +542,7 @@
     },
     {
       "leaderboardId": "Musci-research/Musci-ASR-qwen-1019-hf",
-      "rank": 20,
+      "rank": 22,
       "averageWER": 5.7,
       "rtfx": 774.69,
       "scores": {
@@ -519,7 +565,7 @@
     },
     {
       "leaderboardId": "CohereLabs/cohere-transcribe-2.0-nano",
-      "rank": 21,
+      "rank": 23,
       "averageWER": 5.77,
       "rtfx": 20471.62,
       "scores": {
@@ -570,7 +616,7 @@
     },
     {
       "leaderboardId": "SperoAI/odesa-1-fast",
-      "rank": 22,
+      "rank": 24,
       "averageWER": 5.83,
       "rtfx": 597.38,
       "scores": {
@@ -593,7 +639,7 @@
     },
     {
       "leaderboardId": "https://docs.mistral.ai/models/voxtral-small-transcribe-3-0",
-      "rank": 23,
+      "rank": 25,
       "averageWER": 5.89,
       "rtfx": null,
       "scores": {
@@ -616,7 +662,7 @@
     },
     {
       "leaderboardId": "OpenWhispr/ribbon-1",
-      "rank": 24,
+      "rank": 26,
       "averageWER": 5.92,
       "rtfx": 3979.48,
       "scores": {
@@ -639,7 +685,7 @@
     },
     {
       "leaderboardId": "https://docs.mistral.ai/models/voxtral-mini-transcribe-3-0",
-      "rank": 25,
+      "rank": 27,
       "averageWER": 5.93,
       "rtfx": null,
       "scores": {
@@ -662,7 +708,7 @@
     },
     {
       "leaderboardId": "https://elevenlabs.io/speech-to-text",
-      "rank": 26,
+      "rank": 28,
       "averageWER": 5.93,
       "rtfx": null,
       "scores": {
@@ -685,7 +731,7 @@
     },
     {
       "leaderboardId": "https://www.reson8.dev/blog/rumble-2",
-      "rank": 27,
+      "rank": 29,
       "averageWER": 5.95,
       "rtfx": null,
       "scores": {
@@ -708,7 +754,7 @@
     },
     {
       "leaderboardId": "salesforce-sovereign-intelligence/SOV-Transcribe-1",
-      "rank": 28,
+      "rank": 30,
       "averageWER": 5.96,
       "rtfx": 600.92,
       "scores": {
@@ -730,31 +776,8 @@
       "parameters": 26630656030
     },
     {
-      "leaderboardId": "HojoAI/Hojo-ASR-V1.5",
-      "rank": 29,
-      "averageWER": 5.97,
-      "rtfx": 643.26,
-      "scores": {
-        "ami": 7.26,
-        "earnings22": 5.9,
-        "gigaspeech": 7.34,
-        "spgispeech": 1.7,
-        "urgent24": 9.93,
-        "monsoon": 3.46,
-        "voxpopuli": 2.01,
-        "private_scripted": 3.07,
-        "private_conversational": 13.09
-      },
-      "name": "HojoAI/Hojo-ASR-V1.5",
-      "runtime": null,
-      "kind": "open",
-      "released": "2026-11-26",
-      "license": "apache-2.0",
-      "parameters": null
-    },
-    {
       "leaderboardId": "oruk/orukqwen-asr-1.7b",
-      "rank": 30,
+      "rank": 31,
       "averageWER": 5.97,
       "rtfx": 710.44,
       "scores": {
@@ -776,8 +799,31 @@
       "parameters": 2038052480
     },
     {
+      "leaderboardId": "HojoAI/Hojo-ASR-V1.5",
+      "rank": 32,
+      "averageWER": 5.97,
+      "rtfx": 643.26,
+      "scores": {
+        "ami": 7.26,
+        "earnings22": 5.9,
+        "gigaspeech": 7.34,
+        "spgispeech": 1.7,
+        "urgent24": 9.93,
+        "monsoon": 3.46,
+        "voxpopuli": 2.01,
+        "private_scripted": 3.07,
+        "private_conversational": 13.09
+      },
+      "name": "HojoAI/Hojo-ASR-V1.5",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-11-26",
+      "license": "apache-2.0",
+      "parameters": null
+    },
+    {
       "leaderboardId": "https://gabsy.dev/",
-      "rank": 31,
+      "rank": 33,
       "averageWER": 5.98,
       "rtfx": null,
       "scores": {
@@ -800,7 +846,7 @@
     },
     {
       "leaderboardId": "FluidVoice-Labs/fluid-speech-pro",
-      "rank": 32,
+      "rank": 34,
       "averageWER": 6.06,
       "rtfx": 3690.47,
       "scores": {
@@ -823,7 +869,7 @@
     },
     {
       "leaderboardId": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-FP8",
-      "rank": 33,
+      "rank": 35,
       "averageWER": 6.12,
       "rtfx": 417.56,
       "scores": {
@@ -846,7 +892,7 @@
     },
     {
       "leaderboardId": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
-      "rank": 34,
+      "rank": 36,
       "averageWER": 6.13,
       "rtfx": 472.62,
       "scores": {
@@ -869,7 +915,7 @@
     },
     {
       "leaderboardId": "Qwen/Qwen3-ASR-1.7B-hf",
-      "rank": 35,
+      "rank": 37,
       "averageWER": 6.15,
       "rtfx": 835.62,
       "scores": {
@@ -892,7 +938,7 @@
     },
     {
       "leaderboardId": "moondream/parakeet-ultra",
-      "rank": 36,
+      "rank": 38,
       "averageWER": 6.56,
       "rtfx": 1198.43,
       "scores": {
@@ -930,7 +976,7 @@
     },
     {
       "leaderboardId": "https://smallest.ai/speech-to-text",
-      "rank": 37,
+      "rank": 39,
       "averageWER": 6.57,
       "rtfx": null,
       "scores": {
@@ -953,7 +999,7 @@
     },
     {
       "leaderboardId": "Banafo/Kroko-ASR-XL-EN-Offline",
-      "rank": 38,
+      "rank": 40,
       "averageWER": 6.59,
       "rtfx": 27988.46,
       "scores": {
@@ -976,7 +1022,7 @@
     },
     {
       "leaderboardId": "https://ai.google.dev/gemini-api/docs/transcribe",
-      "rank": 39,
+      "rank": 41,
       "averageWER": 6.59,
       "rtfx": null,
       "scores": {
@@ -999,7 +1045,7 @@
     },
     {
       "leaderboardId": "Reson8/Rumble-2-Flash",
-      "rank": 40,
+      "rank": 42,
       "averageWER": 6.6,
       "rtfx": 6338.31,
       "scores": {
@@ -1022,7 +1068,7 @@
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-5.0-2b",
-      "rank": 41,
+      "rank": 43,
       "averageWER": 6.68,
       "rtfx": 548.43,
       "scores": {
@@ -1045,7 +1091,7 @@
     },
     {
       "leaderboardId": "Edge0/ARK-ASR-0.6B",
-      "rank": 42,
+      "rank": 44,
       "averageWER": 6.75,
       "rtfx": 664.56,
       "scores": {
@@ -1068,7 +1114,7 @@
     },
     {
       "leaderboardId": "https://platform.openai.com/docs/guides/speech-to-text",
-      "rank": 43,
+      "rank": 45,
       "averageWER": 6.8,
       "rtfx": null,
       "scores": {
@@ -1091,7 +1137,7 @@
     },
     {
       "leaderboardId": "https://sprag.ai/models/symphony",
-      "rank": 44,
+      "rank": 46,
       "averageWER": 6.85,
       "rtfx": null,
       "scores": {
@@ -1113,31 +1159,8 @@
       "parameters": null
     },
     {
-      "leaderboardId": "https://docs.speechmatics.com/speech-to-text/batch/quickstart",
-      "rank": 45,
-      "averageWER": 6.86,
-      "rtfx": null,
-      "scores": {
-        "ami": 9.45,
-        "earnings22": 7.09,
-        "gigaspeech": 7.74,
-        "spgispeech": 2.44,
-        "urgent24": 10.99,
-        "monsoon": 4.06,
-        "voxpopuli": 2.44,
-        "private_scripted": 3.96,
-        "private_conversational": 13.54
-      },
-      "name": "speechmatics/melia-1",
-      "runtime": null,
-      "kind": "api",
-      "released": null,
-      "license": null,
-      "parameters": null
-    },
-    {
       "leaderboardId": "https://www.gladia.io/solaria-3",
-      "rank": 46,
+      "rank": 47,
       "averageWER": 6.86,
       "rtfx": null,
       "scores": {
@@ -1159,8 +1182,31 @@
       "parameters": null
     },
     {
+      "leaderboardId": "https://docs.speechmatics.com/speech-to-text/batch/quickstart",
+      "rank": 48,
+      "averageWER": 6.86,
+      "rtfx": null,
+      "scores": {
+        "ami": 9.45,
+        "earnings22": 7.09,
+        "gigaspeech": 7.74,
+        "spgispeech": 2.44,
+        "urgent24": 10.99,
+        "monsoon": 4.06,
+        "voxpopuli": 2.44,
+        "private_scripted": 3.96,
+        "private_conversational": 13.54
+      },
+      "name": "speechmatics/melia-1",
+      "runtime": null,
+      "kind": "api",
+      "released": null,
+      "license": null,
+      "parameters": null
+    },
+    {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
-      "rank": 47,
+      "rank": 49,
       "averageWER": 6.91,
       "rtfx": 17254.19,
       "scores": {
@@ -1183,7 +1229,7 @@
     },
     {
       "leaderboardId": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
-      "rank": 48,
+      "rank": 50,
       "averageWER": 6.91,
       "rtfx": 387.46,
       "scores": {
@@ -1206,7 +1252,7 @@
     },
     {
       "leaderboardId": "nvidia/parakeet-tdt-0.6b-v2",
-      "rank": 49,
+      "rank": 51,
       "averageWER": 6.93,
       "rtfx": 6148.32,
       "scores": {
@@ -1229,7 +1275,7 @@
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
-      "rank": 50,
+      "rank": 52,
       "averageWER": 6.95,
       "rtfx": 14319.58,
       "scores": {
@@ -1252,7 +1298,7 @@
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-5.0-470m-turboctc-nc",
-      "rank": 51,
+      "rank": 53,
       "averageWER": 6.98,
       "rtfx": 21082.03,
       "scores": {
@@ -1275,7 +1321,7 @@
     },
     {
       "leaderboardId": "https://developer.meta.com/ai/models/muse-voice-transcribe/",
-      "rank": 52,
+      "rank": 54,
       "averageWER": 7.0,
       "rtfx": null,
       "scores": {
@@ -1298,7 +1344,7 @@
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-4.1-2b",
-      "rank": 53,
+      "rank": 55,
       "averageWER": 7.03,
       "rtfx": 546.84,
       "scores": {
@@ -1321,7 +1367,7 @@
     },
     {
       "leaderboardId": "nvidia/parakeet-tdt-0.6b-v3",
-      "rank": 54,
+      "rank": 56,
       "averageWER": 7.04,
       "rtfx": 6321.9,
       "scores": {
@@ -1359,7 +1405,7 @@
     },
     {
       "leaderboardId": "https://fonadalabs.ai/docs/speech-to-text/kapture-v3/",
-      "rank": 55,
+      "rank": 57,
       "averageWER": 7.05,
       "rtfx": null,
       "scores": {
@@ -1382,7 +1428,7 @@
     },
     {
       "leaderboardId": "FermionResearch/Phonon-2.5-English",
-      "rank": 56,
+      "rank": 58,
       "averageWER": 7.05,
       "rtfx": 2110.51,
       "scores": {
@@ -1405,7 +1451,7 @@
     },
     {
       "leaderboardId": "Qwen/Qwen3-ASR-0.6B-hf",
-      "rank": 57,
+      "rank": 59,
       "averageWER": 7.07,
       "rtfx": 749.52,
       "scores": {
@@ -1428,7 +1474,7 @@
     },
     {
       "leaderboardId": "https://docs.speechmatics.com/speech-to-text/batch/quickstart",
-      "rank": 58,
+      "rank": 60,
       "averageWER": 7.12,
       "rtfx": null,
       "scores": {
@@ -1451,7 +1497,7 @@
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-4.1-2b-nar",
-      "rank": 59,
+      "rank": 61,
       "averageWER": 7.16,
       "rtfx": 2112.58,
       "scores": {
@@ -1474,7 +1520,7 @@
     },
     {
       "leaderboardId": "FermionResearch/Phonon-2.5",
-      "rank": 60,
+      "rank": 62,
       "averageWER": 7.16,
       "rtfx": 1898.26,
       "scores": {
@@ -1497,7 +1543,7 @@
     },
     {
       "leaderboardId": "SpeedAudio261119/SpeedASR-v1-65M",
-      "rank": 61,
+      "rank": 63,
       "averageWER": 7.38,
       "rtfx": 202.82,
       "scores": {
@@ -1520,7 +1566,7 @@
     },
     {
       "leaderboardId": "ibm-granite/granite-speech-5.0-470m-turboctc",
-      "rank": 62,
+      "rank": 64,
       "averageWER": 7.41,
       "rtfx": 21434.51,
       "scores": {
@@ -1542,31 +1588,8 @@
       "parameters": 472993792
     },
     {
-      "leaderboardId": "mistralai/Voxtral-Small-24B-2507",
-      "rank": 63,
-      "averageWER": 7.44,
-      "rtfx": 101.46,
-      "scores": {
-        "ami": 13.25,
-        "earnings22": 7.07,
-        "gigaspeech": 8.32,
-        "spgispeech": 1.84,
-        "urgent24": 12.34,
-        "monsoon": 3.49,
-        "voxpopuli": 2.0,
-        "private_scripted": 3.22,
-        "private_conversational": 15.46
-      },
-      "name": "mistralai/Voxtral-Small-24B-2507",
-      "runtime": null,
-      "kind": "open",
-      "released": "2025-07-01",
-      "license": "apache-2.0",
-      "parameters": 24261800960
-    },
-    {
       "leaderboardId": "ai-sage/GigaAM-Multilingual-v2",
-      "rank": 64,
+      "rank": 65,
       "averageWER": 7.44,
       "rtfx": 3056.93,
       "scores": {
@@ -1588,8 +1611,31 @@
       "parameters": 776477605
     },
     {
+      "leaderboardId": "mistralai/Voxtral-Small-24B-2507",
+      "rank": 66,
+      "averageWER": 7.44,
+      "rtfx": 101.46,
+      "scores": {
+        "ami": 13.25,
+        "earnings22": 7.07,
+        "gigaspeech": 8.32,
+        "spgispeech": 1.84,
+        "urgent24": 12.34,
+        "monsoon": 3.49,
+        "voxpopuli": 2.0,
+        "private_scripted": 3.22,
+        "private_conversational": 15.46
+      },
+      "name": "mistralai/Voxtral-Small-24B-2507",
+      "runtime": null,
+      "kind": "open",
+      "released": "2025-07-01",
+      "license": "apache-2.0",
+      "parameters": 24261800960
+    },
+    {
       "leaderboardId": "nvidia/nemotron-speech-streaming-en-0.6b",
-      "rank": 65,
+      "rank": 67,
       "averageWER": 7.47,
       "rtfx": 1115.95,
       "scores": {
@@ -1612,7 +1658,7 @@
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
-      "rank": 66,
+      "rank": 68,
       "averageWER": 8.07,
       "rtfx": 22109.49,
       "scores": {
@@ -1634,8 +1680,31 @@
       "parameters": null
     },
     {
+      "leaderboardId": "Nondual-Observer/Whisper-Large-v3-DOT-Cuckoo",
+      "rank": 69,
+      "averageWER": 8.16,
+      "rtfx": 686.44,
+      "scores": {
+        "ami": 13.69,
+        "earnings22": 8.55,
+        "gigaspeech": 8.26,
+        "spgispeech": 2.91,
+        "urgent24": 13.89,
+        "monsoon": 4.0,
+        "voxpopuli": 2.7,
+        "private_scripted": 3.73,
+        "private_conversational": 15.68
+      },
+      "name": "Nondual-Observer/Whisper-Large-v3-DOT-Cuckoo",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-12-12",
+      "license": "other",
+      "parameters": null
+    },
+    {
       "leaderboardId": "openai/whisper-large-v3",
-      "rank": 67,
+      "rank": 70,
       "averageWER": 8.24,
       "rtfx": 470.74,
       "scores": {
@@ -1658,7 +1727,7 @@
     },
     {
       "leaderboardId": "mistralai/Voxtral-Mini-3B-2507",
-      "rank": 68,
+      "rank": 71,
       "averageWER": 8.32,
       "rtfx": 179.78,
       "scores": {
@@ -1681,7 +1750,7 @@
     },
     {
       "leaderboardId": "voxnexusai/VoxNexus-ASR-en-24M-v1",
-      "rank": 69,
+      "rank": 72,
       "averageWER": 8.38,
       "rtfx": 360.36,
       "scores": {
@@ -1704,7 +1773,7 @@
     },
     {
       "leaderboardId": "nvidia/canary-1b-v2",
-      "rank": 70,
+      "rank": 73,
       "averageWER": 8.43,
       "rtfx": 1853.68,
       "scores": {
@@ -1727,7 +1796,7 @@
     },
     {
       "leaderboardId": "OpenLLM-France/Luciole-8B-Audio-1.0",
-      "rank": 71,
+      "rank": 74,
       "averageWER": 8.73,
       "rtfx": 999.2,
       "scores": {
@@ -1750,7 +1819,7 @@
     },
     {
       "leaderboardId": "openai/whisper-large-v3-turbo",
-      "rank": 72,
+      "rank": 75,
       "averageWER": 8.75,
       "rtfx": 808.92,
       "scores": {
@@ -1773,7 +1842,7 @@
     },
     {
       "leaderboardId": "https://docs.lokutor.com/api-reference/speech-to-text",
-      "rank": 73,
+      "rank": 76,
       "averageWER": 9.22,
       "rtfx": null,
       "scores": {
@@ -1796,7 +1865,7 @@
     },
     {
       "leaderboardId": "espnet/owsm_ctc_v4_1B",
-      "rank": 74,
+      "rank": 77,
       "averageWER": 9.26,
       "rtfx": 783.3,
       "scores": {
@@ -1819,7 +1888,7 @@
     },
     {
       "leaderboardId": "voxnexusai/VoxNexus-ASR-en-24M-v1",
-      "rank": 75,
+      "rank": 78,
       "averageWER": 9.41,
       "rtfx": 167.98,
       "scores": {
@@ -1842,7 +1911,7 @@
     },
     {
       "leaderboardId": "hf-audio/omniasr-llm-7b-v2",
-      "rank": 76,
+      "rank": 79,
       "averageWER": 9.51,
       "rtfx": 145.14,
       "scores": {
@@ -1865,7 +1934,7 @@
     },
     {
       "leaderboardId": "microsoft/VibeVoice-ASR-HF",
-      "rank": 77,
+      "rank": 80,
       "averageWER": 9.54,
       "rtfx": 217.89,
       "scores": {
@@ -1888,7 +1957,7 @@
     },
     {
       "leaderboardId": "mistralai/Voxtral-Mini-4B-Realtime-2602",
-      "rank": 78,
+      "rank": 81,
       "averageWER": 9.72,
       "rtfx": 103.48,
       "scores": {
@@ -1911,7 +1980,7 @@
     },
     {
       "leaderboardId": "https://github.com/SoundsGoodAI/fast-gpu-asr",
-      "rank": 79,
+      "rank": 82,
       "averageWER": 9.95,
       "rtfx": 24659.16,
       "scores": {
@@ -1934,7 +2003,7 @@
     },
     {
       "leaderboardId": "futo-org/asr4all-l",
-      "rank": 80,
+      "rank": 83,
       "averageWER": 9.97,
       "rtfx": 20971.29,
       "scores": {
@@ -1957,7 +2026,7 @@
     },
     {
       "leaderboardId": "qvac/TranscribePsy-250M-EU-sub",
-      "rank": 81,
+      "rank": 84,
       "averageWER": 10.48,
       "rtfx": 5799.43,
       "scores": {
@@ -1980,7 +2049,7 @@
     },
     {
       "leaderboardId": "abr-ai/niagara-84m-batch.en",
-      "rank": 82,
+      "rank": 85,
       "averageWER": 10.9,
       "rtfx": 1940.83,
       "scores": {
@@ -2003,7 +2072,7 @@
     },
     {
       "leaderboardId": "nvidia/nemotron-3.5-asr-streaming-0.6b",
-      "rank": 83,
+      "rank": 86,
       "averageWER": 11.09,
       "rtfx": 1353.11,
       "scores": {
@@ -2026,7 +2095,7 @@
     },
     {
       "leaderboardId": "google/gemma-4-E4B-it",
-      "rank": 84,
+      "rank": 87,
       "averageWER": 13.2,
       "rtfx": 160.69,
       "scores": {
@@ -2049,7 +2118,7 @@
     },
     {
       "leaderboardId": "hf-audio/omniasr-ctc-7b-v2",
-      "rank": 85,
+      "rank": 88,
       "averageWER": 13.28,
       "rtfx": 579.75,
       "scores": {
@@ -2069,6 +2138,29 @@
       "released": "2026-11-13",
       "license": "apache-2.0",
       "parameters": 6505761328
+    },
+    {
+      "leaderboardId": "TelegramMessenger/TinyASR",
+      "rank": 89,
+      "averageWER": 15.07,
+      "rtfx": 438.3,
+      "scores": {
+        "ami": 24.89,
+        "earnings22": 18.1,
+        "gigaspeech": 13.08,
+        "spgispeech": 5.64,
+        "urgent24": 24.66,
+        "monsoon": 12.0,
+        "voxpopuli": 4.65,
+        "private_scripted": 7.82,
+        "private_conversational": 24.78
+      },
+      "name": "TelegramMessenger/TinyASR",
+      "runtime": null,
+      "kind": "open",
+      "released": "2026-12-17",
+      "license": "gpl-3.0",
+      "parameters": null
     }
   ]
 }
