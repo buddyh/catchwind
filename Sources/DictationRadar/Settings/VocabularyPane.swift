@@ -5,13 +5,7 @@ import SwiftUI
 struct VocabularyPane: View {
     let model: AppModel
 
-    @State private var sample: String
-
-    /// `sample` fills the try-out field, for snapshot renders.
-    init(model: AppModel, sample: String = "") {
-        self.model = model
-        _sample = State(initialValue: sample)
-    }
+    @State private var copied = false
 
     var body: some View {
         Form {
@@ -29,14 +23,19 @@ struct VocabularyPane: View {
             Section {
                 AddWordFields(model: model)
             } header: {
-                Text("Add a word")
-            } footer: {
-                FormFooter("The app replaces whole words after each dictation, in any case.")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Teach Catchwind a word")
+                    Text("When it gets a name or term wrong, add it here. It is corrected in everything you dictate after that.")
+                        .font(.callout)
+                        .fontWeight(.regular)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Section {
                 if model.vocabulary.entries.isEmpty {
-                    Text("Names, products and terms you add show here.")
+                    Text("No words yet.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(model.vocabulary.wordsWithForms) { entry in
@@ -47,26 +46,31 @@ struct VocabularyPane: View {
             }
 
             Section {
-                TextField("Text", text: $sample, prompt: Text("Type what the app wrote"))
-                if !sample.isEmpty {
-                    LabeledContent("Result") {
-                        Text(model.vocabulary.corrected(sample)).textSelection(.enabled)
-                    }
+                LabeledContent {
+                    Button(copied ? "Copied" : "Copy Instructions", action: copyInstructions)
+                } label: {
+                    Text("Paste the instructions to your agent once")
+                    Text("Then say things like “Add LiveTab to my dictation words” or “Dictation keeps writing Orchy wrong”.")
                 }
-            } header: {
-                Text("Try it")
-            }
-
-            Section {
                 LabeledContent {
                     Button("Open File") { model.openVocabularyFile() }
                 } label: {
-                    Text("Vocabulary file")
-                    Text("Plain text on this Mac, so you or a coding agent can edit it. Changes apply to the next dictation.")
+                    Text("Edit the list as text")
                 }
+            } header: {
+                Text("Let a coding agent do it")
             }
         }
         .settingsForm()
+    }
+
+    private func copyInstructions() {
+        model.copyAgentInstructions()
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            copied = false
+        }
     }
 
     private func warning(_ text: String) -> some View {
@@ -78,7 +82,7 @@ struct VocabularyPane: View {
     }
 }
 
-/// The correct spelling and, optionally, the misheard forms.
+/// What the app writes, and what it should write.
 private struct AddWordFields: View {
     let model: AppModel
     var done: () -> Void = {}
@@ -88,20 +92,41 @@ private struct AddWordFields: View {
     @State private var problem: String?
 
     var body: some View {
-        TextField("Correct spelling", text: $word, prompt: Text("LiveTab"))
-        TextField("The app writes", text: $heard, prompt: Text("live tab, lifetab"))
-            .onSubmit(add)
-        HStack {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 10) {
+                field("When it writes", text: $heard, example: "live tab")
+                Image(systemName: "arrow.right")
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 5)
+                    .accessibilityHidden(true)
+                field("Change it to", text: $word, example: "LiveTab")
+                Button("Add", action: add)
+                    .disabled(isBlank(word) || isBlank(heard))
+            }
             if let problem {
                 Text(problem)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            Button("Add", action: add)
-                .disabled(word.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func field(_ title: String, text: Binding<String>, example: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(title, text: text, prompt: Text(example))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.leading)
+                .onSubmit { if !isBlank(word), !isBlank(heard) { add() } }
         }
     }
+
+    private func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private func add() {
         problem = model.addWord(word, heard.components(separatedBy: ","))
@@ -118,11 +143,15 @@ private struct WordRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
+            // A word with no forms only has its capitals corrected.
+            Text(entry.heard.isEmpty ? entry.word.lowercased() : entry.heard.joined(separator: ", "))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "arrow.right")
+                .foregroundStyle(.tertiary)
+                .accessibilityLabel("becomes")
             Text(entry.word)
                 .fontWeight(.medium)
-                .frame(width: 150, alignment: .leading)
-            Text(entry.heard.isEmpty ? "Capitals only" : entry.heard.joined(separator: ", "))
-                .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: remove) { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
@@ -169,6 +198,6 @@ struct FixWordSheet: View {
             }
             .padding(16)
         }
-        .frame(width: 460, height: 420)
+        .frame(width: 480, height: 400)
     }
 }

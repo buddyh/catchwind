@@ -237,6 +237,7 @@ final class AppModel {
     var addWord: (String, [String]) -> String? = { _, _ in nil }
     var removeWord: (String) -> Void = { _ in }
     var openVocabularyFile: () -> Void = {}
+    var copyAgentInstructions: () -> Void = {}
 
     var copyHistoryItem: (UUID) -> Void = { _ in }
     var deleteHistoryItem: (UUID) -> Void = { _ in }

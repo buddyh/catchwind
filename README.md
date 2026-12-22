@@ -162,7 +162,8 @@ catchwind vocab list
 
 `vocab` alone prints all commands. `skills/catchwind-vocabulary` is a skill that
 teaches a coding agent to maintain the list. For Claude Code, copy the folder to
-`~/.claude/skills/`.
+`~/.claude/skills/`. For any other agent, choose Copy Instructions on the Vocabulary
+page and paste them to it.
 
 ## Settings
 
