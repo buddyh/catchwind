@@ -494,6 +494,9 @@ swift build
 swift test
 ```
 
+Don't name the checkout folder `sparkle`. Swift Package Manager would confuse it
+with the Sparkle package and stop with "product 'Sparkle' not found".
+
 Layout:
 
 - `Sources/DictationCore`: logic with no AppKit (state machine, hotkey tracking and
@@ -503,6 +506,8 @@ Layout:
 - `Sources/DictationRadar`: the menu bar app.
 - `Sources/TranscribeCpp`: the transcribe.cpp Swift wrapper, copied from the
   transcribe.cpp repository (see `Sources/TranscribeCpp/VENDORED.md`).
+- `scripts/release.sh`: builds, notarizes and publishes a release (see
+  `RELEASING.md`).
 - `scripts/radar`: the leaderboard importer, the issue script, and their tests
   (`python3 -m unittest discover -s scripts/radar`).
 - `data/runtime-catalog.json`: the pinned model catalog.
@@ -513,9 +518,6 @@ Layout:
 When run with `swift run` instead of from the app bundle, the app reads the
 catalog, manifest and clips from the current directory, so run it from the
 repository root.
-Don't name the checkout folder `sparkle`. Swift Package Manager would confuse it
-with the Sparkle package and stop with "product 'Sparkle' not found".
-
 
 ## License
 
