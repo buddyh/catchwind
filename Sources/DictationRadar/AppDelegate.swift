@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             self?.settingsChanged()
         }
 
+        ModelLocator.linkCommand()
         requestMicrophone()
         startHotkeyWhenTrusted()
         setUpModels()
