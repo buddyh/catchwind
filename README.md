@@ -231,7 +231,7 @@ texts.
 `radar/v1.json` is built by `scripts/radar/import_leaderboard.py` from the public
 Gradio config of the Open ASR Leaderboard Space (`hf-audio/open_asr_leaderboard`).
 A GitHub Actions workflow (`.github/workflows/radar.yml`) runs the importer once
-a day at 07:17 UTC, runs its tests first, and commits the manifest when it
+a day at 07:17 UTC, runs the importer's tests first, and commits the manifest when it
 changes. The app ships a copy of the manifest and refreshes it from the repository
 (see Privacy).
 
@@ -406,6 +406,9 @@ your Mac.
   ends, the alert returns even inside the cooldown, and it does not restart the
   cooldown. A snooze is dropped if the candidate stops qualifying.
 - Dismiss: "Don't Suggest This Model" stops alerts for that model revision.
+- If the data has no scores for the model you use, nothing can be compared.
+  Settings > Radar says so, and the alert, holds and snoozes return with the
+  scores.
 - An alert that is already showing stays up across relaunches while it still
   qualifies, even inside the cooldown.
 
