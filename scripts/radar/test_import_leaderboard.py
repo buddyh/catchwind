@@ -319,6 +319,38 @@ class MainTests(unittest.TestCase):
                 self.assertEqual(imp.main(args, fetcher=fetch), 0)
                 write.assert_not_called()
 
+    def test_heartbeat_updates_only_a_missing_or_old_checked_at(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        stamp = lambda when: when.strftime(imp.TIME_FORMAT)
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "v1.json"
+            self.assertEqual(self.run_main(FIXTURE, out), 0)
+            published = json.loads(out.read_text())
+            self.assertEqual(published["checkedAt"], published["generatedAt"])
+            published["generatedAt"] = "2020-01-01T00:00:00Z"
+            cases = [(None, True), (stamp(now - dt.timedelta(days=7)), True), ("soon", True), (5, True),
+                     (stamp(now + dt.timedelta(days=30)), True),
+                     (stamp(now - dt.timedelta(days=6, hours=23)), False)]
+            for checked, rewritten in cases:
+                with self.subTest(checked=checked):
+                    before = {k: v for k, v in published.items() if k != "checkedAt"}
+                    if checked is not None:
+                        before["checkedAt"] = checked
+                    out.write_text(json.dumps(before))
+                    original = out.read_bytes()
+                    self.assertEqual(self.run_main(FIXTURE, out), 0)
+                    if not rewritten:
+                        self.assertEqual(out.read_bytes(), original)
+                        continue
+                    after = json.loads(out.read_text())
+                    self.assertGreaterEqual(after["checkedAt"], stamp(now))
+                    self.assertEqual({**after, "checkedAt": None}, {**before, "checkedAt": None})
+
+    def test_heartbeat_boundary_is_exactly_seven_days(self):
+        week_ago = NOW - dt.timedelta(days=7)
+        for checked, due in ((week_ago, True), (week_ago + dt.timedelta(seconds=1), False), (NOW, False)):
+            self.assertEqual(imp.heartbeat_due({"checkedAt": checked.strftime(imp.TIME_FORMAT)}, NOW), due)
+
 
 if __name__ == "__main__":
     unittest.main()

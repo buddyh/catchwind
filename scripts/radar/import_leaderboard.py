@@ -56,6 +56,10 @@ MIN_ROWS = 50
 AVERAGE_TOLERANCE = 0.02  # the board rounds per-set scores to 2 decimals
 MAX_BAD_ROW_FRACTION = 0.05
 
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+# With no new content, still publish a fresh checkedAt this often.
+HEARTBEAT = dt.timedelta(days=7)
+
 log = logging.getLogger("radar")
 
 
@@ -323,7 +327,8 @@ def build_manifest(config: dict, catalog: dict, now: dt.datetime,
     enrich_models(models, fetcher, previous)
     return {
         "schema": 1,
-        "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generatedAt": now.strftime(TIME_FORMAT),  # when the content last changed
+        "checkedAt": now.strftime(TIME_FORMAT),  # when the leaderboard was last checked
         "source": {
             "name": "Open ASR Leaderboard",
             "space": SPACE_ID,
@@ -340,8 +345,17 @@ def build_manifest(config: dict, catalog: dict, now: dt.datetime,
 
 
 def same_content(a: dict, b: dict) -> bool:
-    strip = lambda m: {k: v for k, v in m.items() if k != "generatedAt"}
+    strip = lambda m: {k: v for k, v in m.items() if k not in ("generatedAt", "checkedAt")}
     return strip(a) == strip(b)
+
+
+def heartbeat_due(previous: dict, now: dt.datetime) -> bool:
+    """Is the published checkedAt missing, unusable, or at least 7 days old?"""
+    try:
+        checked = dt.datetime.strptime(previous["checkedAt"], TIME_FORMAT).replace(tzinfo=dt.timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return True
+    return checked > now or now - checked >= HEARTBEAT
 
 
 def write_atomic(path: Path, manifest: dict) -> None:
@@ -355,6 +369,7 @@ def write_atomic(path: Path, manifest: dict) -> None:
 
 def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata) -> int:
     root = Path(__file__).resolve().parents[2]
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=root / "radar/v1.json")
     parser.add_argument("--catalog", type=Path, default=root / "data/runtime-catalog.json")
@@ -375,7 +390,7 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
             except ValueError:
                 log.warning("existing manifest is unreadable; replacing it")
                 previous = None
-        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc),
+        manifest = build_manifest(config, catalog, now,
                                   fetcher=None if args.no_metadata else fetcher, previous=previous)
     except (ValidationError, KeyError, ValueError, OSError) as exc:
         log.error("not writing %s: %s", args.out, exc)
@@ -383,7 +398,10 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
 
     if previous is not None and same_content(previous, manifest):
         log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
-        return 0
+        if not heartbeat_due(previous, now):
+            return 0
+        log.info("updating checkedAt only")
+        manifest["generatedAt"] = previous.get("generatedAt", manifest["generatedAt"])
     write_atomic(args.out, manifest)
     log.info("wrote %s: %d models, leaderboard v%s",
              args.out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])

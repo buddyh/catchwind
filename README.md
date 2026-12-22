@@ -252,6 +252,11 @@ If only some catalog models match, the refresh continues. A catalog model that
 matches no row, or several, is logged and left without a runnable file until it
 matches again.
 
+`generatedAt` is when the content last changed. `checkedAt` is when the daily job
+last checked the leaderboard successfully. To avoid a commit every day, an
+unchanged manifest is rewritten, with only `checkedAt` updated, when the stored
+`checkedAt` is missing or at least 7 days old. Older apps ignore the field.
+
 Each entry keeps the name the leaderboard shows (its link text), because
 several entries can share one link. The importer marks an entry `open` when
 it is a Hugging Face repository or the leaderboard badges it "Open weights",
