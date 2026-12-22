@@ -65,6 +65,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(value("maxAccuracyLoss"), rep.MAX_ACCURACY_LOSS)
         self.assertEqual(value("maxTimeRatio"), rep.MAX_TIME_RATIO)
         self.assertEqual(value("minTimeSavedMs"), rep.MIN_TIME_SAVED_MS)
+        self.assertEqual(value("maxGrowthRatio"), rep.MAX_GROWTH_RATIO)
         self.assertEqual(value("maxSizeRatio"), rep.MAX_SIZE_RATIO)
         self.assertEqual(value("minBytesSaved"), rep.MIN_BYTES_SAVED)
         self.assertEqual(value("maxSlowdownRatio"), rep.MAX_SLOWDOWN_RATIO)
@@ -177,6 +178,7 @@ class FasterAndSmallerTests(unittest.TestCase):
             ("half the size, too many mistakes", 6.16, engine(new=(GIB // 2, {})), []),
             ("a little smaller", 6.0, engine(new=(GIB * 8 // 10, {})), []),
             ("half the time", 6.0, engine(new=(GIB, quick), small=(GIB, slow)), ["faster"]),
+            ("half the time, much larger", 6.0, engine(new=(GIB * 2, quick), small=(GIB, slow)), []),
             ("half the time on another Mac", 6.0, engine(new=(GIB, quick), small=(GIB, {"Apple M1": 300.0})), []),
             ("saves too little time", 6.0, engine(new=(GIB, {"Apple M4": 10.0}), small=(GIB, {"Apple M4": 90.0})), []),
             ("small but slow", 6.0, engine(new=(GIB // 2, slow), small=(GIB, quick)), []),

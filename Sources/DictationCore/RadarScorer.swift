@@ -22,6 +22,9 @@ public struct RadarPolicy: Equatable, Sendable {
     public var maxTimeRatio = 0.67
     /// ...and at least this much quicker on the 11 second clip, or nobody would notice.
     public var minTimeSavedMs = 100.0
+    /// ...and at most this many times the size. Together with `maxSlowdownRatio`
+    /// this keeps suggestions from leading in a circle: each one gains more than it gives up.
+    public var maxGrowthRatio = 1.25
     /// Smaller: at most this fraction of the current file...
     public var maxSizeRatio = 0.67
     /// ...and at least this many bytes less.
@@ -111,8 +114,10 @@ public enum RadarScorer {
         }
         // A model over the limit is larger than every one under it, so it never pushes one off the front.
         let front = paretoFront(better, speeds: speeds)
-        return RadarResult(upgrades: front.filter { $0.model.bytes <= policy.maxBytes },
-                           overSizeLimit: front.filter { $0.model.bytes > policy.maxBytes },
+        // The limit is for downloads that need more room than the current model does.
+        let fits = { (c: RadarCandidate) in c.model.bytes <= policy.maxBytes || c.bytesSaved > 0 }
+        return RadarResult(upgrades: front.filter(fits),
+                           overSizeLimit: front.filter { !fits($0) },
                            waitingOnRuntime: waiting.sorted())
     }
 
@@ -165,7 +170,8 @@ public enum RadarScorer {
     /// the candidate and the current model on one Mac.
     private static func costWin(_ model: CatalogModel, over current: CatalogModel,
                                 times: (a: Double, b: Double)?, policy: RadarPolicy) -> RadarReason? {
-        if let times, times.a <= policy.maxTimeRatio * times.b, times.b - times.a >= policy.minTimeSavedMs {
+        if let times, times.a <= policy.maxTimeRatio * times.b, times.b - times.a >= policy.minTimeSavedMs,
+           Double(model.bytes) <= policy.maxGrowthRatio * Double(current.bytes) {
             return .faster
         }
         guard Double(model.bytes) <= policy.maxSizeRatio * Double(current.bytes),

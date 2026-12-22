@@ -23,7 +23,7 @@ extension RadarCandidate {
         case .moreAccurate:
             return "\(accuracyText) than \(current) (\(setWins) of \(setCount) test sets better)."
         case .faster:
-            let speed = timesFaster.map { String(format: "%.1f times as fast as %@ in our Mac test.", $0, current) }
+            let speed = timesFaster.map { String(format: "%.1f times as fast as %@ on the same Mac.", $0, current) }
             return [speed, accuracyText + "."].compactMap { $0 }.joined(separator: " ")
         case .smaller:
             let saved = ByteCountFormatter.string(fromByteCount: bytesSaved, countStyle: .file)

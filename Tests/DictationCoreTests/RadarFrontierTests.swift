@@ -28,7 +28,8 @@ import Testing
         var times: [String: Double] = [parakeet: 300]
         times["parakeet-ultra"] = ms
         let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: parakeet,
-                                          speeds: MacSpeeds(machines: ["Mac": times]))
+                                          speeds: MacSpeeds(machines: ["Mac": times]),
+                                          policy: RadarPolicy(sizeLimit: .unlimited))
         return result.upgrades.first
     }
 
@@ -36,13 +37,19 @@ import Testing
         let c = try #require(try compare(wer: 7.1, bytes: 900_000_000, ms: 150))
         #expect(c.reason == .faster)
         #expect(c.timesFaster == 2)
-        #expect(c.comparison(with: "X") == "2.0 times as fast as X in our Mac test. 0.10 points higher average WER.")
+        #expect(c.comparison(with: "X") == "2.0 times as fast as X on the same Mac. 0.10 points higher average WER.")
     }
 
     @Test func smallerModelIsSuggested() throws {
         #expect(try compare(wer: 7.15, bytes: 400_000_000, ms: nil)?.reason == .smaller)
         #expect(try compare(wer: 7, bytes: 400_000_000, ms: 360)?.reason == .smaller)
         #expect(try compare(wer: 7, bytes: 400_000_000, ms: 380) == nil) // too slow
+    }
+
+    @Test func aFasterModelMayNotBeMuchLarger() throws {
+        // Without this, smaller, faster and smaller again could lead back to the first model.
+        #expect(try compare(wer: 7, bytes: 1_125_000_000, ms: 150)?.reason == .faster)
+        #expect(try compare(wer: 7, bytes: 1_126_000_000, ms: 150) == nil)
     }
 
     @Test func accuracyComesFirst() throws {
@@ -94,12 +101,15 @@ import Testing
         #expect(suggested(from: nano, .twoGB) == ["cohere-transcribe-2.0-q4"])
         #expect(suggested(from: nano, .unlimited) == ["cohere-transcribe-2.0-q4"])
         #expect(suggested(from: large, .twoGB) == ["cohere-transcribe-2.0-q4"]) // smaller, as accurate
+        #expect(suggested(from: large, .oneGB) == ["cohere-transcribe-2.0-q4"]) // needs no more room than now
         #expect(suggested(from: "cohere-transcribe-2.0-q4", .unlimited) == [])
     }
 
     @Test func everySpeedBelongsToACatalogModel() throws {
         let catalog = try catalog()
         let speeds = try #require(catalog.macSpeeds)
+        // The published manifest names the first file, and older apps know only that one.
+        #expect(catalog.models.first { $0.leaderboardId == "CohereLabs/cohere-transcribe-2.0" }?.id == large)
         #expect(Set(speeds.machines.values.flatMap(\.keys)).isSubset(of: Set(catalog.models.map(\.id))))
         #expect(Set(catalog.models.map(\.id)).count == catalog.models.count)
         #expect(Set(catalog.models.map(\.file)).count == catalog.models.count)

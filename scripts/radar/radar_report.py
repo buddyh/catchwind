@@ -22,6 +22,7 @@ MAX_GUARD_REGRESSION = 0.50
 MAX_ACCURACY_LOSS = 0.15
 MAX_TIME_RATIO = 0.67
 MIN_TIME_SAVED_MS = 100.0
+MAX_GROWTH_RATIO = 1.25
 MAX_SIZE_RATIO = 0.67
 MIN_BYTES_SAVED = 200_000_000
 MAX_SLOWDOWN_RATIO = 1.25
@@ -65,7 +66,8 @@ def shared_times(new: dict, old: dict | None) -> tuple[float, float] | None:
 
 def cost_win(new_bytes: int, old_bytes: int, times: tuple[float, float] | None) -> str | None:
     """The faster and smaller rules in RadarScorer.swift."""
-    if times and times[0] <= MAX_TIME_RATIO * times[1] and times[1] - times[0] >= MIN_TIME_SAVED_MS:
+    if (times and times[0] <= MAX_TIME_RATIO * times[1] and times[1] - times[0] >= MIN_TIME_SAVED_MS
+            and new_bytes <= MAX_GROWTH_RATIO * old_bytes):
         return "faster"
     if new_bytes > MAX_SIZE_RATIO * old_bytes or old_bytes - new_bytes < MIN_BYTES_SAVED:
         return None

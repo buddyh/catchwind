@@ -129,7 +129,7 @@ final class AppModel {
             }
         }
         if let waitingUpdate { result.append(.update(waitingUpdate)) }
-        if let suggestion { result.append(.betterModel(suggestion.summary)) }
+        if let suggestion { result.append(.betterModel("\(suggestion.displayName): \(suggestion.summary)")) }
         return result
     }
 

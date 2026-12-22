@@ -151,7 +151,7 @@ final class RadarService: NSObject {
         policy.language = settings.language // a model must have the language the user speaks
         guard !models.isBusy else {
             // Still honor turning alerts off or lowering the limit right away; the full evaluation follows.
-            if let shown, !settings.upgradeAlerts || shown.model.bytes > policy.maxBytes {
+            if let shown, !settings.upgradeAlerts || (shown.model.bytes > policy.maxBytes && shown.bytesSaved <= 0) {
                 self.shown = nil
                 onChange?()
             }
@@ -187,7 +187,7 @@ final class RadarService: NSObject {
         let before = pacer.state
         let next = pacer.candidateToShow(from: runnable, heldBack: tooLarge, now: Date(), demo: Self.demo)
         if let next, pacer.state.shownKey != AlertPacer.key(next) {
-            NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
+            NSLog("DictationRadar radar: suggesting %@ (%@, WER gain %.2f)", next.model.id, next.kindOfModel, next.gain)
         }
         // With alerts off, keep tracking candidates but put nothing on screen,
         // so no cooldown is spent on an alert the user never saw.

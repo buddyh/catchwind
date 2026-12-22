@@ -285,7 +285,7 @@ one GGUF file by Hugging Face revision and SHA-256. A download is checked for
 size and SHA-256 first. A file that does not match is not installed, so a bad
 or partial download cannot become the active model.
 
-All four files are Q8_0 conversions made by handy-computer for transcribe.cpp.
+All files are Q8_0 conversions, except the 4-bit one (Q4_K_M), made by handy-computer for transcribe.cpp.
 
 | Model | Publisher | License | Languages in catalog | Download |
 | --- | --- | --- | --- | --- |
@@ -422,7 +422,7 @@ A model is suggested for one of three reasons, checked in this order:
   of the 9 sets.
 - **Faster:** average WER is at most 0.15 points higher, and on a Mac that ran
   both models it takes at most 67 percent of the time and saves at least 100 ms
-  on an 11 second clip.
+  on an 11 second clip. The file is at most 1.25 times the size.
 - **Smaller:** average WER is at most 0.15 points higher, the file is at most 67
   percent of the size and at least 200 MB smaller, and it takes at most 1.25
   times as long where a Mac ran both.
@@ -456,7 +456,8 @@ bytes). A change applies at once. A model that a higher limit lets in still
 follows the 48-hour hold and the 14-day cooldown (see Alert rules). Time spent
 over the limit counts toward the hold, and lowering the limit does not discard
 an alert or a snooze: they return when you raise it again. With the 1 GB limit,
-neither Cohere Transcribe 2 file (1.4 GB and 2.35 GB) is suggested. When size is the only thing that
+neither Cohere Transcribe 2 file (1.4 GB and 2.35 GB) is suggested. The limit does not hold back a
+file smaller than the one you use now. When size is the only thing that
 rules out a better model, the Radar page says so. You can always pick any model
 under Models.
 
