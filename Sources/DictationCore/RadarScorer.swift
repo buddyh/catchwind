@@ -30,7 +30,8 @@ public struct RadarCandidate: Equatable, Sendable {
 public struct RadarResult: Equatable, Sendable {
     /// Runnable upgrades that pass every rule, best first, Pareto-filtered on WER and size.
     public var upgrades: [RadarCandidate]
-    /// Leaderboard IDs that would pass on accuracy but have no runnable artifact yet.
+    /// Leaderboard IDs of open models that would pass on accuracy but have no
+    /// runnable artifact yet. Cloud services are left out: they can never run here.
     public var waitingOnRuntime: [String]
 
     public static let none = RadarResult(upgrades: [], waitingOnRuntime: [])
@@ -49,7 +50,7 @@ public enum RadarScorer {
                   let (gain, wins) = accuracyWin(scores, over: currentScores, entry: entry, current: current,
                                                  manifest: manifest, policy: policy) else { continue }
             guard let model = entry.runtime else {
-                waiting.append(entry.leaderboardId)
+                if !entry.isCloudOnly { waiting.append(entry.leaderboardId) }
                 continue
             }
             guard model.languages.contains(policy.language),

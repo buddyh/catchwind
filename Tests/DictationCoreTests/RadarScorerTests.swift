@@ -90,6 +90,25 @@ private extension RadarManifest {
         #expect(!result.waitingOnRuntime.contains("FermionResearch/Phonon-2.5-English")) // 7.05 is worse
     }
 
+    @Test func cloudServicesAreNotWaiting() throws {
+        var manifest = try loadFixtureManifest()
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "cohere-transcribe-2.0-nano")
+        #expect(result.waitingOnRuntime == ["AISpeech/aispeech-ASR-pro-1212-hf", "SperoAI/odesa-1-pro",
+                                           "ishiki-labs/ishiki-asr-1.0"])
+
+        // Older manifests have no kind, so a web link marks a service.
+        for i in manifest.models.indices { manifest.models[i].kind = nil }
+        #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "cohere-transcribe-2.0-nano") == result)
+    }
+
+    @Test func openModelWithAWebLinkIsWaiting() throws {
+        var manifest = try loadFixtureManifest()
+        let i = try #require(manifest.models.firstIndex { $0.leaderboardId == "https://yoob.com/speech-to-text/" })
+        manifest.models[i].kind = "open"
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "cohere-transcribe-2.0-nano")
+        #expect(result.waitingOnRuntime.contains("https://yoob.com/speech-to-text/"))
+    }
+
     @Test func exactlyEightPercentGainPasses() throws {
         // 8.75 -> 8.05 is a gain of exactly 0.70 = 8%; 0.08 * 8.75 is 0.7000000000000001 in floating point.
         let manifest = try loadFixtureManifest()

@@ -108,8 +108,8 @@ private struct RadarStatusHeader: View {
     private var summary: String? {
         let waiting = model.waitingOnRuntimeCount
         let waitingText = waiting == 0 ? nil
-            : waiting == 1 ? "1 better model can't run on this engine yet."
-            : "\(waiting) better models can't run on this engine yet."
+            : waiting == 1 ? "1 open model is better but not available in this app yet."
+            : "\(waiting) open models are better but not available in this app yet."
         if model.radarLastChecked == nil { return "The radar checks the leaderboard every 6 hours." }
         if model.suggestion != nil || !model.radarLastCheckOK { return waitingText }
         let none = model.settings.upgradeAlerts
@@ -118,8 +118,8 @@ private struct RadarStatusHeader: View {
         return [ none, waitingText ].compactMap { $0 }.joined(separator: " ")
     }
 
-    /// One bright blip for the suggestion, a dim one for each model the
-    /// engine can't run yet. Positions are fixed so the scope doesn't jump.
+    /// One bright blip for the suggestion, a dim one for each better
+    /// open model that isn't available in this app yet. Positions are fixed so the scope doesn't jump.
     private var blips: [RadarBlip] {
         var result: [RadarBlip] = []
         if model.suggestion != nil {

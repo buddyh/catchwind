@@ -27,11 +27,11 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         // Optional metadata, added by the importer from the Hugging Face
         // model API. Missing in older manifests and for cloud services.
 
-        /// "open" for a model with public weights on Hugging Face, "api" for a
-        /// hosted service that can only be used over the network.
         /// The name the leaderboard shows, e.g. "speechmatics/melia-1". Several
         /// rows can share one link, so this tells them apart.
         public var name: String?
+        /// "open" for a model with public weights, "api" for a hosted service
+        /// that can only be used over the network.
         public var kind: String?
         /// When the model was first published, as "YYYY-MM-DD".
         public var released: String?
@@ -41,6 +41,13 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         public var parameters: Int64?
         /// Hugging Face downloads in the last 30 days.
         public var downloads: Int?
+
+        /// True for a hosted service, which can never run on this Mac. Older
+        /// manifests have no `kind`; there, an ID that is a web link is a service.
+        public var isCloudOnly: Bool {
+            guard let kind else { return leaderboardId.contains("://") }
+            return kind == "api"
+        }
     }
 
     public var schema: Int

@@ -95,7 +95,7 @@ final class AppModel {
     var radarChecking = false
     var suggestion: Suggestion?
     var dismissed: [DismissedSuggestion] = []
-    /// Leaderboard models that beat the active one but this build can't run yet.
+    /// Open models that beat the active one but aren't available in this app yet.
     var waitingOnRuntimeCount = 0
 
     /// All leaderboard rows, best first. The view filters and limits them.
