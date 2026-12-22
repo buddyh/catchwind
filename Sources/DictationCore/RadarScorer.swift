@@ -70,6 +70,12 @@ public enum RadarScorer {
                            waitingOnRuntime: waiting.sorted())
     }
 
+    /// Does the manifest have the scores of the active model? Without them nothing
+    /// can be compared, which is not the same as "no better model".
+    public static func canCompare(manifest: RadarManifest, activeRuntimeID: String) -> Bool {
+        manifest.entry(runtimeID: activeRuntimeID).map { completeScores($0, sets: manifest.datasets) != nil } ?? false
+    }
+
     private static func completeScores(_ entry: RadarManifest.Entry, sets: [String]) -> [String: Double]? {
         var out: [String: Double] = [:]
         for set in sets {
