@@ -139,7 +139,13 @@ build_app() {
 }
 
 # Written only after verify_app, so later stages can't use an app that failed it.
-record_commit() { git rev-parse HEAD > "$OUT/commit"; }
+# It names the commit from before the build, so nothing may have changed since.
+record_commit() {
+  if [ "$(git rev-parse HEAD)" != "$BUILD_COMMIT" ] || [ -n "$(git status --porcelain)" ]; then
+    die "the source changed during the build. Run --build again."
+  fi
+  echo "$BUILD_COMMIT" > "$OUT/commit"
+}
 
 # Every program in the app needs what notarization asks for.
 verify_app() {
@@ -227,6 +233,7 @@ if [ "$DRY_RUN" = 1 ]; then echo "Dry run: nothing is built, signed, uploaded or
 
 echo "Checks"
 run git fetch --quiet --tags origin "+refs/heads/main:refs/remotes/origin/main"
+BUILD_COMMIT="$(git rev-parse HEAD)"
 check_release
 if [ "$DRY_RUN" = 0 ] && [ "$DO_BUILD" = 0 ]; then check_same_commit; fi
 
