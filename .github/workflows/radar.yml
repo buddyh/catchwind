@@ -3,14 +3,15 @@ name: radar
 # Refresh radar/v1.json from the Open ASR Leaderboard once a day.
 # The importer exits non-zero on any validation failure and never touches the
 # file in that case, so the last good manifest stays published.
+# Problems and promising models are reported as GitHub issues.
 on:
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
+# Runs never overlap, so two runs cannot open the same issue.
 concurrency:
   group: radar
   cancel-in-progress: false
@@ -18,17 +19,34 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Each step has its own limit, because a step that times out counts as a
+    # failure, but a job that times out counts as cancelled.
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
 
       - name: Test the importer
-        run: python3 -m unittest discover -s scripts/radar
+        timeout-minutes: 2
+        run: |
+          python3 -m unittest discover -s scripts/radar -p test_import_leaderboard.py
+          python3 -m unittest discover -s scripts/radar -p test_radar_report.py
 
       - name: Import the leaderboard
-        run: python3 scripts/radar/import_leaderboard.py --out radar/v1.json
+        id: import
+        timeout-minutes: 6
+        run: |
+          python3 scripts/radar/import_leaderboard.py --out radar/v1.json \
+            --report "${RUNNER_TEMP}/radar-report.json"
 
+      # Also after a failed import: the file only ever holds a valid manifest,
+      # and a report problem must not hold it back.
       - name: Commit the manifest if it changed
+        if: ${{ !cancelled() && steps.import.outcome != 'skipped' }}
+        timeout-minutes: 3
         run: |
           if git diff --quiet -- radar/v1.json; then
             echo "radar/v1.json unchanged"
@@ -40,3 +58,32 @@ jobs:
           git commit -m "data: refresh the radar manifest"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push
+
+      # After the commit, so an issue problem cannot stop the manifest.
+      - name: Open issues for missing and promising models
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m unittest discover -s scripts/radar -p test_radar_issues.py
+          python3 scripts/radar/radar_issues.py report "${RUNNER_TEMP}/radar-report.json"
+
+  # A separate job with no checkout, so it works however early refresh failed.
+  report-failure:
+    needs: refresh
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open an issue for the failed run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/${GITHUB_REPOSITORY}/contents/scripts/radar/radar_issues.py?ref=${GITHUB_SHA}" \
+            > "${RUNNER_TEMP}/radar_issues.py"
+          python3 "${RUNNER_TEMP}/radar_issues.py" failure
