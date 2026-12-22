@@ -35,10 +35,12 @@ open build/Catchwind.app
 1. Runs `scripts/fetch-engine.sh`. It downloads the pinned transcribe.cpp
    v0.6.0 xcframework from the transcribe.cpp GitHub release and checks its
    SHA-256 before use. The result goes in `vendor/`.
-2. Builds the release binary for arm64 with `swift build`.
+2. Builds the release binary for arm64 with `swift build`, which also downloads
+   the pinned Sparkle framework (used for app updates, see Updates).
 3. Assembles `build/Catchwind.app` with the model catalog, the bundled
-   radar manifest, the two test clips and the engine framework.
-4. Signs the app. It uses the first "Developer ID Application" identity in your
+   radar manifest, the two test clips, the license notices and the engine and
+   Sparkle frameworks.
+4. Signs the frameworks and their helpers, then the app. It uses the first "Developer ID Application" identity in your
    keychain, or `SIGN_IDENTITY` if you set it, or an ad hoc signature. A stable
    identity keeps your Microphone and Accessibility grants across rebuilds. An
    ad hoc signature does not.
@@ -234,8 +236,8 @@ The app makes these network requests, and no others:
 
 As with any HTTPS request, the servers can see your IP address.
 
-Building from source also fetches the engine from GitHub (`scripts/fetch-engine.sh`).
-That happens in the build, not in the running app.
+Building from source also fetches the engine (`scripts/fetch-engine.sh`) and
+Sparkle (Swift Package Manager) from GitHub. That happens in the build, not in the running app.
 
 Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
 downloaded models and the model selection (`Models/`), the cached radar
@@ -494,6 +496,9 @@ Layout:
 When run with `swift run` instead of from the app bundle, the app reads the
 catalog, manifest and clips from the current directory, so run it from the
 repository root.
+Don't name the checkout folder `sparkle`. Swift Package Manager would confuse it
+with the Sparkle package and stop with "product 'Sparkle' not found".
+
 
 ## License
 
