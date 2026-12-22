@@ -92,9 +92,10 @@ final class AppModelBinder {
 
     private func updateLanguages() {
         var codes = Set(models.catalog.models.flatMap(\.languages))
+        codes.formUnion(controller.engine.languages)
         codes.insert(model.settings.language)
         setIfChanged(\.languages, codes.sorted { DictationLanguage.name($0) < DictationLanguage.name($1) })
-        let used = DictationLanguage.resolve(model.settings.language, modelLanguages: models.activeModel?.languages ?? [])
+        let used = DictationLanguage.resolve(model.settings.language, modelLanguages: controller.engine.languages)
         setIfChanged(\.languageFallback, used == model.settings.language ? nil : used)
     }
 

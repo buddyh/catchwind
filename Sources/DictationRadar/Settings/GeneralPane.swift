@@ -65,7 +65,7 @@ struct GeneralPane: View {
                     Text("Word for word").tag(true)
                 } label: {
                     Text("Style")
-                    Text("Clean leaves out “um” and repeated words. Only Cohere models have this choice.")
+                    Text("Clean leaves out filler words such as “um”. Only Cohere models have this choice.")
                 }
             } header: {
                 Text("Text")

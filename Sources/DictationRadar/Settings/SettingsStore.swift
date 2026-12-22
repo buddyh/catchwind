@@ -74,7 +74,7 @@ final class SettingsStore {
         didSet { defaults.set(playSounds, forKey: Keys.playSounds); onChange?() }
     }
 
-    /// Keep "um" and repeated words, with models that can leave them out.
+    /// Keep filler words such as "um", with models that can leave them out.
     var wordForWord: Bool {
         didSet { defaults.set(wordForWord, forKey: Keys.wordForWord); onChange?() }
     }

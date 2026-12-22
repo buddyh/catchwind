@@ -18,6 +18,10 @@ final class TranscriptionEngine: @unchecked Sendable {
     private var session: Session?
     private let pathLock = NSLock()
     private var _loadedPath: String?
+    private var _languages: [String] = []
+    /// The languages the loaded model itself says it has. Empty when unknown.
+    /// The catalog can list fewer, because it says what the radar compares.
+    var languages: [String] { pathLock.withLock { _languages } }
     /// The file the engine has loaded. Read from the main thread, written on the engine queue.
     var loadedPath: String? { pathLock.withLock { _loadedPath } }
 
@@ -31,7 +35,11 @@ final class TranscriptionEngine: @unchecked Sendable {
                     self.session = nil
                     self.model = newModel
                     self.session = newSession
-                    self.pathLock.withLock { self._loadedPath = path }
+                    let languages = (try? newModel.capabilities.languages) ?? []
+                    self.pathLock.withLock {
+                        self._loadedPath = path
+                        self._languages = languages
+                    }
                     cont.resume()
                 } catch {
                     cont.resume(throwing: error)
@@ -48,7 +56,7 @@ final class TranscriptionEngine: @unchecked Sendable {
     /// Transcribe, and report the model file that actually ran. It is read on
     /// the engine queue, so a model load queued around it can't confuse it.
     /// `words` are expected words, for the models that accept them. `wordForWord`
-    /// keeps "um" and repeated words, for the models that can leave them out.
+    /// keeps filler words such as "um", for the models that can leave them out.
     /// A language the model doesn't have is replaced by one it does.
     func transcribeNamingModel(_ pcm: [Float], language: String = "en", words: [String] = [],
                                wordForWord: Bool = false) async throws -> (text: String, modelPath: String?) {
@@ -60,9 +68,8 @@ final class TranscriptionEngine: @unchecked Sendable {
                     return
                 }
                 do {
-                    let languages = (try? model.capabilities.languages) ?? []
                     var options = RunOptions(timestamps: .none,
-                                             language: DictationLanguage.resolve(language, modelLanguages: languages))
+                                             language: DictationLanguage.resolve(language, modelLanguages: self.languages))
                     // Cohere Transcribe 2 defaults to verbatim. Dictation usually wants clean text.
                     if model.supports(.transcriptStyle) {
                         options.transcriptStyle = wordForWord ? .verbatim : .clean

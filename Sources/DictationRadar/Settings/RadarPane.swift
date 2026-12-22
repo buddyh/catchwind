@@ -35,7 +35,8 @@ struct RadarPane: View {
                     if let oversizedText { Text(oversizedText) }
                 }
             } footer: {
-                FormFooter("Leaderboard scores come from the Open ASR Leaderboard and are not measured on this Mac. Download and Test measures speed here, and accuracy on your recordings if you made them. A model must stay ahead for 48 hours before you hear about it, and you get at most one alert every 14 days.")
+                FormFooter((settings.language == "en" ? "" : "Leaderboard scores are for English, so they may not hold for your language. ")
+                    + "Leaderboard scores come from the Open ASR Leaderboard and are not measured on this Mac. Download and Test measures speed here, and accuracy on your recordings if you made them. A model must stay ahead for 48 hours before you hear about it, and you get at most one alert every 14 days.")
             }
 
             if !model.dismissed.isEmpty {

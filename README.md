@@ -85,7 +85,6 @@ icon becomes a filled microphone.
   Option-click still work. A shortcut with a key stops as soon as the key goes down.
 - In "Press to start and stop" mode there is no double tap. One press starts and
   the next one stops.
-
 - The microphone turns off after 15 minutes with no key held. The text goes to the
   clipboard and is never pasted. Change the limit in Settings > General. It also
   applies to "Press to start and stop" mode.
@@ -94,7 +93,7 @@ icon becomes a filled microphone.
 
 The app turns the microphone off when the Mac goes to sleep, the screen locks,
 you switch to another user account, the Accessibility permission is taken away,
-or you change or record a dictation key. Lost permission is noticed within about
+you change or record a dictation key, or the chosen microphone is unplugged. Lost permission is noticed within about
 1.5 seconds. What you said until then is transcribed and left on the clipboard,
 never pasted. If macOS hides the release of a held key, for example because a
 password field took over the keyboard, the app notices and ends the hold.
@@ -289,7 +288,7 @@ All four files are Q8_0 conversions made by handy-computer for transcribe.cpp.
 The 14 languages are English, French, German, Italian, Spanish, Portuguese,
 Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. The
 catalog lists Parakeet as English only, because the radar compares English
-results. If Cohere Transcribe 2 Nano is installed and no model is active, the
+results. For dictation, the app offers every language the loaded model has. If Cohere Transcribe 2 Nano is installed and no model is active, the
 app activates it at launch. Nothing is downloaded without your action.
 
 The converted files are modified from the originals. See
