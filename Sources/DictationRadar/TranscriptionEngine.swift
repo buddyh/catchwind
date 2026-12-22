@@ -48,6 +48,20 @@ final class TranscriptionEngine: @unchecked Sendable {
         }
     }
 
+    /// Free the model before the process exits. The engine aborts in its own exit
+    /// code when a model is still loaded, which macOS reports as a crash.
+    /// Waits for running work, but not for long, so quitting never hangs.
+    func unload(timeout: TimeInterval = 3) {
+        let done = DispatchSemaphore(value: 0)
+        queue.async {
+            self.session = nil // before the model it belongs to
+            self.model = nil
+            self.pathLock.withLock { self._loadedPath = nil }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + timeout)
+    }
+
     /// Transcribe 16 kHz mono float samples.
     func transcribe(_ pcm: [Float], language: String = "en") async throws -> String {
         try await transcribeNamingModel(pcm, language: language).text
