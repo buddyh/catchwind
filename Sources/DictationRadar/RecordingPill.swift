@@ -28,9 +28,10 @@ final class PillLevels {
 @MainActor
 final class RecordingPill {
     enum Mode {
-        case listening, transcribing
+        /// `onDefaultMicrophone`: the chosen microphone isn't available.
+        case listening(onDefaultMicrophone: Bool), transcribing
         /// Recording with no key held. `stopKey` is the shortcut that stops it.
-        case handsFree(stopKey: String)
+        case handsFree(stopKey: String, onDefaultMicrophone: Bool = false)
     }
 
     private let panel: NSPanel
@@ -80,11 +81,12 @@ final class RecordingPill {
     func show(_ mode: Mode) {
         hideTask?.cancel()
         switch mode {
-        case .listening:
+        case let .listening(onDefaultMicrophone):
             levels.reset()
-            present(.listening)
+            present(.listening(onDefaultMicrophone: onDefaultMicrophone))
         case .transcribing: present(.transcribing)
-        case let .handsFree(stopKey): present(.handsFree(stopKey: stopKey))
+        case let .handsFree(stopKey, onDefaultMicrophone):
+            present(.handsFree(stopKey: stopKey, onDefaultMicrophone: onDefaultMicrophone))
         }
     }
 
@@ -131,8 +133,8 @@ final class RecordingPill {
 
 struct PillView: View {
     enum Content: Equatable {
-        case listening, transcribing
-        case handsFree(stopKey: String)
+        case listening(onDefaultMicrophone: Bool = false), transcribing
+        case handsFree(stopKey: String, onDefaultMicrophone: Bool = false)
         case message(String)
     }
 
@@ -144,17 +146,17 @@ struct PillView: View {
     var body: some View {
         Group {
             switch content {
-            case .listening:
+            case let .listening(onDefaultMicrophone):
                 HStack(spacing: 10) {
                     RecordingDot()
                     LevelBars(levels: levels)
-                    Text("Listening")
+                    Text(onDefaultMicrophone ? "Listening with the default microphone" : "Listening")
                 }
-            case let .handsFree(stopKey):
+            case let .handsFree(stopKey, onDefaultMicrophone):
                 HStack(spacing: 10) {
                     RecordingDot()
                     LevelBars(levels: levels)
-                    Text("Hands-free")
+                    Text(onDefaultMicrophone ? "Hands-free with the default microphone" : "Hands-free")
                     HStack(spacing: 5) {
                         Keycap(label: stopKey, fontSize: 11)
                         Text("stops")

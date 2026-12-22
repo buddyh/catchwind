@@ -28,6 +28,50 @@ struct GeneralPane: View {
             }
 
             Section {
+                Picker("Microphone", selection: microphone) {
+                    Text("System default").tag(String?.none)
+                    Divider()
+                    ForEach(model.microphones) { Text($0.name).tag(String?.some($0.id)) }
+                    if let id = settings.microphoneID, !model.microphones.contains(where: { $0.id == id }) {
+                        Text("\(settings.microphoneName ?? "Chosen microphone") (not connected)").tag(String?.some(id))
+                    }
+                }
+                Picker(selection: $settings.handsFreeLimit) {
+                    ForEach(HandsFreeLimit.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                } label: {
+                    Text("Hands-free time limit")
+                    Text("Turns the microphone off if you forget it. Your words go to the clipboard.")
+                }
+                Toggle(isOn: $settings.playSounds) {
+                    Text("Play sounds")
+                    Text("A short sound when the microphone turns on and off.")
+                }
+            } header: {
+                Text("Microphone")
+            }
+
+            Section {
+                Picker(selection: $settings.language) {
+                    ForEach(model.languages, id: \.self) { Text(DictationLanguage.name($0)).tag($0) }
+                } label: {
+                    Text("Language")
+                    if let used = model.languageFallback {
+                        Text("Your current model doesn't have it, so \(DictationLanguage.name(used)) is used. Choose another model in Models.")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Picker(selection: $settings.wordForWord) {
+                    Text("Clean").tag(false)
+                    Text("Word for word").tag(true)
+                } label: {
+                    Text("Style")
+                    Text("Clean leaves out filler words such as “um”. Only Cohere models have this choice.")
+                }
+            } header: {
+                Text("Text")
+            }
+
+            Section {
                 Toggle(isOn: $settings.restoreClipboard) {
                     Text("Restore clipboard after pasting")
                     Text("The app pastes with Command-V, then puts back what you had copied.")
@@ -52,6 +96,16 @@ struct GeneralPane: View {
         }
         .settingsForm()
         .onDisappear { model.shortcutRecording.cancel() }
+    }
+
+    /// Saves the name too, to show it while the microphone isn't connected.
+    private var microphone: Binding<String?> {
+        Binding(
+            get: { model.settings.microphoneID },
+            set: { id in
+                if let name = model.microphones.first(where: { $0.id == id })?.name { model.settings.microphoneName = name }
+                model.settings.microphoneID = id
+            })
     }
 }
 

@@ -114,6 +114,12 @@ final class AppModel {
     /// When the leaderboard data was published upstream, e.g. "15 December 2026".
     var leaderboardUpdated: String?
 
+    var microphones: [Microphones.Device] = []
+    /// Codes of the languages that at least one model in the catalog has.
+    var languages: [String] = []
+    /// Set when the active model doesn't have the chosen language.
+    var languageFallback: String?
+
     var vocabulary = Vocabulary()
     /// Why the vocabulary file can't be read or changed right now.
     var vocabularyFailure: String?

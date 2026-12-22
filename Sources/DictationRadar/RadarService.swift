@@ -144,7 +144,8 @@ final class RadarService: NSObject {
     func evaluate() {
         // During a switch the selection is provisional and may roll back.
         // ModelManager calls onChange when it ends, which evaluates again.
-        let policy = RadarPolicy(sizeLimit: settings.radarSizeLimit)
+        var policy = RadarPolicy(sizeLimit: settings.radarSizeLimit)
+        policy.language = settings.language // a model must have the language the user speaks
         guard !models.isBusy else {
             // Still honor turning alerts off or lowering the limit right away; the full evaluation follows.
             if let shown, !settings.upgradeAlerts || shown.model.bytes > policy.maxBytes {

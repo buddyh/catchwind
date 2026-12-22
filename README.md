@@ -85,12 +85,15 @@ icon becomes a filled microphone.
   Option-click still work. A shortcut with a key stops as soon as the key goes down.
 - In "Press to start and stop" mode there is no double tap. One press starts and
   the next one stops.
+- The microphone turns off after 15 minutes with no key held. The text goes to the
+  clipboard and is never pasted. Change the limit in Settings > General. It also
+  applies to "Press to start and stop" mode.
 
 ### If dictation is interrupted
 
 The app turns the microphone off when the Mac goes to sleep, the screen locks,
 you switch to another user account, the Accessibility permission is taken away,
-or you change or record a dictation key. Lost permission is noticed within about
+you change or record a dictation key, or the chosen microphone is unplugged. Lost permission is noticed within about
 1.5 seconds. What you said until then is transcribed and left on the clipboard,
 never pasted. If macOS hides the release of a held key, for example because a
 password field took over the keyboard, the app notices and ends the hold.
@@ -166,8 +169,10 @@ Choose Settings... in the menu (Command-comma while the menu is open). The
 window also opens once on first launch.
 
 - **General:** the dictation key (Right Option, Right Command, Right Control,
-  Fn or a custom shortcut), hold to talk or press to start and stop, restoring the clipboard after a
-  paste, and Launch at Login. To use Fn, set the Globe key option ("Press Globe key to") to "Do Nothing"
+  Fn or a custom shortcut), hold to talk or press to start and stop, the microphone,
+  the hands-free time limit, sounds, the language, clean or word-for-word text,
+  restoring the clipboard after a paste, and Launch at Login. If the chosen microphone
+  isn't connected, the app uses the system's default input and says so. To use Fn, set the Globe key option ("Press Globe key to") to "Do Nothing"
   in System Settings > Keyboard, or macOS will also react to it.
 - **Vocabulary:** your own words. See Vocabulary.
 - **Models:** use, download, delete or revert models, with each model's size
@@ -283,7 +288,7 @@ All four files are Q8_0 conversions made by handy-computer for transcribe.cpp.
 The 14 languages are English, French, German, Italian, Spanish, Portuguese,
 Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. The
 catalog lists Parakeet as English only, because the radar compares English
-results. If Cohere Transcribe 2 Nano is installed and no model is active, the
+results. For dictation, the app offers every language the loaded model has. If Cohere Transcribe 2 Nano is installed and no model is active, the
 app activates it at launch. Nothing is downloaded without your action.
 
 The converted files are modified from the originals. See
@@ -399,7 +404,7 @@ A candidate counts as an upgrade only if all of these hold:
 - On the two guard sets (URGENT24 and Voice Arena Monsoon, the noisy and accented
   ones), it is not worse than the active model by more than 0.50 points.
 - It has a runnable file in the catalog.
-- That file supports English, is within the size limit, uses an allowed license
+- That file supports your language in Settings (English at first), is within the size limit, uses an allowed license
   (Apache-2.0, MIT or CC-BY-4.0), and needs no newer engine than 0.6.0.
 
 If several candidates pass, the app keeps only those that no other candidate
