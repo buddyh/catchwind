@@ -31,7 +31,7 @@ final class RecordingPill {
         /// `onDefaultMicrophone`: the chosen microphone isn't available.
         case listening(onDefaultMicrophone: Bool), transcribing
         /// Recording with no key held. `stopKey` is the shortcut that stops it.
-        case handsFree(stopKey: String)
+        case handsFree(stopKey: String, onDefaultMicrophone: Bool = false)
     }
 
     private let panel: NSPanel
@@ -85,7 +85,8 @@ final class RecordingPill {
             levels.reset()
             present(.listening(onDefaultMicrophone: onDefaultMicrophone))
         case .transcribing: present(.transcribing)
-        case let .handsFree(stopKey): present(.handsFree(stopKey: stopKey))
+        case let .handsFree(stopKey, onDefaultMicrophone):
+            present(.handsFree(stopKey: stopKey, onDefaultMicrophone: onDefaultMicrophone))
         }
     }
 
@@ -133,7 +134,7 @@ final class RecordingPill {
 struct PillView: View {
     enum Content: Equatable {
         case listening(onDefaultMicrophone: Bool = false), transcribing
-        case handsFree(stopKey: String)
+        case handsFree(stopKey: String, onDefaultMicrophone: Bool = false)
         case message(String)
     }
 
@@ -151,11 +152,11 @@ struct PillView: View {
                     LevelBars(levels: levels)
                     Text(onDefaultMicrophone ? "Listening with the default microphone" : "Listening")
                 }
-            case let .handsFree(stopKey):
+            case let .handsFree(stopKey, onDefaultMicrophone):
                 HStack(spacing: 10) {
                     RecordingDot()
                     LevelBars(levels: levels)
-                    Text("Hands-free")
+                    Text(onDefaultMicrophone ? "Hands-free with the default microphone" : "Hands-free")
                     HStack(spacing: 5) {
                         Keycap(label: stopKey, fontSize: 11)
                         Text("stops")

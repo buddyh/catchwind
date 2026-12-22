@@ -18,9 +18,11 @@ final class DictationController: NSObject {
     /// The session that something other than the user ended. Its text goes to
     /// the clipboard instead of being pasted.
     private var interruptedSession: UInt64?
-    /// What to say about an interrupted session, when the usual words don't explain it.
+    /// Why a session was interrupted, when the usual words don't explain it.
     private var interruptionNotice: (session: UInt64, text: String)?
     private var limitTask: Task<Void, Never>?
+    /// The chosen microphone wasn't available, so the default one is recording.
+    private var onDefaultMicrophone = false
     /// Audio length and transcription time of the latest transcript, kept
     /// until its session reaches the insert step.
     private var lastMeasure: (session: UInt64, seconds: Double, ms: Double, modelPath: String?)?
@@ -51,7 +53,7 @@ final class DictationController: NSObject {
             Task { @MainActor in pill.setLevel(rms: rms) }
         }
         recorder.onLost = { [weak self] in
-            self?.interrupt(notice: "The microphone was disconnected. The text is on the clipboard.")
+            self?.interrupt(notice: "The microphone was disconnected.")
         }
         hotkey.isRecording = { [weak self] in self?.isRecording ?? false }
         applySettings()
@@ -129,8 +131,12 @@ final class DictationController: NSObject {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self, machine.state == .recording(session: session),
                   hotkey.mode == .toggle || hotkey.isHandsFree else { return }
-            interrupt(notice: "Hands-free time limit reached. The text is on the clipboard.")
+            interrupt(notice: "Hands-free time limit reached.")
         }
+    }
+
+    private func notice(for session: UInt64) -> String? {
+        interruptionNotice?.session == session ? interruptionNotice?.text : nil
     }
 
     private func playSound(_ name: String) {
@@ -168,7 +174,7 @@ final class DictationController: NSObject {
 
     private func latched() {
         guard isRecording else { return }
-        pill.show(.handsFree(stopKey: settings.hotkey.label))
+        pill.show(.handsFree(stopKey: settings.hotkey.label, onDefaultMicrophone: onDefaultMicrophone))
         onStateChange?(machine.state)
     }
 
@@ -223,9 +229,9 @@ final class DictationController: NSObject {
             }
             focusAtKeyDown = inserter.snapshotFocus()
             do {
-                let usesChosen = try recorder.start(microphone: settings.microphoneID)
+                onDefaultMicrophone = try !recorder.start(microphone: settings.microphoneID)
                 playSound("Tink")
-                pill.show(.listening(onDefaultMicrophone: !usesChosen))
+                pill.show(.listening(onDefaultMicrophone: onDefaultMicrophone))
                 startTimeLimit(session: session)
             } catch {
                 machine.handle(.cancel)
@@ -257,7 +263,9 @@ final class DictationController: NSObject {
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
                     lastMeasure = (session, seconds, ms, modelPath)
                     send(.transcriptReady(session: session, text: text))
-                    if machine.state == .idle { pill.hide() }
+                    if machine.state == .idle { // nothing was said
+                        if let notice = notice(for: session) { pill.flash(notice) } else { pill.hide() }
+                    }
                 } catch {
                     send(.transcriptionFailed(session: session))
                 }
@@ -281,7 +289,7 @@ final class DictationController: NSObject {
                 switch outcome {
                 case .pasted: break
                 case let .leftOnClipboard(reason):
-                    pill.flash(interruptionNotice?.session == session ? interruptionNotice!.text : reason)
+                    pill.flash(notice(for: session).map { "\($0) The text is on the clipboard." } ?? reason)
                 case let .refused(reason): pill.flash(reason)
                 }
                 send(.insertionFinished(session: session))

@@ -12,6 +12,7 @@ import Testing
 
     @Test func aMultichannelMicrophoneKeepsItsLevel() {
         #expect(MonoMix.mix([[0, 0], [0.5, -0.5], [0, 0], [0, 0]]) == [0.5, -0.5])
+        #expect(MonoMix.mix([[0.001, 0.001], [0.5, -0.5]]) == [0.5, -0.5]) // a noisy unused input
         #expect(MonoMix.mix([[0.25, 0.5], [0.75, 0]]) == [0.5, 0.25])
         #expect(MonoMix.mix([[0.1, 0.2]]) == [0.1, 0.2])
         #expect(MonoMix.mix([[0, 0], [0, 0]]) == [0, 0])

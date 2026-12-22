@@ -28,7 +28,8 @@ final class VoiceSampleRecorder {
         self.model = model
         self.store = store
         audio.onLost = { [weak self] in
-            self?.stop()
+            // A cut-off sentence must not replace a good recording.
+            self?.discard()
             self?.model.voiceMessage = "The microphone was disconnected. Record this sentence again."
         }
     }
@@ -71,6 +72,7 @@ final class VoiceSampleRecorder {
         limit?.cancel()
         limit = nil
         let pcm = audio.stop()
+        model.voiceMessage = nil // it was about the recording that just ended
         model.voiceRecordingPrompt = nil
         do {
             try store.save(prompt: prompt, pcm: pcm)
@@ -85,13 +87,15 @@ final class VoiceSampleRecorder {
         }
     }
 
+    private func discard() {
+        limit?.cancel()
+        limit = nil
+        _ = audio.stop()
+        model.voiceRecordingPrompt = nil
+    }
+
     func deleteAll() {
-        if model.voiceRecordingPrompt != nil {
-            limit?.cancel()
-            limit = nil
-            _ = audio.stop()
-            model.voiceRecordingPrompt = nil
-        }
+        if model.voiceRecordingPrompt != nil { discard() }
         do {
             try store.deleteAll()
             model.voiceMessage = nil

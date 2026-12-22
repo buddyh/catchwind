@@ -9,9 +9,8 @@ final class AudioRecorder: @unchecked Sendable {
     private var engineDevice: AudioDeviceID?
     private let lock = NSLock()
     private var samples: [Float] = []
-    private var converter: AVAudioConverter?
     /// The chosen microphone being recorded, or nil for the system's default. Main thread only.
-    private var recording: (uid: String?, restarts: Int)?
+    private var recording: (uid: String?, restarts: [Date])?
     private var observers: [NSObjectProtocol] = []
     /// Called on the main thread when the microphone went away during a
     /// recording. `stop()` still returns what was heard until then.
@@ -30,11 +29,11 @@ final class AudioRecorder: @unchecked Sendable {
         lock.withLock { samples.removeAll(keepingCapacity: true) }
         observeDevices()
         if let uid, let device = Microphones.deviceID(uid: uid), (try? start(on: device)) != nil {
-            recording = (uid, 0)
+            recording = (uid, [])
             return true
         }
         try start(on: nil)
-        recording = (nil, 0)
+        recording = (nil, [])
         return uid == nil
     }
 
@@ -43,8 +42,9 @@ final class AudioRecorder: @unchecked Sendable {
     private func observeDevices() {
         guard observers.isEmpty else { return }
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.engineChanged() }
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] _ in
+            // The engine waits for this block, and must not be replaced until it returns.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.engineChanged() } }
         })
         observers.append(center.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: .main) { [weak self] note in
             let gone = (note.object as? AVCaptureDevice)?.uniqueID
@@ -59,16 +59,29 @@ final class AudioRecorder: @unchecked Sendable {
 
     /// Go on with the same microphone when it still works. The default input
     /// may be another device by now, which is what the user would expect.
+    /// A device can need a moment, so try again before giving up.
     @MainActor private func engineChanged() {
-        guard let current = recording, !engine.isRunning else { return }
-        let device = current.uid.flatMap(Microphones.deviceID(uid:))
-        guard current.restarts < 3, current.uid == nil || device != nil else { return lost() }
-        recording?.restarts += 1
+        guard var current = recording, !engine.isRunning else { return }
+        current.restarts = current.restarts.filter { $0.timeIntervalSinceNow > -10 }
+        guard current.restarts.count < 6 else { return lost() }
+        current.restarts.append(Date())
+        recording = current
         engine.inputNode.removeTap(onBus: 0)
         engine = AVAudioEngine()
         engineDevice = nil
-        do { try start(on: device) } catch { lost() }
+        do {
+            let device = current.uid.flatMap(Microphones.deviceID(uid:))
+            if current.uid != nil, device == nil { throw Self.unavailable }
+            try start(on: device)
+        } catch {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                MainActor.assumeIsolated { self?.engineChanged() }
+            }
+        }
     }
+
+    private static let unavailable = NSError(domain: "AudioRecorder", code: 2,
+                                             userInfo: [NSLocalizedDescriptionKey: "The microphone can't be used."])
 
     @MainActor private func lost() {
         guard recording != nil else { return }
@@ -86,8 +99,7 @@ final class AudioRecorder: @unchecked Sendable {
                       AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
                                            &id, UInt32(MemoryLayout<AudioDeviceID>.size)) == noErr else {
                     engine = AVAudioEngine()
-                    throw NSError(domain: "AudioRecorder", code: 2,
-                                  userInfo: [NSLocalizedDescriptionKey: "The microphone can't be used."])
+                    throw Self.unavailable
                 }
                 engineDevice = device
             }
@@ -101,12 +113,12 @@ final class AudioRecorder: @unchecked Sendable {
                           userInfo: [NSLocalizedDescriptionKey: "No microphone input is available."])
         }
         guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: inputFormat.sampleRate,
-                                       channels: 1, interleaved: false) else { return }
-        converter = AVAudioConverter(from: mono, to: targetFormat)
+                                       channels: 1, interleaved: false),
+              let converter = AVAudioConverter(from: mono, to: targetFormat) else { throw Self.unavailable }
 
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
-            self?.append(buffer)
+            self?.append(buffer, converter: converter)
         }
         engine.prepare()
         try engine.start()
@@ -138,8 +150,8 @@ final class AudioRecorder: @unchecked Sendable {
         return out
     }
 
-    private func append(_ buffer: AVAudioPCMBuffer) {
-        guard let converter, let buffer = Self.mono(buffer, format: converter.inputFormat) else { return }
+    private func append(_ buffer: AVAudioPCMBuffer, converter: AVAudioConverter) {
+        guard let buffer = Self.mono(buffer, format: converter.inputFormat) else { return }
         let ratio = targetFormat.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else { return }
