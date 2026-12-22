@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var models: ModelManager?
     private var radar: RadarService?
     private var binder: AppModelBinder?
+    private var updater: AppUpdater?
     private let radarLine = NSMenuItem(title: "Radar: starting…", action: nil, keyEquivalent: "")
     private var alertItem: NSMenuItem?
     private let modelsItem = NSMenuItem(title: "Models", action: nil, keyEquivalent: "")
@@ -45,12 +46,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         renderLoginItem()
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        updater = AppUpdater() // nil in source builds, which don't update themselves
+        if let updater {
+            menu.addItem(updater.menuItem)
+            updater.bind(to: appModel)
+        }
         menu.addItem(withTitle: "Quit Catchwind", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         statusItem.menu = menu
 
         controller = DictationController(engine: engine, settings: settings)
-        controller.onStateChange = { [weak self] state in self?.render(state) }
+        controller.onStateChange = { [weak self] state in
+            self?.render(state)
+            self?.updater?.dictationChanged(isDictating: state != .idle)
+        }
         controller.onTiming = { [weak self] line in
             self?.timingLine.title = "Last: \(line)"
             NSLog("DictationRadar timing: %@", line)
@@ -65,6 +74,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         requestMicrophone()
         startHotkeyWhenTrusted()
         setUpModels()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        updater?.terminateReply() ?? .terminateNow
     }
 
     /// Apply a change made in the Settings window to the running parts.

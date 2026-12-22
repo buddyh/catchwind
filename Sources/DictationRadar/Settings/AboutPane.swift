@@ -23,6 +23,12 @@ struct AboutPane: View {
                 .frame(maxWidth: 320)
                 .padding(.top, 14)
 
+            if model.updatesSupported {
+                Toggle("Check for updates automatically",
+                       isOn: Binding(get: { model.automaticUpdateChecks }, set: { model.setAutomaticUpdateChecks($0) }))
+                    .padding(.top, 18)
+            }
+
             VStack(spacing: 8) {
                 link("Source code", "https://github.com/buddyh/catchwind")
                 link("Speech engine: transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")

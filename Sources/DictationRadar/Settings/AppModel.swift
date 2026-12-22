@@ -143,6 +143,10 @@ final class AppModel {
     /// True when Launch at Login waits for approval in System Settings.
     var launchAtLoginNeedsApproval = false
 
+    /// False in builds that can't update themselves. The About pane then hides the setting.
+    var updatesSupported = false
+    var automaticUpdateChecks = false
+
     /// e.g. "3.2 s of audio in 41 ms"
     var lastTiming: String?
     var appVersion: String {
@@ -188,6 +192,7 @@ final class AppModel {
     var openLeaderboardLink: (String) -> Void = { _ in }
 
     var setLaunchAtLogin: (Bool) -> Void = { _ in }
+    var setAutomaticUpdateChecks: (Bool) -> Void = { _ in }
     var requestMicrophone: () -> Void = {}
     var openMicrophoneSettings: () -> Void = {}
     var openAccessibilitySettings: () -> Void = {}

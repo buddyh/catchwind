@@ -7,6 +7,12 @@ let package = Package(
     products: [
         .executable(name: "DictationRadar", targets: ["DictationRadar"]),
     ],
+    dependencies: [
+        // App updates. Pinned exactly, because the framework ships inside the app.
+        // SwiftPM names this package after its folder, so a checkout folder called
+        // "sparkle" clashes with this dependency and doesn't build.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
+    ],
     targets: [
         // transcribe.cpp v0.6.0, fetched and checksum-verified by scripts/fetch-engine.sh.
         .binaryTarget(name: "CTranscribe", path: "vendor/TranscribeCpp.xcframework"),
@@ -33,7 +39,11 @@ let package = Package(
 
         .executableTarget(
             name: "DictationRadar",
-            dependencies: ["DictationCore", "TranscribeCpp"]
+            dependencies: [
+                "DictationCore",
+                "TranscribeCpp",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ]
         ),
 
         // The tests read Fixtures from the source tree, so it is not a bundle resource.

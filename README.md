@@ -35,10 +35,12 @@ open build/Catchwind.app
 1. Runs `scripts/fetch-engine.sh`. It downloads the pinned transcribe.cpp
    v0.6.0 xcframework from the transcribe.cpp GitHub release and checks its
    SHA-256 before use. The result goes in `vendor/`.
-2. Builds the release binary for arm64 with `swift build`.
+2. Builds the release binary for arm64 with `swift build`, which also downloads
+   the pinned Sparkle framework (used for app updates, see Updates).
 3. Assembles `build/Catchwind.app` with the model catalog, the bundled
-   radar manifest, the two test clips and the engine framework.
-4. Signs the app. It uses the first "Developer ID Application" identity in your
+   radar manifest, the two test clips, the license notices and the engine and
+   Sparkle frameworks.
+4. Signs the frameworks and their helpers, then the app. It uses the first "Developer ID Application" identity in your
    keychain, or `SIGN_IDENTITY` if you set it, or an ad hoc signature. A stable
    identity keeps your Microphone and Accessibility grants across rebuilds. An
    ad hoc signature does not.
@@ -192,6 +194,21 @@ paste in these cases:
 
 If the frontmost app has no focused field, the app still pastes.
 
+## Updates
+
+Release builds can update themselves with [Sparkle](https://sparkle-project.org).
+Choose Check for Updates... in the menu, or turn on "Check for updates
+automatically" in Settings > About to check once a day. Automatic checks are off
+until you allow them: the app asks once, the second time it runs. When a daily
+check finds an update, the menu item changes to "Update to <version>...".
+
+If you install an update while you dictate, the app waits until your text is
+pasted before it restarts.
+
+An app you build from source has no update controls and never checks for
+updates. It lacks the public key that updates are verified with. Only
+`scripts/release.sh` adds that key. See `RELEASING.md`.
+
 ## Permissions
 
 | Permission | Why |
@@ -231,11 +248,13 @@ The app makes these network requests, and no others:
 | --- | --- | --- |
 | Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | A plain GET for one pinned file. No audio, no text. |
 | Radar refresh from `https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch and every 6 hours | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
+| Update check from `https://github.com/buddyh/catchwind/releases/latest/download/appcast.xml` (`SUFeedURL` in Info.plist), which redirects to GitHub storage | Release builds only: when you choose Check for Updates, and once a day if you turned on automatic checks | A plain GET. The User-Agent header names the app and Sparkle versions. No system profile is sent. |
+| Update download from the project's GitHub releases, which also redirects to GitHub storage | Release builds only: when you install an update, or in the background if you chose automatic downloads in the update window | The same as the update check. |
 
 As with any HTTPS request, the servers can see your IP address.
 
-Building from source also fetches the engine from GitHub (`scripts/fetch-engine.sh`).
-That happens in the build, not in the running app.
+Building from source also fetches the engine (`scripts/fetch-engine.sh`) and
+Sparkle (Swift Package Manager) from GitHub. That happens in the build, not in the running app.
 
 Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
 downloaded models and the model selection (`Models/`), the cached radar
@@ -475,6 +494,9 @@ swift build
 swift test
 ```
 
+Don't name the checkout folder `sparkle`. Swift Package Manager would confuse it
+with the Sparkle package and stop with "product 'Sparkle' not found".
+
 Layout:
 
 - `Sources/DictationCore`: logic with no AppKit (state machine, hotkey tracking and
@@ -484,6 +506,8 @@ Layout:
 - `Sources/DictationRadar`: the menu bar app.
 - `Sources/TranscribeCpp`: the transcribe.cpp Swift wrapper, copied from the
   transcribe.cpp repository (see `Sources/TranscribeCpp/VENDORED.md`).
+- `scripts/release.sh`: builds, notarizes and publishes a release (see
+  `RELEASING.md`).
 - `scripts/radar`: the leaderboard importer, the issue script, and their tests
   (`python3 -m unittest discover -s scripts/radar`).
 - `data/runtime-catalog.json`: the pinned model catalog.
