@@ -44,6 +44,20 @@ import Testing
         #expect(p.state.shownKey == nil)
     }
 
+    @Test func aHeldBackAlertReturnsAfterTheOneThatTookItsPlace() throws {
+        var p = AlertPacer()
+        let large = try nano()
+        let small = try nano(revision: "f00dbab") // a different candidate key
+        _ = p.candidateToShow(from: [large, small], now: t0)
+        p.markShown(large, now: t0 + 2 * day)
+        #expect(p.candidateToShow(from: [small], heldBack: [large], now: t0 + 3 * day) == nil)
+        #expect(p.candidateToShow(from: [small], heldBack: [large], now: t0 + 16 * day) == small)
+        p.markShown(small, now: t0 + 16 * day)
+        #expect(p.candidateToShow(from: [large, small], now: t0 + 17 * day) == small)
+        p.dismiss(small)
+        #expect(p.candidateToShow(from: [large, small], now: t0 + 17 * day) == large)
+    }
+
     @Test func theSizeLimitKeepsTheHoldAndTheSnooze() throws {
         var p = AlertPacer()
         let c = try nano()
