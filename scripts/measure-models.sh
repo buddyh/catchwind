@@ -12,7 +12,8 @@ APP="$(swift build -c release --package-path "$ROOT" --show-bin-path)/DictationR
 sysctl -n machdep.cpu.brand_string
 for round in 1 2; do
   for model in "$@"; do
-    result="$("$APP" --selftest "$model" "$CLIP" 15 2>/dev/null | /usr/bin/grep -o 'median_ms=[0-9.]*')"
+    output="$("$APP" --selftest "$model" "$CLIP" 15 2>/dev/null)" || { echo "$model: $output" >&2; exit 1; }
+    result="$(/usr/bin/grep -o 'median_ms=[0-9.]*' <<<"$output")"
     echo "round $round  $(basename "$model")  $result"
   done
 done
