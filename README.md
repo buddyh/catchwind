@@ -131,9 +131,9 @@ window also opens once on first launch.
   in this app, has open weights, or is a cloud service.
 - **History:** your recent transcripts, with search, copy and delete. See
   Privacy for how they are stored.
-- **Radar:** when the leaderboard was last checked, Check Now, the current
-  suggestion, Your Voice (see Local A/B test), upgrade alerts on or off, and
-  suggestions you dismissed.
+- **Radar:** when the app last checked for new data, how old the data is, Check
+  Now, the current suggestion, Your Voice (see Local A/B test), upgrade alerts
+  on or off, the largest download to suggest, and suggestions you dismissed.
 - **Permissions:** microphone and Accessibility status, with links to System
   Settings.
 
@@ -263,13 +263,28 @@ do not trigger commits.
 To build a local manifest offline, run
 `python3 scripts/radar/import_leaderboard.py --config-file scripts/radar/fixtures/space-config.json --no-metadata --out /tmp/radar-offline.json`.
 
+### Age of the data
+
+The app can fetch the manifest without a problem while the daily job is broken,
+so it also shows how old the data is. It reads `checkedAt`, the last time the
+job checked the leaderboard, or `generatedAt`, when the content last changed, if
+`checkedAt` is missing or not usable. A date more than one day in the future is
+not used. When the data is more than 14 days old, or has no usable date,
+Settings > Radar shows a warning and the menu shows the problem instead of "up
+to date". Suggestions still work with old data.
+
+If the saved and bundled manifests have the same `generatedAt`, the app uses the
+one with the later `checkedAt`.
+
 ### Joining rows to the catalog
 
 Each catalog entry has a `leaderboardId`, the Hugging Face repo in the row's
 model link. The importer joins on it. A matched row carries the pinned file
 (`runtime`). Rows with no catalog entry stay in the manifest with
 `runtime: null`, so the app can tell "nothing better" from "better, but not
-runnable yet". The catalog is reviewed by hand. Hashes come from Hugging Face
+runnable yet". Settings > Radar counts the open models that are better but not
+available in the app yet. Cloud services are not counted, because they can never
+run on your Mac. The catalog is reviewed by hand. Hashes come from Hugging Face
 LFS metadata at the pinned revision.
 
 The app also checks that a suggested model matches its own bundled catalog
@@ -287,12 +302,18 @@ A candidate counts as an upgrade only if all of these hold:
 - On the two guard sets (URGENT24 and Voice Arena Monsoon, the noisy and accented
   ones), it is not worse than the active model by more than 0.50 points.
 - It has a runnable file in the catalog.
-- That file supports English, is under 1 GiB, uses an allowed license
+- That file supports English, is within the size limit, uses an allowed license
   (Apache-2.0, MIT or CC-BY-4.0), and needs no newer engine than 0.6.0.
 
 If several candidates pass, the app keeps only those that no other candidate
-beats on both average WER and download size, best WER first. Because of the 1 GiB
-limit, Cohere Transcribe 2 (2.35 GB) is never suggested. You can still pick it
+beats on both average WER and download size, best WER first.
+
+The size limit is 1 GB unless you change "Largest download to suggest" in
+Settings > Radar to 2 GB, 3 GB or no limit (1 GB here is 1 GiB, 1,073,741,824
+bytes). A change applies at once, but a model that a higher limit lets in must
+still pass the 48-hour hold (see Alert rules). With the 1 GB and 2 GB limits,
+Cohere Transcribe 2 (2.35 GB) is not suggested. When size is the only thing that
+rules out a better model, Settings > Radar says so. You can always pick any model
 under Models.
 
 The scores are reference numbers from the leaderboard. The menu says so. They
@@ -361,7 +382,7 @@ the `RadarDemo` default skips the hold and cooldown so you can see an alert on
 day one.
 
 `DictationRadar --radar-check <active model id> [manifest.json]` prints what the
-scorer would suggest for a given active model.
+scorer would suggest for a given active model, with the 1 GB size limit.
 
 ## Development
 
@@ -383,7 +404,9 @@ Layout:
 - `scripts/radar`: the leaderboard importer and its tests
   (`python3 -m unittest discover -s scripts/radar`).
 - `data/runtime-catalog.json`: the pinned model catalog.
-- `radar/v1.json`: the generated radar manifest.
+- `radar/v1.json`: the generated radar manifest. Tests with exact figures use a
+  saved copy in `Tests/DictationCoreTests/Fixtures`, so a daily update can't
+  break them.
 
 When run with `swift run` instead of from the app bundle, the app reads the
 catalog, manifest and clips from the current directory, so run it from the
