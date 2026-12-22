@@ -219,11 +219,13 @@ final class DictationController: NSObject {
             Task {
                 let started = ContinuousClock.now
                 do {
-                    let (text, modelPath) = try await engine.transcribeNamingModel(pcm, words: vocabulary.words)
+                    let (raw, modelPath) = try await engine.transcribeNamingModel(pcm, words: vocabulary.words)
+                    // Off the main thread, because a huge list takes a while on a long text.
+                    let text = await Task.detached(priority: .userInitiated) { vocabulary.corrected(raw) }.value
                     let ms = (ContinuousClock.now - started) / .milliseconds(1)
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
                     lastMeasure = (session, seconds, ms, modelPath)
-                    send(.transcriptReady(session: session, text: vocabulary.corrected(text)))
+                    send(.transcriptReady(session: session, text: text))
                     if machine.state == .idle { pill.hide() }
                 } catch {
                     send(.transcriptionFailed(session: session))
