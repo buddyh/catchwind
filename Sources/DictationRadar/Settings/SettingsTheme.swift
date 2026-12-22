@@ -3,12 +3,24 @@ import SwiftUI
 
 /// Colors and small building blocks shared by the Settings panes.
 extension Color {
-    /// The radar's signature color. A calm teal, a little brighter in dark mode.
-    static let radar = Color(nsColor: NSColor(name: "RadarTeal") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.27, green: 0.84, blue: 0.75, alpha: 1)
-            : NSColor(srgbRed: 0.03, green: 0.58, blue: 0.53, alpha: 1)
-    })
+    /// The app's one accent, for the moving lines, links and what is in use.
+    static let wind = dynamic("Wind", light: (0.043, 0.424, 0.486), dark: (0.498, 0.827, 0.863))
+    /// The accent behind white text. Darker in dark mode, so the text stays readable.
+    static let windFill = dynamic("WindFill", light: (0.043, 0.424, 0.486), dark: (0.110, 0.478, 0.537))
+    /// The background of the window, the menu bar panel and the pill.
+    static let paper = dynamic("Paper", light: (0.984, 0.988, 0.988), dark: (0.059, 0.110, 0.129))
+
+    private static func dynamic(_ name: String, light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(nsColor: NSColor(name: name) { appearance in
+            let c = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+}
+
+extension Font {
+    /// What the user said is always set in the system's serif, New York.
+    static func words(_ size: CGFloat) -> Font { .system(size: size, design: .serif) }
 }
 
 /// A rounded tile with a white SF Symbol, like the icons in System Settings.
@@ -78,50 +90,12 @@ struct StatusBadge: View {
     }
 }
 
-/// Behind-window vibrancy for the sidebar.
-struct VisualEffectBackground: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .sidebar
-
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = material
-        view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {
-        view.material = material
-    }
-}
-
 extension NSColor {
     /// A keycap: white in light mode, a raised gray in dark mode.
     static let keycapFill = NSColor(name: "KeycapFill") { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(white: 0.36, alpha: 1)
             : NSColor.white
-    }
-
-    /// What the sidebar looks like over a plain desktop. Used only by snapshot
-    /// renders, which can't capture behind-window vibrancy.
-    static let snapshotSidebar = NSColor(name: "SnapshotSidebar") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.165, green: 0.165, blue: 0.175, alpha: 1)
-            : NSColor(srgbRed: 0.905, green: 0.905, blue: 0.915, alpha: 1)
-    }
-}
-
-/// Snapshot renders can't capture behind-window vibrancy, so they use a flat
-/// color close to what the sidebar shows over a plain desktop.
-private struct SnapshotModeKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var isSnapshot: Bool {
-        get { self[SnapshotModeKey.self] }
-        set { self[SnapshotModeKey.self] = newValue }
     }
 }
 

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Opens the Settings window. CONTRACT: `show(model:)` is the only entry point
+/// Opens the app's window. CONTRACT: `show(model:)` is the only entry point
 /// the rest of the app uses.
 ///
 /// The app runs as an accessory (no Dock icon), so `show` activates the app
@@ -28,25 +28,19 @@ final class SettingsWindowController {
 
     private func makeWindow(model: AppModel) -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 720, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 620),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: true
         )
-        window.title = "Catchwind Settings"
+        window.title = "Catchwind"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        // An empty unified toolbar makes the tall title bar band that the
-        // sidebar and the pane title sit in, as in System Settings.
-        let toolbar = NSToolbar(identifier: "SettingsToolbar")
-        toolbar.showsBaselineSeparator = false
-        window.toolbar = toolbar
-        window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
         window.contentMinSize = NSSize(width: 680, height: 480)
         window.contentViewController = Self.hosting(model)
-        window.setContentSize(NSSize(width: 720, height: 600))
+        window.setContentSize(NSSize(width: 760, height: 620))
         if !window.setFrameUsingName("DictationRadarSettings") {
             window.center()
         }

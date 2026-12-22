@@ -15,7 +15,8 @@ without a restart.
 It is inside the app. Find it once per session:
 
 ```sh
-CW=/Applications/Catchwind.app/Contents/MacOS/DictationRadar
+CW="$(readlink "$HOME/Library/Application Support/Dictation Radar/catchwind")" # the app updates this link when it starts
+[ -x "$CW" ] || CW=/Applications/Catchwind.app/Contents/MacOS/DictationRadar
 [ -x "$CW" ] || CW="$(ps -axo comm= | grep '/Catchwind.app/Contents/MacOS/DictationRadar$' | head -1)"
 [ -x "$CW" ] || CW="$(mdfind 'kMDItemCFBundleIdentifier == com.buddyh.dictation-radar' | head -1)/Contents/MacOS/DictationRadar"
 if /usr/bin/grep -aq "vocab <command>" "$CW"; then "$CW" vocab; echo "$CW"; else echo "This Catchwind has no vocab command. Update it first."; fi
@@ -24,6 +25,10 @@ if /usr/bin/grep -aq "vocab <command>" "$CW"; then "$CW" vocab; echo "$CW"; else
 Keep the `grep` check, and always pass `vocab` first. An older version, or a call
 without `vocab`, starts a second copy of the app instead. If your shell forgets
 variables between calls, use the printed path in place of `$CW`.
+
+The word list is in `~/Library/Application Support/Dictation Radar`. If a sandbox
+refuses the write, ask the user to approve that one command. Don't look for
+another way in, such as System Settings or controlling the screen.
 
 | Command | Does |
 |---|---|

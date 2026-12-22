@@ -9,7 +9,6 @@ struct HistoryPane: View {
     @State private var confirmTurnOff = false
     @State private var copiedID: UUID?
     @State private var expanded: Set<UUID> = []
-    @State private var fixing: AppModel.HistoryItem?
 
     /// `query` starts the pane with a search, for snapshot renders.
     init(model: AppModel, query: String = "") {
@@ -77,7 +76,7 @@ struct HistoryPane: View {
                                        expanded: !trimmedQuery.isEmpty || expanded.contains(item.id),
                                        canCollapse: trimmedQuery.isEmpty,
                                        copy: { copy(item) },
-                                       fix: { fixing = item },
+                                       fix: { model.fixing = item },
                                        delete: { model.deleteHistoryItem(item.id) },
                                        toggleExpanded: { toggleExpanded(item.id) })
                         }
@@ -88,7 +87,6 @@ struct HistoryPane: View {
             }
         }
         .settingsForm()
-        .sheet(item: $fixing) { FixWordSheet(model: model, transcript: $0.text) }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { model.clearHistory() }
         } message: {
@@ -197,6 +195,7 @@ private struct HistoryRow: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(highlighted)
+                    .font(.words(15))
                     .lineLimit(expanded ? nil : Self.collapsedLines)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -210,6 +209,7 @@ private struct HistoryRow: View {
                     })
                     .background(alignment: .topLeading) {
                         Text(highlighted)
+                            .font(.words(15))
                             .fixedSize(horizontal: false, vertical: true)
                             .hidden()
                             .background(GeometryReader { full in
@@ -253,7 +253,7 @@ private struct HistoryRow: View {
                 Button(action: copy) {
                     if copied {
                         Label("Copied", systemImage: "checkmark")
-                            .foregroundStyle(Color.radar)
+                            .foregroundStyle(Color.wind)
                             .frame(height: 22)
                     } else {
                         Image(systemName: "doc.on.doc")

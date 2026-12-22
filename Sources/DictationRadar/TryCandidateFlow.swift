@@ -69,7 +69,7 @@ enum TryCandidateFlow {
             \(candidate.model.displayName): \(wer(c.errors))
             """)
         } else {
-            parts.append("Not tested on your voice. Record sentences in Settings > Radar to add that check.")
+            parts.append("Not tested on your voice. Record sentences on the Radar page to add that check.")
         }
         parts.append("""
         Speed on this Mac (median of \(ABTester.runs) runs):

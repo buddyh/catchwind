@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import DictationCore
 
-/// Everything the Settings window shows and every action it can take.
+/// Everything the window and the menu bar panel show, and every action they can take.
 ///
 /// CONTRACT: the SwiftUI views read only these properties and call only these
 /// methods. The backend fills in the bodies marked "BACKEND" and calls
@@ -83,7 +83,47 @@ final class AppModel {
         let milliseconds: Double
     }
 
+    enum Dictation: Equatable { case ready, listening, handsFree, transcribing }
+
+    /// Something that stops dictation from working, or a better model.
+    enum Notice: Hashable {
+        case accessibility, microphone, noModel, catalogMissing
+        case update(String)
+        case modelNotLoaded(String)
+        case betterModel(String)
+    }
+
     // MARK: State (read by the views)
+
+    /// The page the window shows.
+    var pane = SettingsPane.today
+    /// The transcript in the Fix a Word sheet.
+    var fixing: HistoryItem?
+    var dictation = Dictation.ready
+    var levels = VoiceLevels()
+    /// The app's own list of models can't be read, so nothing can be loaded.
+    var catalogMissing = false
+    /// The version of an update that is ready to install.
+    var waitingUpdate: String?
+
+    /// The most important first.
+    var notices: [Notice] {
+        var result: [Notice] = []
+        if accessibility == .denied { result.append(.accessibility) }
+        if microphone == .denied { result.append(.microphone) }
+        if catalogMissing { result.append(.catalogMissing) }
+        // While a model loads or downloads there is nothing to report yet.
+        if canChangeModel, !models.isEmpty {
+            if let failed = models.first(where: { $0.status == .activeNotLoaded }) {
+                result.append(.modelNotLoaded(failed.displayName))
+            } else if !models.contains(where: { $0.status == .active }) {
+                result.append(.noModel)
+            }
+        }
+        if let waitingUpdate { result.append(.update(waitingUpdate)) }
+        if let suggestion { result.append(.betterModel(suggestion.displayName)) }
+        return result
+    }
 
     let settings: SettingsStore
     /// The "press your shortcut" field in the General pane.
@@ -165,6 +205,13 @@ final class AppModel {
 
     // MARK: Actions (called by the views). BACKEND fills these in.
 
+    /// Show the window at a page.
+    var open: (SettingsPane) -> Void = { _ in }
+    var stopDictation: () -> Void = {}
+    var cancelDictation: () -> Void = {}
+    /// Nil in builds that can't update themselves.
+    var checkForUpdates: (() -> Void)?
+
     /// Download if needed, then switch to the model.
     var selectModel: (String) -> Void = { _ in }
     /// Download without switching.
@@ -190,6 +237,7 @@ final class AppModel {
     var addWord: (String, [String]) -> String? = { _, _ in nil }
     var removeWord: (String) -> Void = { _ in }
     var openVocabularyFile: () -> Void = {}
+    var copyAgentInstructions: () -> Void = {}
 
     var copyHistoryItem: (UUID) -> Void = { _ in }
     var deleteHistoryItem: (UUID) -> Void = { _ in }

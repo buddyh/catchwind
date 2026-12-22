@@ -143,12 +143,7 @@ private struct HotkeyPicker: View {
             .padding(.vertical, 12)
             .background {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.035))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.08),
-                                  lineWidth: selected ? 1.5 : 0.5)
+                    .fill(selected ? Color.wind.opacity(0.18) : Color.primary.opacity(0.035))
             }
             .contentShape(RoundedRectangle(cornerRadius: 9))
         }
@@ -181,7 +176,7 @@ private struct CustomShortcutRow: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Hotkey.custom(custom).spokenName)
                     if isSelected {
-                        StatusBadge(text: "In use", symbol: "checkmark", color: .accentColor)
+                        StatusBadge(text: "In use", symbol: "checkmark", color: .wind)
                     } else {
                         Button("Use") { preference.select(.custom(custom)) }
                     }
@@ -214,7 +209,7 @@ private struct CustomShortcutRow: View {
         .padding(.horizontal, 8)
         .overlay {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: 1.5)
+                .fill(Color.wind.opacity(0.14))
         }
     }
 
@@ -247,7 +242,7 @@ private struct DictationSteps: View {
                 step(number: 2) {
                     Image(systemName: "waveform")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.wind)
                         .frame(height: 25)
                 } text: {
                     "Speak"
@@ -257,7 +252,7 @@ private struct DictationSteps: View {
                     if mode == .hold {
                         Image(systemName: "text.cursor")
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.wind)
                             .frame(height: 25)
                     } else {
                         keycaps(fontSize: 13)

@@ -191,7 +191,7 @@ private struct LeaderboardRowView: View {
                 // active row draws its own tint.
                 if isActive {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.radar.opacity(0.1))
+                        .fill(Color.wind.opacity(0.1))
                         .padding(.horizontal, -6)
                         .padding(.vertical, -5)
                 }
@@ -222,7 +222,7 @@ private struct WERFigure: View {
                 .frame(width: 56, height: 4)
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(highlighted ? Color.radar : Color.secondary.opacity(0.55))
+                        .fill(highlighted ? Color.wind : Color.secondary.opacity(0.55))
                         .frame(width: max(4, 56 * min(1, wer / scale)), height: 4)
                 }
         }
@@ -235,10 +235,10 @@ private struct NewBadge: View {
     var body: some View {
         Text("New")
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(Color.radar)
+            .foregroundStyle(Color.wind)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(Color.radar.opacity(0.14), in: Capsule())
+            .background(Color.wind.opacity(0.14), in: Capsule())
             .fixedSize()
     }
 }
@@ -252,7 +252,7 @@ struct AvailabilityBadge: View {
         case .inUse:
             StatusBadge(text: "In use", symbol: "checkmark", color: .green)
         case .runsHere:
-            StatusBadge(text: "Runs here", symbol: "desktopcomputer", color: .radar)
+            StatusBadge(text: "Runs here", symbol: "desktopcomputer", color: .wind)
                 .help("This app can download and run this model offline.")
         case .needsAppUpdate:
             StatusBadge(text: "Needs app update", symbol: "arrow.down.circle", color: .blue)

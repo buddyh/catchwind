@@ -9,7 +9,9 @@ final class DictationController: NSObject {
     private let hotkey = HotkeyMonitor()
     private let recorder = AudioRecorder()
     private let inserter: TextInserter
-    private let pill = RecordingPill()
+    /// The microphone level, for every view that draws it.
+    let levels = VoiceLevels()
+    private lazy var pill = RecordingPill(levels: levels)
     private let settings: SettingsStore
     let vocabulary = VocabularyCache(file: ModelLocator.vocabularyFile)
     let engine: TranscriptionEngine
@@ -29,6 +31,8 @@ final class DictationController: NSObject {
 
     /// Called after every state change, so the menu can show what's happening.
     var onStateChange: ((DictationStateMachine.State) -> Void)?
+    /// Runs before each insert, for anything that must be out of the way first.
+    var beforeInsert: (() async -> Void)?
     /// Called with a timing line after each transcription (for the menu and logs).
     var onTiming: ((String) -> Void)?
     /// Called once per transcript that goes on to be inserted, with the
@@ -278,6 +282,7 @@ final class DictationController: NSObject {
             let start = focusAtKeyDown
             let interrupted = interruptedSession == session
             Task {
+                await beforeInsert?()
                 // Record as soon as the text is accepted, not after the clipboard
                 // restore wait, so a Clear History in that wait stays cleared.
                 // Text refused for a password field or secure input is never

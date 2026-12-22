@@ -1,7 +1,7 @@
 import AVFoundation
 import DictationCore
 
-/// Records the user's voice samples from Settings > Radar. Each recording
+/// Records the user's voice samples from the Radar page. Each recording
 /// is saved to `ModelLocator.voiceDirectory` and used only by Download and
 /// Test, on this Mac.
 extension AppModelBinder {

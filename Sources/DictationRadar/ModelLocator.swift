@@ -44,4 +44,21 @@ enum ModelLocator {
         }
         return nil
     }
+
+    /// Leave a link to this copy of the app beside the vocabulary, so a coding agent
+    /// can find the `vocab` command wherever the app is, even from a sandbox.
+    static func linkCommand() {
+        guard let executable = Bundle.main.executablePath else { return }
+        let link = supportDirectory.appendingPathComponent("catchwind").path
+        let files = FileManager.default
+        if (try? files.destinationOfSymbolicLink(atPath: link)) == executable { return }
+        do {
+            try files.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+            // Only ever replace a link, never a file of the user's.
+            if (try? files.destinationOfSymbolicLink(atPath: link)) != nil { try files.removeItem(atPath: link) }
+            try files.createSymbolicLink(atPath: link, withDestinationPath: executable)
+        } catch {
+            NSLog("DictationRadar command link: %@", String(describing: error))
+        }
+    }
 }

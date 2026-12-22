@@ -14,7 +14,7 @@ struct RadarBlip: Hashable {
 struct RadarScope: View {
     var sweeping: Bool
     var blips: [RadarBlip]
-    var color: Color = .radar
+    var color: Color = .wind
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

@@ -19,11 +19,17 @@ enum SettingsSnapshot {
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             for shot in shots {
                 let model = sampleModel(shot.variant)
+                model.pane = shot.pane
                 let url = dir.appendingPathComponent("settings-\(shot.name)-\(name).png")
-                if renderWindow(SettingsView(model: model, pane: shot.pane), height: shot.height,
+                if renderWindow(SettingsView(model: model), height: shot.height,
                                 preset: shot.preset, appearance: appearance, to: url) {
                     written.append(url.path)
                 }
+            }
+            for (panelName, variant) in [("panel", Variant.standard), ("panel-new", .quiet)] {
+                let url = dir.appendingPathComponent("\(panelName)-\(name).png")
+                let panel = MenuPanelView(model: sampleModel(variant), close: {}).padding(24)
+                if renderView(panel, appearance: appearance, to: url) { written.append(url.path) }
             }
             for (pillName, content) in pills {
                 let url = dir.appendingPathComponent("pill-\(pillName)-\(name).png")
@@ -50,6 +56,8 @@ enum SettingsSnapshot {
     }
 
     private static let shots: [Shot] = [
+        Shot(name: "today", pane: .today, variant: .standard),
+        Shot(name: "today-new", pane: .today, variant: .quiet),
         Shot(name: "general", pane: .general, variant: .standard),
         Shot(name: "general-toggle", pane: .general, variant: .quiet),
         Shot(name: "general-custom", pane: .general, variant: .custom),
@@ -253,23 +261,18 @@ enum SettingsSnapshot {
     private static func renderWindow(_ view: SettingsView, height: CGFloat, preset: LeaderboardPreset,
                                      appearance: NSAppearance.Name, to url: URL) -> Bool {
         let window = SnapshotWindow(
-            contentRect: NSRect(x: -4000, y: -4000, width: 720, height: height),
+            contentRect: NSRect(x: -4000, y: -4000, width: 760, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        let toolbar = NSToolbar(identifier: "SnapshotToolbar")
-        toolbar.showsBaselineSeparator = false
-        window.toolbar = toolbar
-        window.toolbarStyle = .unified
         window.appearance = NSAppearance(named: appearance)
         let controller = NSHostingController(rootView: AnyView(view
-            .environment(\.isSnapshot, true)
             .environment(\.leaderboardPreset, preset)
             .environment(\.controlActiveState, .key)))
         controller.sizingOptions = []
         window.contentViewController = controller
-        window.setContentSize(NSSize(width: 720, height: height))
+        window.setContentSize(NSSize(width: 760, height: height))
         window.orderFrontRegardless()
         settle()
         guard let frameView = window.contentView?.superview else { return false }

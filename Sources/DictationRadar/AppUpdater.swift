@@ -11,6 +11,7 @@ final class AppUpdater: NSObject {
     private var controller: SPUStandardUpdaterController!
     private var automaticChecksObservation: NSKeyValueObservation?
     private let gate = RelaunchGate()
+    private var showWaiting: (String?) -> Void = { _ in }
     /// True from the moment Sparkle starts to replace the app.
     private var isRelaunching = false
 
@@ -31,6 +32,8 @@ final class AppUpdater: NSObject {
     /// and can change it too, when it asks the user on the second launch.
     func bind(to model: AppModel) {
         model.updatesSupported = true
+        showWaiting = { [weak model] in model?.waitingUpdate = $0 }
+        model.checkForUpdates = { [weak self] in self?.controller.checkForUpdates(nil) }
         model.setAutomaticUpdateChecks = { [weak self] in
             self?.controller.updater.automaticallyChecksForUpdates = $0
         }
@@ -83,9 +86,11 @@ extension AppUpdater: @preconcurrency SPUStandardUserDriverDelegate {
                                                    state: SPUUserUpdateState) {
         guard !state.userInitiated else { return }
         menuItem.title = "Update to \(update.displayVersionString)…"
+        showWaiting(update.displayVersionString)
     }
 
     func standardUserDriverWillFinishUpdateSession() {
         menuItem.title = Self.menuTitle
+        showWaiting(nil)
     }
 }
