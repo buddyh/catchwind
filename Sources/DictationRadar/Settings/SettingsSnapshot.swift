@@ -38,7 +38,7 @@ enum SettingsSnapshot {
 
     // MARK: Shots
 
-    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited, unscored }
+    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited, unscored, updates }
 
     private struct Shot {
         let name: String
@@ -72,6 +72,7 @@ enum SettingsSnapshot {
         Shot(name: "permissions", pane: .permissions, variant: .standard),
         Shot(name: "permissions-quiet", pane: .permissions, variant: .quiet),
         Shot(name: "about", pane: .about, variant: .standard),
+        Shot(name: "about-updates", pane: .about, variant: .updates),
     ]
 
     private static let pills: [(String, PillView.Content)] = [
@@ -145,6 +146,9 @@ enum SettingsSnapshot {
             model.activeModelUnscored = true
         case .custom:
             settings.hotkeyPreference.select(.custom(.init(keyCode: 49, modifiers: [.control, .option])))
+        case .updates:
+            model.updatesSupported = true
+            model.automaticUpdateChecks = true
         case .recordingShortcut:
             model.shortcutRecording.showSample(held: [.control, .option], problem: .needsMoreModifiers)
         case .quiet:

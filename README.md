@@ -194,6 +194,21 @@ paste in these cases:
 
 If the frontmost app has no focused field, the app still pastes.
 
+## Updates
+
+Release builds can update themselves with [Sparkle](https://sparkle-project.org).
+Choose Check for Updates... in the menu, or turn on "Check for updates
+automatically" in Settings > About to check once a day. Automatic checks are off
+until you allow them: the app asks once, the second time it runs. When a daily
+check finds an update, the menu item changes to "Update to <version>...".
+
+If you install an update while you dictate, the app waits until your text is
+pasted before it restarts.
+
+An app you build from source has no update controls and never checks for
+updates. It lacks the public key that updates are verified with. Only
+`scripts/release.sh` adds that key. See `RELEASING.md`.
+
 ## Permissions
 
 | Permission | Why |
@@ -233,6 +248,8 @@ The app makes these network requests, and no others:
 | --- | --- | --- |
 | Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | A plain GET for one pinned file. No audio, no text. |
 | Radar refresh from `https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch and every 6 hours | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
+| Update check from `https://github.com/buddyh/catchwind/releases/latest/download/appcast.xml` (`SUFeedURL` in Info.plist), which redirects to GitHub storage | Release builds only: when you choose Check for Updates, and once a day if you turned on automatic checks | A plain GET. The User-Agent header names the app and Sparkle versions. No system profile is sent. |
+| Update download from the project's GitHub releases, which also redirects to GitHub storage | Release builds only: when you install an update, or in the background if you chose automatic downloads in the update window | The same as the update check. |
 
 As with any HTTPS request, the servers can see your IP address.
 

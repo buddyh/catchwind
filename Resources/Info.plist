@@ -11,6 +11,14 @@
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>DRRadarURL</key><string>https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json</string>
+    <!-- Updates (Sparkle). SUPublicEDKey is left out on purpose, which turns updates off.
+         scripts/release.sh adds it to release builds from Resources/sparkle-public-key.txt.
+         Don't add it here: source builds and forks would then update from this feed. -->
+    <key>SUFeedURL</key><string>https://github.com/buddyh/catchwind/releases/latest/download/appcast.xml</string>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
+    <key>SUAllowsPackageUpdates</key><false/>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Catchwind uses the microphone only while you dictate or record voice samples in Settings. Audio stays on this Mac and is never uploaded.</string>
