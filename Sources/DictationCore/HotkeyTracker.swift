@@ -3,6 +3,7 @@ import Foundation
 /// CGEventFlags bits, as raw values, so this file needs no CoreGraphics.
 public enum ModifierFlags {
     public static let control: UInt64 = 0x0004_0000      // .maskControl
+    public static let shift: UInt64 = 0x0002_0000        // .maskShift
     public static let option: UInt64 = 0x0008_0000       // .maskAlternate
     public static let command: UInt64 = 0x0010_0000      // .maskCommand
     public static let secondaryFn: UInt64 = 0x0080_0000  // .maskSecondaryFn
