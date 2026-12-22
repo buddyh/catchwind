@@ -291,6 +291,7 @@ All four files are Q8_0 conversions made by handy-computer for transcribe.cpp.
 | --- | --- | --- | --- | --- |
 | Cohere Transcribe 2 Nano | Cohere Labs | Apache-2.0 | 14 | 528 MB |
 | Cohere Transcribe 2 | Cohere Labs | Apache-2.0 | 14 | 2.35 GB |
+| Cohere Transcribe 2 (4-bit) | Cohere Labs | Apache-2.0 | 14 | 1.4 GB |
 | Parakeet TDT 0.6B v3 | NVIDIA | CC-BY-4.0 | en | 740 MB |
 | Parakeet Ultra | Moondream | CC-BY-4.0 | en | 740 MB |
 
@@ -454,8 +455,8 @@ the Radar page to 2 GB, 3 GB or no limit (1 GB here is 1 GiB, 1,073,741,824
 bytes). A change applies at once. A model that a higher limit lets in still
 follows the 48-hour hold and the 14-day cooldown (see Alert rules). Time spent
 over the limit counts toward the hold, and lowering the limit does not discard
-an alert or a snooze: they return when you raise it again. With the 1 GB and 2 GB limits,
-Cohere Transcribe 2 (2.35 GB) is not suggested. When size is the only thing that
+an alert or a snooze: they return when you raise it again. With the 1 GB limit,
+neither Cohere Transcribe 2 file (1.4 GB and 2.35 GB) is suggested. When size is the only thing that
 rules out a better model, the Radar page says so. You can always pick any model
 under Models.
 
