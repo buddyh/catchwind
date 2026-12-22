@@ -45,7 +45,13 @@ class ReportTests(unittest.TestCase):
         def value(name):
             return float(re.search(rf"var {name}(?:: \w+)? = ([\d._]+)", swift).group(1).replace("_", ""))
 
-        self.assertEqual(value("maxBytes"), rep.MAX_BYTES)
+        # The report uses the app's standard size limit, which is one GiB.
+        limits = (ROOT / "Sources/DictationCore/RadarSizeLimit.swift").read_text()
+        self.assertIn("var maxBytes = RadarSizeLimit.standard.maxBytes", swift)
+        self.assertIn("static let standard = RadarSizeLimit.oneGB", limits)
+        self.assertIn("case .oneGB: gib\n", limits)
+        gib = re.search(r"let gib: Int64 = ([\d_]+)", limits).group(1)
+        self.assertEqual(int(gib), rep.MAX_BYTES)
         self.assertEqual(value("minAbsoluteGain"), rep.MIN_ABSOLUTE_GAIN)
         self.assertEqual(value("minRelativeGain"), rep.MIN_RELATIVE_GAIN)
         self.assertEqual(value("minSetWins"), rep.MIN_SET_WINS)
