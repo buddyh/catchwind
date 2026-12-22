@@ -28,6 +28,8 @@ final class RadarService: NSObject {
     var manifestEntries: [RadarManifest.Entry] { manifest?.models ?? [] }
     /// When the leaderboard data was published upstream, e.g. "15 December 2026".
     var leaderboardUpdated: String? { manifest?.source.lastUpdated }
+    /// How long ago the daily job last checked the leaderboard.
+    var dataAge: RadarDataAge? { manifest.map { RadarDataAge(manifest: $0, now: Date()) } }
     /// Keys ("<model id>@<revision>") the user said not to suggest again.
     var dismissedKeys: [String] { pacer.dismissedKeys }
 
@@ -173,16 +175,9 @@ final class RadarService: NSObject {
     // MARK: Menu
 
     var statusLine: String {
-        guard let manifest else { return "Radar: no leaderboard data" }
-        let checked: String
-        if lastChecked == nil {
-            checked = "not checked yet"
-        } else if lastRefreshOK {
-            checked = "up to date"
-        } else {
-            checked = "update check failed, using saved data"
-        }
-        return "Radar: leaderboard v\(manifest.source.leaderboardVersion), \(checked)"
+        guard let version = leaderboardVersion, let dataAge else { return "Radar: no leaderboard data" }
+        let status = dataAge.menuStatus(checked: lastChecked != nil, refreshOK: lastRefreshOK)
+        return "Radar: leaderboard v\(version), \(status)"
     }
 
     /// The top-of-menu item for a suggested upgrade, or nil when there is none.

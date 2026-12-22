@@ -93,6 +93,8 @@ final class AppModel {
     var radarLastChecked: Date?
     var radarLastCheckOK = false
     var radarChecking = false
+    /// How old the leaderboard data itself is. Nil when there is none.
+    var radarDataAge: RadarDataAge?
     var suggestion: Suggestion?
     var dismissed: [DismissedSuggestion] = []
     /// Open models that beat the active one but aren't available in this app yet.

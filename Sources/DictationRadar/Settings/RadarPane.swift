@@ -1,3 +1,4 @@
+import DictationCore
 import SwiftUI
 
 struct RadarPane: View {
@@ -67,6 +68,10 @@ private struct RadarStatusHeader: View {
                     .font(.title3.weight(.semibold))
                 status
                     .font(.callout)
+                if let age = model.radarDataAge {
+                    dataAge(age)
+                        .font(.callout)
+                }
                 if let summary {
                     Text(summary)
                         .font(.callout)
@@ -94,13 +99,31 @@ private struct RadarStatusHeader: View {
     @ViewBuilder private var status: some View {
         if let date = model.radarLastChecked {
             HStack(spacing: 5) {
-                Image(systemName: model.radarLastCheckOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(model.radarLastCheckOK ? Color.green : Color.orange)
-                RelativeTimeText(date: date, prefix: model.radarLastCheckOK ? "Checked " : "Last check failed, ")
+                // No green check next to a warning about old data.
+                if !model.radarLastCheckOK || model.radarDataAge?.needsWarning != true {
+                    Image(systemName: model.radarLastCheckOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(model.radarLastCheckOK ? Color.green : Color.orange)
+                }
+                RelativeTimeText(date: date, prefix: model.radarLastCheckOK ? "Checked for new data " : "Last check failed, ")
                     .foregroundStyle(model.radarLastCheckOK ? Color.secondary : Color.orange)
             }
         } else {
             Text("Not checked yet")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The data can be old even when the app's own check worked.
+    @ViewBuilder private func dataAge(_ age: RadarDataAge) -> some View {
+        if age.needsWarning {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text(age.summary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Color.orange)
+        } else {
+            Text(age.summary)
                 .foregroundStyle(.secondary)
         }
     }
