@@ -246,7 +246,11 @@ manifest untouched, when:
 - fewer than 50 rows are valid,
 - more than 5 percent of rows fail validation (a missing or out-of-range score,
   or an average that differs from the nine-set mean by more than 0.02),
-- or a catalog model does not match exactly one leaderboard row.
+- or no catalog model matches exactly one leaderboard row.
+
+If only some catalog models match, the refresh continues. A catalog model that
+matches no row, or several, is logged and left without a runnable file until it
+matches again.
 
 Each entry keeps the name the leaderboard shows (its link text), because
 several entries can share one link. The importer marks an entry `open` when

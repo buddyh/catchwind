@@ -121,10 +121,33 @@ class BuildManifestTests(unittest.TestCase):
         with self.assertRaises(imp.ValidationError):
             imp.build_manifest(broken, CATALOG, NOW)
 
-    def test_catalog_model_missing_from_board_fails(self):
+    def test_catalog_model_missing_from_board_is_left_out(self):
         catalog = copy.deepcopy(CATALOG)
         catalog["models"][0]["leaderboardId"] = "nobody/not-on-the-board"
-        with self.assertRaises(imp.ValidationError):
+        with self.assertLogs("radar", level="WARNING") as logs:
+            models = imp.build_manifest(FIXTURE, catalog, NOW)["models"]
+        self.assertIn("cohere-transcribe-2.0-nano matched 0", " ".join(logs.output))
+        self.assertEqual(len(models), 85)
+        self.assertCountEqual([m["runtime"]["id"] for m in models if m["runtime"]],
+                              [e["id"] for e in catalog["models"][1:]])
+
+    def test_catalog_model_with_several_rows_has_no_runtime(self):
+        config = copy.deepcopy(FIXTURE)
+        t = table(config)
+        target = CATALOG["models"][0]["leaderboardId"]
+        cell = t["headers"].index("model")
+        t["data"].append(next(r for r in t["data"] if f"huggingface.co/{target}\"" in r[cell]))
+        with self.assertLogs("radar", level="WARNING") as logs:
+            models = imp.build_manifest(config, CATALOG, NOW)["models"]
+        self.assertIn("cohere-transcribe-2.0-nano matched 2", " ".join(logs.output))
+        self.assertEqual([m["runtime"] for m in models if m["leaderboardId"] == target], [None, None])
+
+    def test_no_catalog_model_on_board_fails(self):
+        catalog = copy.deepcopy(CATALOG)
+        for entry in catalog["models"]:
+            entry["leaderboardId"] = "nobody/" + entry["id"]
+        with self.assertLogs("radar", level="WARNING"), \
+                self.assertRaisesRegex(imp.ValidationError, "no catalog model"):
             imp.build_manifest(FIXTURE, catalog, NOW)
 
 

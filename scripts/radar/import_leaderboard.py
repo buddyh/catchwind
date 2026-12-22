@@ -193,12 +193,17 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
     for entry in catalog["models"]:
         matches = by_id.get(entry["leaderboardId"], [])
         if len(matches) != 1:
-            raise ValidationError(
-                f"catalog model {entry['id']} matched {len(matches)} leaderboard rows (expected 1)")
+            # One renamed or duplicated row must not stop the refresh. Its rows
+            # still go in below, with no runtime.
+            log.warning("catalog model %s matched %d leaderboard rows (expected 1); leaving it out",
+                        entry["id"], len(matches))
+            continue
         seen.add(entry["leaderboardId"])
         runtime = {k: entry[k] for k in ("id", "leaderboardId", "displayName", "license", "languages", "minEngine",
                                          "quant", "file", "revision", "url", "sha256", "bytes")}
         models.append({**matches[0], "runtime": runtime})
+    if not models:
+        raise ValidationError("no catalog model matched exactly one leaderboard row")
     # Rows with no runnable artifact stay in the manifest so the app can tell
     # "better model exists but can't run yet" apart from "nothing better".
     for row in rows:
