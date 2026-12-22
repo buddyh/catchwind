@@ -126,6 +126,22 @@ final class AppModelBinder {
         return models.store.isInstalled(m) ? .installed : .notInstalled
     }
 
+    static func figures(for c: RadarCandidate) -> [AppModel.Figure] {
+        let accuracy = abs(c.gain) < 0.005
+            ? AppModel.Figure(value: "Same", unit: nil, caption: "average WER")
+            : AppModel.Figure(value: String(format: "%.2f", abs(c.gain)), unit: "points",
+                              caption: c.gain > 0 ? "lower average WER" : "higher average WER")
+        switch c.reason {
+        case .moreAccurate:
+            return [accuracy, .init(value: "\(c.setWins) of \(c.setCount)", unit: nil, caption: "test sets won")]
+        case .faster:
+            return [.init(value: String(format: "%.1f", c.timesFaster ?? 1), unit: "times", caption: "as fast on a Mac"), accuracy]
+        case .smaller:
+            let saved = ByteCountFormatter.string(fromByteCount: c.bytesSaved, countStyle: .file)
+            return [.init(value: saved, unit: nil, caption: "less disk space"), accuracy]
+        }
+    }
+
     private func updateRadar() {
         setIfChanged(\.leaderboardVersion, radar.leaderboardVersion)
         setIfChanged(\.radarLastChecked, radar.lastChecked)
@@ -143,9 +159,9 @@ final class AppModelBinder {
             AppModel.Suggestion(
                 modelID: c.model.id,
                 displayName: c.model.displayName,
-                gain: c.gain,
-                setWins: c.setWins,
-                setCount: c.setCount,
+                kind: c.kindOfModel,
+                figures: Self.figures(for: c),
+                summary: c.comparison(with: models.activeModel?.displayName ?? "your model"),
                 sizeText: ByteCountFormatter.string(fromByteCount: c.model.bytes, countStyle: .file)
             )
         }

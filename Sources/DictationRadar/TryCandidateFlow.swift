@@ -40,10 +40,10 @@ enum TryCandidateFlow {
         let alert = NSAlert()
         alert.messageText = title(candidate: candidate, result: result)
         alert.informativeText = body(candidate: candidate, active: active, result: result)
-        let v = result.verdict
+        let ready = result.verdict.confirms(candidate.reason)
         // Return keeps the current model: switching always takes a deliberate click.
-        alert.addButton(withTitle: v.passes ? "Not Now" : "Keep Current Model")
-        let switchButton = alert.addButton(withTitle: v.passes ? "Switch" : "Switch Anyway")
+        alert.addButton(withTitle: ready ? "Not Now" : "Keep Current Model")
+        let switchButton = alert.addButton(withTitle: ready ? "Switch" : "Switch Anyway")
         switchButton.keyEquivalent = ""
         NSApp.activate()
         return alert.runModal() == .alertSecondButtonReturn
@@ -52,7 +52,8 @@ enum TryCandidateFlow {
     static func title(candidate: RadarCandidate, result: ABTester.Result) -> String {
         let v = result.verdict
         let name = candidate.model.displayName
-        if v.passes { return "Ready to switch to \(name)" }
+        if v.confirms(candidate.reason) { return "Ready to switch to \(name)" }
+        if v.passes { return "\(name) isn't faster than your current model on this Mac" }
         if v.voiceOK == false && !v.speedOK { return "\(name) made more mistakes on your voice and is slower on this Mac" }
         if v.voiceOK == false { return "\(name) made more mistakes on your voice than your current model" }
         return "\(name) is slower on this Mac than the switch rule allows"
@@ -76,7 +77,7 @@ enum TryCandidateFlow {
         3 s clip: \(ms(result.active.shortMedian)) now, \(ms(result.candidate.shortMedian)) with the new model (\(delta(v.shortDeltaMs)))
         11 s clip: \(ms(result.active.longMedian)) now, \(ms(result.candidate.longMedian)) with the new model (\(delta(v.longDeltaMs)))
         """)
-        parts.append("Open ASR Leaderboard (reference, not measured here): \(String(format: "%.2f", candidate.gain)) points lower average WER, better on \(candidate.setWins) of \(candidate.setCount) test sets.")
+        parts.append("Reference, not measured here: \(candidate.comparison(with: active.displayName))")
         parts.append("You can go back any time with Models > Revert.")
         return parts.joined(separator: "\n\n")
     }

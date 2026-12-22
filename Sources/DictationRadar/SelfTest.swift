@@ -74,12 +74,14 @@ enum SelfTest {
             print("no usable manifest at \(path)")
             return 1
         }
-        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active)
+        let catalog = ModelLocator.loadCatalog()
+        let result = RadarScorer.evaluate(manifest: catalog.map(manifest.addingVariants) ?? manifest,
+                                          activeRuntimeID: active, speeds: catalog?.macSpeeds ?? .init())
         var pacer = AlertPacer()
         let shown = pacer.candidateToShow(from: result.upgrades, now: Date(), demo: true)
         print("leaderboard v\(manifest.source.leaderboardVersion), active \(active)")
         for c in result.upgrades {
-            print(String(format: "upgrade: %@ gain=%.2f wins=%d/%d bytes=%lld", c.model.id, c.gain, c.setWins, c.setCount, c.model.bytes))
+            print(String(format: "upgrade: %@ (%@) gain=%.2f wins=%d/%d bytes=%lld", c.model.id, c.kindOfModel.lowercased(), c.gain, c.setWins, c.setCount, c.model.bytes))
         }
         for c in result.overSizeLimit {
             print(String(format: "over the size limit: %@ gain=%.2f bytes=%lld", c.model.id, c.gain, c.model.bytes))

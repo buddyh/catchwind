@@ -59,6 +59,28 @@
       "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q8_0.gguf",
       "sha256": "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca",
       "bytes": 2352361856
+    },
+    {
+      "id": "cohere-transcribe-2.0-q4",
+      "leaderboardId": "CohereLabs/cohere-transcribe-2.0",
+      "displayName": "Cohere Transcribe 2 (4-bit)",
+      "license": "Apache-2.0",
+      "languages": ["en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar"],
+      "minEngine": "0.6.0",
+      "quant": "Q4_K_M",
+      "file": "cohere-transcribe-2.0-Q4_K_M.gguf",
+      "revision": "c5ee570b152bafdede71a08da15a10526d889209",
+      "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q4_K_M.gguf",
+      "sha256": "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
+      "bytes": 1404711296
     }
-  ]
+  ],
+  "macSpeeds": {
+    "note": "Milliseconds for the 11 second clip in Resources/clips, by machine and model id. Only times from one machine are compared. Apple M4 Pro: scripts/measure-models.sh, 2026-12-22. Apple M4 and M4 Max: catalog.db of transcribe.cpp 0.6.0 (metal, Q8_0, jfk).",
+    "machines": {
+      "Apple M4 Pro": { "cohere-transcribe-2.0-nano": 81, "cohere-transcribe-2.0": 230, "cohere-transcribe-2.0-q4": 239 },
+      "Apple M4": { "parakeet-tdt-0.6b-v3": 144, "parakeet-ultra": 137.8 },
+      "Apple M4 Max": { "parakeet-tdt-0.6b-v3": 60.5, "parakeet-ultra": 53.2 }
+    }
+  }
 }

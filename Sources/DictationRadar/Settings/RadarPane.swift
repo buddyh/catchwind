@@ -151,7 +151,7 @@ private struct RadarStatusHeader: View {
         }
         if model.suggestion != nil || !model.radarLastCheckOK { return waitingText }
         let none = model.settings.upgradeAlerts
-            ? "Nothing to suggest right now. A better model shows here once it has led for 48 hours, at most once every 14 days."
+            ? "Nothing to suggest right now. A more accurate, faster or smaller model shows here once it has qualified for 48 hours, at most once every 14 days."
             : "Upgrade alerts are off, so suggestions are hidden."
         return [ none, waitingText ].compactMap { $0 }.joined(separator: " ")
     }
@@ -182,7 +182,7 @@ private struct SuggestionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Label("Better model found", systemImage: "scope")
+                Label("\(suggestion.kind) model found", systemImage: "scope")
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Color.wind)
                 Text(suggestion.displayName)
@@ -190,10 +190,10 @@ private struct SuggestionCard: View {
             }
 
             HStack(alignment: .top, spacing: 18) {
-                figure(String(format: "%.2f", suggestion.gain), unit: "points", caption: "lower average WER")
-                Divider().frame(height: 34)
-                figure("\(suggestion.setWins) of \(suggestion.setCount)", unit: nil, caption: "test sets won")
-                Divider().frame(height: 34)
+                ForEach(suggestion.figures, id: \.self) { item in
+                    figure(item.value, unit: item.unit, caption: item.caption)
+                    Divider().frame(height: 34)
+                }
                 figure(suggestion.sizeText, unit: nil, caption: "download")
                 Spacer(minLength: 0)
             }

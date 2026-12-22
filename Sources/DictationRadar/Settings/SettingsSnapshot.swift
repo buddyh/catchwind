@@ -133,7 +133,11 @@ enum SettingsSnapshot {
             model.radarLastChecked = Date().addingTimeInterval(-2 * 3600)
             model.radarLastCheckOK = true
             model.suggestion = .init(modelID: "cohere-transcribe-2.0", displayName: "Cohere Transcribe 2",
-                                     gain: 0.80, setWins: 7, setCount: 9, sizeText: "2.35 GB")
+                                     kind: "More accurate",
+                                     figures: [.init(value: "0.80", unit: "points", caption: "lower average WER"),
+                                               .init(value: "9 of 9", unit: nil, caption: "test sets won")],
+                                     summary: "0.80 points lower average WER than Cohere Transcribe 2 Nano (9 of 9 test sets better).",
+                                     sizeText: "2.35 GB")
             model.waitingOnRuntimeCount = 2
             model.vocabulary = Vocabulary(parsing: "Catchwind: catch wind\nLiveTab: live tab, lifetab\nKubernetes\nPriya: pria, preeya\nPreeya: preeya")
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]

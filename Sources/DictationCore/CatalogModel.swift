@@ -39,6 +39,8 @@ public struct RuntimeCatalog: Codable, Equatable, Sendable {
     public var engine: String
     public var engineVersion: String
     public var models: [CatalogModel]
+    /// Measured on Macs. Missing in older catalogs.
+    public var macSpeeds: MacSpeeds?
 
     public static func decode(_ data: Data) throws -> RuntimeCatalog {
         try JSONDecoder().decode(RuntimeCatalog.self, from: data)

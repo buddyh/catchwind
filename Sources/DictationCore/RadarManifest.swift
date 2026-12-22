@@ -77,4 +77,18 @@ public struct RadarManifest: Codable, Equatable, Sendable {
     public func entry(runtimeID: String) -> Entry? {
         models.first { $0.runtime?.id == runtimeID }
     }
+
+    /// The manifest names one file per leaderboard row, but the catalog can hold
+    /// several files of the same model, such as a 4-bit and an 8-bit version.
+    /// This gives each extra file its own entry with that row's scores, so the
+    /// scorer can compare them. Only for scoring: a list would show the row twice.
+    public func addingVariants(from catalog: RuntimeCatalog) -> RadarManifest {
+        var result = self
+        for model in catalog.models where entry(runtimeID: model.id) == nil {
+            guard var row = models.first(where: { $0.leaderboardId == model.leaderboardId && $0.runtime != nil }) else { continue }
+            row.runtime = model
+            result.models.append(row)
+        }
+        return result
+    }
 }

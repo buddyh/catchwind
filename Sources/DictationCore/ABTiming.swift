@@ -33,6 +33,12 @@ public enum ABTiming {
         /// model on the user's own recordings. Nil when there are none.
         public var voiceOK: Bool?
         public var passes: Bool { speedOK && voiceOK != false }
+
+        /// Whether this Mac bears out what the model was suggested for. A model
+        /// suggested as faster must be faster here too.
+        public func confirms(_ reason: RadarReason) -> Bool {
+            passes && (reason != .faster || longDeltaMs < 0)
+        }
     }
 
     /// `activeVoice` and `candidateVoice` are the word errors on the user's
