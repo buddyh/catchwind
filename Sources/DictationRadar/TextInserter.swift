@@ -39,12 +39,14 @@ final class TextInserter {
     /// `accepted` runs as soon as the text is accepted for pasting or the
     /// clipboard, before any wait to restore the clipboard, and never for
     /// refused text.
-    func insert(_ text: String, startedIn start: FocusSnapshot?,
+    /// `interrupted` leaves the text on the clipboard instead of pasting it.
+    func insert(_ text: String, startedIn start: FocusSnapshot?, interrupted: Bool = false,
                 accepted: () -> Void = {}) async -> Outcome {
         let decision = InsertionPolicy.decide(
             atKeyDown: start,
             now: snapshotFocus(),
-            secureInputActive: IsSecureEventInputEnabled()
+            secureInputActive: IsSecureEventInputEnabled(),
+            interrupted: interrupted
         )
         let pasteboard = NSPasteboard.general
         if case .refuse = decision {} else { accepted() }

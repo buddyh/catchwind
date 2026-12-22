@@ -38,6 +38,19 @@ import Testing
         #expect(InsertionPolicy.decide(atKeyDown: a, now: a, secureInputActive: false) == .paste)
     }
 
+    @Test func interruptedDictationIsNeverPasted() {
+        // The lock screen turns secure input on. The text still isn't lost.
+        for secure in [false, true] {
+            if case .clipboardOnly = InsertionPolicy.decide(atKeyDown: field, now: field, secureInputActive: secure, interrupted: true) {} else {
+                Issue.record("expected clipboardOnly")
+            }
+        }
+        let password = FocusSnapshot(processID: 10, elementID: 5, isSecureField: true)
+        if case .refuse = InsertionPolicy.decide(atKeyDown: password, now: field, secureInputActive: false, interrupted: true) {} else {
+            Issue.record("expected refuse")
+        }
+    }
+
     @Test func clipboardRestoreOnlyWhenUnchanged() {
         #expect(ClipboardRestorePolicy.shouldRestore(changeCountAfterOurWrite: 7, currentChangeCount: 7))
         #expect(!ClipboardRestorePolicy.shouldRestore(changeCountAfterOurWrite: 7, currentChangeCount: 8))

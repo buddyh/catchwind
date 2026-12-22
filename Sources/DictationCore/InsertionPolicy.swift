@@ -27,8 +27,15 @@ public enum InsertionPolicy {
     public static func decide(
         atKeyDown start: FocusSnapshot?,
         now current: FocusSnapshot?,
-        secureInputActive: Bool
+        secureInputActive: Bool,
+        interrupted: Bool = false
     ) -> InsertionDecision {
+        // Interrupted dictation is never typed, so where the focus is now
+        // doesn't matter. The lock screen turns secure input on, and that
+        // must not throw the user's words away.
+        if interrupted, start?.isSecureField != true {
+            return .clipboardOnly(reason: "Dictation was interrupted. The text is on the clipboard.")
+        }
         if secureInputActive || start?.isSecureField == true || current?.isSecureField == true {
             return .refuse(reason: "Password field. Nothing was typed.")
         }
