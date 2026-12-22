@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         appModel.stopDictation = { [weak self] in self?.controller.finishDictation() }
         appModel.cancelDictation = { [weak self] in self?.controller.cancelDictation() }
         appModel.open = { [weak self] in self?.openWindow(at: $0) }
+        controller.beforeInsert = { [weak self] in await self?.panel?.waitForKeyboardReturn() }
         controller.onStateChange = { [weak self] state in
             // The panel takes the keyboard, and the text must go to the app behind it.
             if state != .idle { self?.panel?.close() }
@@ -163,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func setUpModels() {
         guard let catalog = ModelLocator.loadCatalog() else {
             modelLine.title = "Model catalog missing"
+            appModel.catalogMissing = true
             showSettingsOnFirstLaunch()
             return
         }

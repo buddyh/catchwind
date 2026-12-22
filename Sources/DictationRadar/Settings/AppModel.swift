@@ -87,7 +87,8 @@ final class AppModel {
 
     /// Something that stops dictation from working, or a better model.
     enum Notice: Hashable {
-        case accessibility, microphone, noModel
+        case accessibility, microphone, noModel, catalogMissing
+        case update(String)
         case modelNotLoaded(String)
         case betterModel(String)
     }
@@ -100,12 +101,17 @@ final class AppModel {
     var fixing: HistoryItem?
     var dictation = Dictation.ready
     var levels = VoiceLevels()
+    /// The app's own list of models can't be read, so nothing can be loaded.
+    var catalogMissing = false
+    /// The version of an update that is ready to install.
+    var waitingUpdate: String?
 
     /// The most important first.
     var notices: [Notice] {
         var result: [Notice] = []
         if accessibility == .denied { result.append(.accessibility) }
         if microphone == .denied { result.append(.microphone) }
+        if catalogMissing { result.append(.catalogMissing) }
         // While a model loads or downloads there is nothing to report yet.
         if canChangeModel, !models.isEmpty {
             if let failed = models.first(where: { $0.status == .activeNotLoaded }) {
@@ -114,6 +120,7 @@ final class AppModel {
                 result.append(.noModel)
             }
         }
+        if let waitingUpdate { result.append(.update(waitingUpdate)) }
         if let suggestion { result.append(.betterModel(suggestion.displayName)) }
         return result
     }

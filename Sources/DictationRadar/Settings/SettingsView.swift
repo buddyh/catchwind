@@ -26,14 +26,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @Bindable var model: AppModel
 
-    /// Room for the window buttons. Nothing to click sits this high, because
-    /// the title bar would take the click.
-    private static let titleBarHeight: CGFloat = 28
-
     var body: some View {
         VStack(spacing: 0) {
             tabs
-                .padding(.top, Self.titleBarHeight)
                 .padding(.bottom, 10)
             if SettingsPane.settings.contains(model.pane) {
                 Picker("Settings page", selection: $model.pane) {
@@ -47,9 +42,9 @@ struct SettingsView: View {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color.paper)
-        .tint(.windFill)
-        .ignoresSafeArea()
+        // The tabs stay in the safe area, below the title bar, which would take their clicks.
+        .background { Color.paper.ignoresSafeArea() }
+        .tint(.wind)
         .frame(minWidth: 680, minHeight: 480)
         .sheet(item: $model.fixing) { FixWordSheet(model: model, transcript: $0.text) }
     }

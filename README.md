@@ -72,7 +72,7 @@ pill changes to "Hands-free" and shows the key that stops it, and the menu bar
 icon becomes a filled microphone.
 
 - To stop and paste, press the dictation key once, or choose Stop and Paste in
-  the panel. To throw the recording away, press Escape or choose Cancel Dictation.
+  the panel. To throw the recording away, press Escape or choose Cancel there.
 - A tap is a press shorter than 0.25 seconds. The second tap must start less
   than 0.35 seconds after the first one ends, and must also be short. A tap and
   then a hold is a normal hold.
@@ -168,6 +168,10 @@ teaches a coding agent to maintain the list. For Claude Code, copy the folder to
 
 Click the menu bar icon and choose Settings (Command-comma while the panel is open). The
 window also opens once on first launch.
+
+**Today**, the first tab, shows what you said today, anything that needs your
+attention, and the model, microphone and language in use. General, Permissions
+and About are in the Settings tab.
 
 - **General:** the dictation key (Right Option, Right Command, Right Control,
   Fn or a custom shortcut), hold to talk or press to start and stop, the microphone,
@@ -479,7 +483,7 @@ your Mac.
   cooldown. A snooze is dropped if the candidate stops qualifying.
 - Dismiss: "Don't Suggest This Model" stops alerts for that model revision.
 - If the data has no scores for the model you use, nothing can be compared.
-  the Radar page says so, and the alert, holds and snoozes return with the
+  The Radar page says so, and the alert, holds and snoozes return with the
   scores.
 - An alert that is already showing stays up across relaunches while it still
   qualifies, even inside the cooldown.

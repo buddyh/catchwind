@@ -11,6 +11,7 @@ final class MenuPanel: NSObject, NSWindowDelegate {
     private let model: AppModel
     private weak var button: NSStatusBarButton?
     private var clickMonitor: Any?
+    private var lastClosed = ContinuousClock.now - .seconds(1)
 
     init(model: AppModel, button: NSStatusBarButton?) {
         self.model = model
@@ -36,8 +37,15 @@ final class MenuPanel: NSObject, NSWindowDelegate {
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
         panel.orderOut(nil)
+        lastClosed = .now
         panel.contentView = nil // stops the drawing
         button?.highlight(false)
+    }
+
+    /// Wait until macOS has given the keyboard back to the app behind the panel.
+    func waitForKeyboardReturn() async {
+        let left = Duration.milliseconds(150) - (.now - lastClosed)
+        if left > .zero { try? await Task.sleep(for: left) }
     }
 
     private func show() {
@@ -128,7 +136,7 @@ struct MenuPanelView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
         }
-        .tint(.windFill)
+        .tint(.wind)
     }
 
     private func go(to pane: SettingsPane) {

@@ -28,6 +28,11 @@ struct TodayPane: View {
             HotkeyHint(model: model)
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)
+            if model.settings.hotkeyMode == .hold {
+                Text("Double-tap it for hands-free.")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 3)
+            }
             ForEach(model.notices, id: \.self) { notice in
                 NoticeRow(notice: notice, model: model)
                     .padding(14)
@@ -104,7 +109,7 @@ private struct TodayEntry: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 TranscriptActions(item: item, model: model)
-                    .opacity(isNewest || hovering ? 1 : 0)
+                    .opacity(isNewest || hovering ? 1 : 0.45)
             }
         }
         .padding(.top, 14)
@@ -154,7 +159,7 @@ struct HotkeyHint: View {
         HStack(spacing: 5) {
             Text(hold ? "Hold" : "Press")
             Keycap(label: model.settings.hotkey.label)
-            Text(hold ? "in any app and speak." : "in any app to start and stop.")
+            Text(hold ? "in any app and speak." : "to start and stop.")
         }
         .accessibilityElement(children: .combine)
     }
@@ -176,11 +181,13 @@ struct NoticeRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(button) {
-                beforeAction()
-                act()
+            if let button {
+                Button(button) {
+                    beforeAction()
+                    act()
+                }
+                .fixedSize()
             }
-            .fixedSize()
         }
     }
 
@@ -189,6 +196,8 @@ struct NoticeRow: View {
         case .accessibility: "Catchwind needs Accessibility access"
         case .microphone: "Catchwind can't use the microphone"
         case .noModel: "Choose a speech model"
+        case .catalogMissing: "The list of speech models is missing"
+        case let .update(version): "Catchwind \(version) is ready"
         case let .modelNotLoaded(name): "\(name) didn't load"
         case .betterModel: "A better model is ready"
         }
@@ -199,16 +208,20 @@ struct NoticeRow: View {
         case .accessibility: "It watches for your dictation key and pastes the text."
         case .microphone: "Allow it in System Settings to dictate."
         case .noModel: "It downloads once and runs on this Mac."
+        case .catalogMissing: "This copy of the app is damaged. Install it again."
+        case .update: "Install it when it suits you."
         case .modelNotLoaded: "Try it again, or choose another one."
         case let .betterModel(name): "\(name) scores better on the leaderboard than the one you use."
         }
     }
 
-    private var button: String {
+    private var button: String? {
         switch notice {
         case .accessibility, .microphone: "Open Settings"
         case .noModel, .modelNotLoaded: "Models"
         case .betterModel: "See It"
+        case .catalogMissing: nil
+        case .update: "Update"
         }
     }
 
@@ -218,6 +231,8 @@ struct NoticeRow: View {
         case .microphone: model.openMicrophoneSettings()
         case .noModel, .modelNotLoaded: model.open(.models)
         case .betterModel: model.open(.radar)
+        case .catalogMissing: break
+        case .update: model.checkForUpdates?()
         }
     }
 }

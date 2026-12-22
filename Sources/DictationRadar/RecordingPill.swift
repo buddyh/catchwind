@@ -13,6 +13,8 @@ final class RecordingPill {
         case handsFree(stopKey: String, onDefaultMicrophone: Bool = false)
     }
 
+    fileprivate static let cornerRadius: CGFloat = 18
+
     private let panel: NSPanel
     private let background = NSView()
     private let hosting: NSHostingView<PillView>
@@ -95,7 +97,7 @@ final class RecordingPill {
         let size = hosting.fittingSize
         panel.setContentSize(size)
         hosting.frame = NSRect(origin: .zero, size: size)
-        background.layer?.cornerRadius = 18
+        background.layer?.cornerRadius = Self.cornerRadius
         background.layer?.cornerCurve = .continuous
         position()
         guard !panel.isVisible else { return }
@@ -153,12 +155,12 @@ struct PillView: View {
             case .transcribing:
                 lines(.settling) { Text("Transcribing") }
             case let .message(text):
-                Text(text)
-                    .font(.system(size: 13, weight: .medium))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .frame(maxWidth: 360)
-                    .fixedSize(horizontal: false, vertical: true)
+                WrappingWidth(maximum: 360) {
+                    Text(text)
+                        .font(.system(size: 13, weight: .medium))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(4)
+                }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
             case nil:
@@ -167,6 +169,10 @@ struct PillView: View {
         }
         .foregroundStyle(.primary)
         .background(Color.paper)
+        .overlay {
+            RoundedRectangle(cornerRadius: RecordingPill.cornerRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+        }
     }
 
     private func lines(_ mode: WindlineView.Mode, @ViewBuilder label: () -> some View) -> some View {
@@ -177,6 +183,7 @@ struct PillView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .fixedSize()
                 .frame(minHeight: 21)
                 .padding(.horizontal, 16)
         }
@@ -184,5 +191,19 @@ struct PillView: View {
         .padding(.bottom, 9)
         .frame(minWidth: Self.width)
         .fixedSize()
+    }
+}
+
+/// Lets a text wrap at a width and reports the height of all its lines, which
+/// a plain `frame(maxWidth:)` doesn't when the pill asks for its fitting size.
+private struct WrappingWidth: Layout {
+    let maximum: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(.init(width: maximum, height: nil)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: .init(width: maximum, height: nil))
     }
 }

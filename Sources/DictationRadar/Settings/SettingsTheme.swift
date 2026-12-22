@@ -5,8 +5,8 @@ import SwiftUI
 extension Color {
     /// The app's one accent, for the moving lines, links and what is in use.
     static let wind = dynamic("Wind", light: (0.043, 0.424, 0.486), dark: (0.498, 0.827, 0.863))
-    /// The accent behind white text and in switches. Darker in dark mode, so both stay readable.
-    static let windFill = dynamic("WindFill", light: (0.043, 0.424, 0.486), dark: (0.129, 0.529, 0.592))
+    /// The accent behind white text. Darker in dark mode, so the text stays readable.
+    static let windFill = dynamic("WindFill", light: (0.043, 0.424, 0.486), dark: (0.110, 0.478, 0.537))
     /// The background of the window, the menu bar panel and the pill.
     static let paper = dynamic("Paper", light: (0.984, 0.988, 0.988), dark: (0.059, 0.110, 0.129))
 
