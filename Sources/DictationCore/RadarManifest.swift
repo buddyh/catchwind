@@ -51,7 +51,11 @@ public struct RadarManifest: Codable, Equatable, Sendable {
     }
 
     public var schema: Int
+    /// When the content last changed, as ISO 8601 UTC.
     public var generatedAt: String
+    /// When the daily job last checked the leaderboard, in the same format.
+    /// Missing in older manifests.
+    public var checkedAt: String?
     public var source: Source
     public var engine: Engine
     public var datasets: [String]
@@ -60,6 +64,11 @@ public struct RadarManifest: Codable, Equatable, Sendable {
 
     public static func decode(_ data: Data) throws -> RadarManifest {
         try JSONDecoder().decode(RadarManifest.self, from: data)
+    }
+
+    /// Reads `generatedAt` and `checkedAt`. Nil when the text isn't a valid date.
+    static func date(from text: String) -> Date? {
+        try? Date(text, strategy: .iso8601)
     }
 
     public func entry(runtimeID: String) -> Entry? {
