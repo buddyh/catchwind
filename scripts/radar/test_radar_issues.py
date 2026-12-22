@@ -16,7 +16,7 @@ HOSTILE = "evil/`x` @admin #1 [a](https://evil.test) <img src=x>\n\n<!-- hi -->\
 
 def promising(model_id="new/model", **changes):
     return {"leaderboardId": model_id, "name": model_id, "averageWER": 5.0, "license": "mit",
-            "parameters": 10**9, "gain": 0.8, "setWins": 9, "setCount": 9, **changes}
+            "parameters": 10**9, "reason": "more accurate", "gain": 0.8, "setWins": 9, "setCount": 9, **changes}
 
 
 def missing(model_id="small"):

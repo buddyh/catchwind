@@ -68,6 +68,25 @@ def title_text(value: object) -> str:
     return re.sub(r"[^A-Za-z0-9._/ -]+", "-", printable(value)) or "unknown"
 
 
+def how_to_add(model: dict) -> str:
+    file = model.get("engineFile")
+    if not file:
+        return ("The engine has no ready-made file for it. To add it, it needs a GGUF file that the engine can run, "
+                "and a reviewed entry in `data/runtime-catalog.json`.")
+    lines = [f"The engine's makers publish a file for it: {code(file['file'])}, {code(file['bytes'])} bytes. "
+             f"It needs engine {code(file['minEngine'])} or later."]
+    if file["speeds"]:
+        lines.append("Their times for an 11 second clip: "
+                     + ", ".join(f"{code(name)} {code(ms)} ms" for name, ms in sorted(file["speeds"].items())) + ".")
+    if model.get("entry"):
+        # ASCII JSON has no backticks here: every value was checked against a strict pattern.
+        lines.append("Entry to review for `data/runtime-catalog.json`:\n\n```json\n"
+                     + json.dumps(model["entry"], indent=2).replace("`", "") + "\n```\n\n"
+                     "Before adding it, check the license and hash, run "
+                     "`scripts/measure-models.sh` and copy the time into `macSpeeds`.")
+    return "\n\n".join(lines) + "\n\n"
+
+
 def report_issues(report: dict) -> list[Issue]:
     issues = []
     for model in report["missingCatalogModels"]:
@@ -85,17 +104,26 @@ def report_issues(report: dict) -> list[Issue]:
         issues.append(Issue(
             key=f"promising:{model['leaderboardId'].casefold()}",
             title=f"Radar: consider adding {title_text(model['leaderboardId'])}",
-            text="A model that is not in the catalog passes the radar's accuracy rules.\n\n"
+            text=f"A model that is not in the catalog looks worth adding, because it is {code(model['reason'])}.\n\n"
                  f"- Model: {code(model['leaderboardId'])}\n"
                  f"- Name on the leaderboard: {code(model['name'])}\n"
-                 f"- Average WER: {code(model['averageWER'])} (lower by {code(model['gain'])} points than "
+                 f"- Average WER: {code(model['averageWER'])} ({code(format(-model['gain'], '+.2f'))} points against "
                  f"{code(baseline['id'])})\n"
                  f"- Better on {code(model['setWins'])} of {code(model['setCount'])} test sets\n"
                  f"- License: {code(model['license'])}\n"
                  f"- Parameters: {code(model['parameters'])}\n\n"
-                 "To add it, it needs a GGUF file that the engine can run, and a reviewed entry in "
-                 "`data/runtime-catalog.json`. Close this issue if it is not a fit. "
+                 f"{how_to_add(model)} Close this issue if it is not a fit. "
                  "It will not be opened again.",
+            once=True,
+        ))
+    if update := report.get("engineUpdate"):
+        issues.append(Issue(
+            key=f"engine:{update['latest']}",
+            title=f"Radar: transcribe.cpp {title_text(update['latest'])} is available",
+            text=f"The app uses transcribe.cpp {code(update['current'])}. A newer engine can run more models.\n\n"
+                 "To update, change the version and checksum in `scripts/fetch-engine.sh`, the engine version in "
+                 "`Sources/DictationCore/RadarScorer.swift` and `data/runtime-catalog.json`, and the vendored Swift "
+                 "wrapper. Then run all tests.",
             once=True,
         ))
     return issues
