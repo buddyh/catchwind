@@ -18,11 +18,12 @@ It is inside the app. Find it once per session:
 CW=/Applications/Catchwind.app/Contents/MacOS/DictationRadar
 [ -x "$CW" ] || CW="$(ps -axo comm= | grep '/Catchwind.app/Contents/MacOS/DictationRadar$' | head -1)"
 [ -x "$CW" ] || CW="$(mdfind 'kMDItemCFBundleIdentifier == com.buddyh.dictation-radar' | head -1)/Contents/MacOS/DictationRadar"
-/usr/bin/grep -aq "vocab <command>" "$CW" && "$CW" vocab || echo "This Catchwind has no vocab command. Update it first."
+if /usr/bin/grep -aq "vocab <command>" "$CW"; then "$CW" vocab; echo "$CW"; else echo "This Catchwind has no vocab command. Update it first."; fi
 ```
 
 Keep the `grep` check, and always pass `vocab` first. An older version, or a call
-without `vocab`, starts a second copy of the app instead.
+without `vocab`, starts a second copy of the app instead. If your shell forgets
+variables between calls, use the printed path in place of `$CW`.
 
 | Command | Does |
 |---|---|
@@ -52,6 +53,9 @@ dictates, so a wrong form damages ordinary sentences and they may not notice.
 - Leave out forms that are normal words or phrases on their own, such as `will`,
   `mark` or `live`. For a phrase like `live tab`, ask yourself whether the user would
   ever mean it literally. If so, tell them about the tradeoff.
+- The same goes for a word with no forms. Adding `Parakeet` turns every "parakeet"
+  into "Parakeet".
+- If capitals matter, list the lowercase word as a form too.
 - Two to four forms per word is plenty.
 
 ## Steps
