@@ -31,9 +31,7 @@ jobs:
 
       - name: Test the importer
         timeout-minutes: 2
-        run: |
-          python3 -m unittest discover -s scripts/radar -p test_import_leaderboard.py
-          python3 -m unittest discover -s scripts/radar -p test_radar_report.py
+        run: python3 -m unittest discover -s scripts/radar -p test_import_leaderboard.py
 
       - name: Import the leaderboard
         id: import
@@ -66,6 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 -m unittest discover -s scripts/radar -p test_radar_report.py
           python3 -m unittest discover -s scripts/radar -p test_radar_issues.py
           python3 scripts/radar/radar_issues.py report "${RUNNER_TEMP}/radar-report.json"
 
