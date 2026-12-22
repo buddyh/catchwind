@@ -179,10 +179,12 @@ private struct LeaderboardRowView: View {
                         Spacer(minLength: 6)
                         AvailabilityBadge(availability: row.availability)
                     }
-                    Text(LeaderboardFormat.origin(of: row))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    if let origin = LeaderboardFormat.origin(of: row) {
+                        Text(origin)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                     if let figures = LeaderboardFormat.figures(for: row) {
                         Text(figures)
                             .font(.caption.monospacedDigit())
@@ -289,12 +291,15 @@ enum LeaderboardFormat {
     }
 
     /// Who made it: "nvidia · Aug 2025 · CC BY 4.0"
-    static func origin(of row: AppModel.LeaderboardRow) -> String {
+    static func origin(of row: AppModel.LeaderboardRow) -> String? {
         var parts: [String] = []
         if let maker = row.maker { parts.append(maker) }
         if let date = row.released { parts.append(released(date)) }
         if let license = row.license { parts.append(self.license(license)) }
-        if parts.isEmpty { return row.availability == .cloudOnly ? "Hosted service" : "No details yet" }
+        if parts.isEmpty {
+            if row.availability == .cloudOnly { return "Hosted service" }
+            return figures(for: row) == nil ? "No details yet" : nil
+        }
         return parts.joined(separator: " · ")
     }
 
@@ -349,7 +354,7 @@ enum LeaderboardFormat {
 
     static func accessibilityLabel(for row: AppModel.LeaderboardRow) -> String {
         var parts = [row.rank.map { "Rank \($0)" }, row.name, werHint(row.averageWER)].compactMap { $0 }
-        parts.append(origin(of: row))
+        if let origin = origin(of: row) { parts.append(origin) }
         if let figures = figures(for: row) { parts.append(figures) }
         return parts.joined(separator: ", ")
     }

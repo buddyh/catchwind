@@ -11,7 +11,7 @@ public enum AudioHourText {
         guard seconds.isFinite, seconds < 360_000 else { return nil }
         if seconds < 0.1 { return "under 0.1 s" }
         if seconds < 9.95 { return String(format: "%.1f s", seconds) }
-        if seconds < 89.5 { return "\(Int(seconds.rounded())) s" }
+        if seconds < 119.5 { return "\(Int(seconds.rounded())) s" }
         return "\(Int((seconds / 60).rounded())) min"
     }
 }
