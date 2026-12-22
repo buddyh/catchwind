@@ -1,3 +1,4 @@
+import DictationCore
 import SwiftUI
 
 /// Which leaderboard rows the Models pane shows.
@@ -129,7 +130,8 @@ struct LeaderboardSection: View {
         let updated = model.leaderboardUpdated.map { ", updated \($0)" } ?? ""
         let source = "Scores are from the Open ASR Leaderboard (English)\(updated). They are not measured on this Mac."
         if model.leaderboard.isEmpty { return source }
-        return source + " Speed is how many times faster than real time a model ran on the leaderboard's GPU. Click a model to open its page."
+        return source + " The time for 1 hour of audio is from the leaderboard's datacenter GPU, so expect this Mac to be much slower. "
+            + "Download is the exact file this app gets. Original is the size its maker published. Click a model to open its page."
     }
 
     /// The WER that fills a whole bar: the worst score, rounded up, so bars
@@ -177,10 +179,16 @@ private struct LeaderboardRowView: View {
                         Spacer(minLength: 6)
                         AvailabilityBadge(availability: row.availability)
                     }
-                    Text(LeaderboardFormat.facts(for: row))
+                    Text(LeaderboardFormat.origin(of: row))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    if let figures = LeaderboardFormat.figures(for: row) {
+                        Text(figures)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 WERFigure(wer: row.averageWER, scale: scale, highlighted: runsLocally)
             }
@@ -280,16 +288,31 @@ enum LeaderboardFormat {
         date.formatted(.dateTime.month(.abbreviated).year())
     }
 
-    /// "nvidia · Aug 2025 · 627M params · CC BY 4.0 · 6.3K× speed"
-    static func facts(for row: AppModel.LeaderboardRow) -> String {
+    /// Who made it: "nvidia · Aug 2025 · CC BY 4.0"
+    static func origin(of row: AppModel.LeaderboardRow) -> String {
         var parts: [String] = []
         if let maker = row.maker { parts.append(maker) }
         if let date = row.released { parts.append(released(date)) }
-        if let parameters = row.parameters, parameters > 0 { parts.append("\(self.parameters(parameters)) params") }
         if let license = row.license { parts.append(self.license(license)) }
-        if let rtfx = row.rtfx, rtfx > 0 { parts.append("\(speed(rtfx))× speed") }
         if parts.isEmpty { return row.availability == .cloudOnly ? "Hosted service" : "No details yet" }
         return parts.joined(separator: " · ")
+    }
+
+    /// What it costs to run: "740 MB download · 627M params · 1 hour of audio in 0.6 s"
+    static func figures(for row: AppModel.LeaderboardRow) -> String? {
+        var parts: [String] = []
+        if let bytes = row.downloadBytes {
+            parts.append("\(size(bytes)) download")
+        } else if let bytes = row.publishedBytes {
+            parts.append("\(size(bytes)) original")
+        }
+        if let parameters = row.parameters, parameters > 0 { parts.append("\(self.parameters(parameters)) params") }
+        if let rtfx = row.rtfx, let time = AudioHourText.time(rtfx: rtfx) { parts.append("1 hour of audio in \(time)") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private static func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     /// 627_057_286 gives "627M"; 2_147_302_279 gives "2.1B".
@@ -300,10 +323,6 @@ enum LeaderboardFormat {
         }
         if value >= 1e6 { return "\(Int((value / 1e6).rounded()))M" }
         return "\(Int((value / 1e3).rounded()))K"
-    }
-
-    static func speed(_ rtfx: Double) -> String {
-        rtfx >= 1000 ? String(format: "%.1fK", rtfx / 1000) : "\(Int(rtfx.rounded()))"
     }
 
     /// SPDX-style ids as people say them. Non-commercial licenses say so.
@@ -330,8 +349,8 @@ enum LeaderboardFormat {
 
     static func accessibilityLabel(for row: AppModel.LeaderboardRow) -> String {
         var parts = [row.rank.map { "Rank \($0)" }, row.name, werHint(row.averageWER)].compactMap { $0 }
-        let facts = facts(for: row)
-        if !facts.isEmpty { parts.append(facts) }
+        parts.append(origin(of: row))
+        if let figures = figures(for: row) { parts.append(figures) }
         return parts.joined(separator: ", ")
     }
 }

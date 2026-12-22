@@ -55,6 +55,8 @@ extension AppModelBinder {
                 released: entry.released.flatMap(releaseDate(from:)),
                 license: entry.license,
                 parameters: entry.parameters,
+                downloadBytes: entry.runtime?.bytes,
+                publishedBytes: entry.runtime == nil ? entry.weightsBytes : nil,
                 link: leaderboardLink(for: entry.leaderboardId),
                 availability: availability(of: entry, active: active, catalog: catalog)
             )

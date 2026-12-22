@@ -39,6 +39,9 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         public var license: String?
         /// Parameter count, when the weights report it.
         public var parameters: Int64?
+        /// Size of the weights as their maker published them, when it is clear.
+        /// A file converted for this app is usually smaller; see `runtime`.
+        public var weightsBytes: Int64?
         /// Hugging Face downloads in the last 30 days.
         public var downloads: Int?
 

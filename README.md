@@ -183,8 +183,10 @@ and About are in the Settings tab.
 - **Vocabulary:** your own words. See Vocabulary.
 - **Models:** use, download, delete or revert models, with each model's size
   and leaderboard word error rate. Below them, the leaderboard: every model's
-  rank, error rate, speed, release date, size and license, and whether it runs
-  in this app, has open weights, or is a cloud service.
+  rank, error rate, release date, license, file size, parameters and time to transcribe
+  an hour of audio on the leaderboard's GPU, and whether it runs in this app, has
+  open weights, or is a cloud service. The size is the exact download for models
+  this app runs, and the maker's original files for the others.
 - **History:** your recent transcripts, with search, copy and delete. See
   Privacy for how they are stored.
 - **Radar:** when the app last checked for new data, how old the data is, Check
