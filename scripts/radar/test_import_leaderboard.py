@@ -230,6 +230,10 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(size(("model-00001-of-00002.safetensors", 30), ("model-00002-of-00002.safetensors", 12),
                               ("consolidated.safetensors", 42)), 42)
         self.assertEqual(size(("m.nemo", 41)), 41)
+        whole, first, second = ("model.safetensors", 10), ("model-00001-of-00002.safetensors", 5), ("model-00002-of-00002.safetensors", 5)
+        self.assertEqual(size(whole, first, second), 10)
+        self.assertIsNone(size(first))
+        self.assertIsNone(size(first, second, ("model-00001-of-00003.safetensors", 4)))
 
     def test_unclear_weights_size_is_left_out(self):
         self.assertIsNone(imp.weights_bytes(None))

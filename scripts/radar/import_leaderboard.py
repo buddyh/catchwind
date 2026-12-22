@@ -38,7 +38,7 @@ METADATA_BUDGET = 90  # seconds for all model lookups
 MAX_METADATA_LENGTH = 128
 MAX_PARAMETERS = 10_000_000_000_000
 MAX_WEIGHTS_BYTES = 10**13
-SAFETENSORS_NAME = re.compile(r"model(-\d+-of-\d+)?\.safetensors")
+SHARD_NAME = re.compile(r"model-(\d+)-of-(\d+)\.safetensors")
 NEMO_NAME = re.compile(r"[^/]+\.nemo")
 MetadataFetcher = Callable[[str, float], dict]
 
@@ -248,7 +248,13 @@ def weights_bytes(siblings: object) -> int | None:
     if not isinstance(siblings, list):
         return None
     files = [s for s in siblings if isinstance(s, dict) and isinstance(s.get("rfilename"), str)]
-    chosen = [s for s in files if SAFETENSORS_NAME.fullmatch(s["rfilename"])]
+    chosen = [s for s in files if s["rfilename"] == "model.safetensors"]
+    if not chosen:
+        parts = [(m, s) for s in files if (m := SHARD_NAME.fullmatch(s["rfilename"]))]
+        chosen = [s for _, s in parts]
+        # A missing part, or two sets, would give a wrong total.
+        if parts and (len({m[2] for m, _ in parts}) != 1 or len(parts) != int(parts[0][0][2])):
+            return None
     if not chosen:
         chosen = [s for s in files if NEMO_NAME.fullmatch(s["rfilename"])]
         if len(chosen) != 1:
