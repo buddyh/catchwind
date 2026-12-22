@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, models, history, radar, permissions, about
+    case general, vocabulary, models, history, radar, permissions, about
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: "General"
+        case .vocabulary: "Vocabulary"
         case .models: "Models"
         case .history: "History"
         case .radar: "Radar"
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape.fill"
+        case .vocabulary: "character.book.closed.fill"
         case .models: "waveform"
         case .history: "clock.arrow.circlepath"
         case .radar: "dot.radiowaves.left.and.right"
@@ -30,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .general: .gray
+        case .vocabulary: .pink
         case .models: .indigo
         case .history: .orange
         case .radar: .radar
@@ -103,6 +106,7 @@ struct SettingsView: View {
             Group {
                 switch pane {
                 case .general: GeneralPane(model: model)
+                case .vocabulary: VocabularyPane(model: model)
                 case .models: ModelsPane(model: model)
                 case .history: HistoryPane(model: model)
                 case .radar: RadarPane(model: model)

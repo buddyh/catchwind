@@ -33,13 +33,17 @@ final class AppModelBinder {
         chainCallbacks()
         bindActions()
         bindLeaderboard()
+        bindVocabulary()
         bindHistory()
         bindVoice()
         // Permissions change in System Settings; re-read them when the user comes back.
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshSystemState() }
+            MainActor.assumeIsolated {
+                self?.refreshSystemState()
+                self?.updateVocabulary() // an editor or an agent may have changed the file
+            }
         }
         refreshAll()
     }
@@ -51,6 +55,7 @@ final class AppModelBinder {
         updateModels()
         updateRadar()
         updateLeaderboard()
+        updateVocabulary()
         refreshSystemState()
     }
 
