@@ -21,9 +21,15 @@ ditto vendor/TranscribeCpp.xcframework/macos-arm64_x86_64/CTranscribe.framework 
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/DictationRadar"
 IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n1)}"
 IDENTITY="${IDENTITY:--}"
-codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP/Contents/Frameworks/CTranscribe.framework"
-codesign --force --options runtime --timestamp=none --entitlements Resources/DictationRadar.entitlements --sign "$IDENTITY" "$APP"
+SIGN=(codesign --force --timestamp=none --sign "$IDENTITY")
+# The hardened runtime loads only frameworks signed by the same team. An ad hoc
+# signature has no team, so with it the app would crash at launch.
+if [ "$IDENTITY" != "-" ]; then SIGN+=(--options runtime); fi
+"${SIGN[@]}" "$APP/Contents/Frameworks/CTranscribe.framework"
+"${SIGN[@]}" --entitlements Resources/DictationRadar.entitlements "$APP"
 codesign --verify --strict "$APP"
+# Prints the vocabulary path. It fails if the app can't load its frameworks.
+"$APP/Contents/MacOS/DictationRadar" vocab path >/dev/null
 echo "built $APP (signed: $IDENTITY)"
 if [ -d "build/Dictation Radar.app" ]; then
   echo "note: build/Dictation Radar.app is the same app under its old name. Quit it and delete it, so only one copy listens for the dictation key."
