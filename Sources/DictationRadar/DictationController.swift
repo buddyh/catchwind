@@ -11,6 +11,7 @@ final class DictationController: NSObject {
     private let inserter: TextInserter
     private let pill = RecordingPill()
     private let settings: SettingsStore
+    let vocabulary = VocabularyCache(file: ModelLocator.vocabularyFile)
     let engine: TranscriptionEngine
 
     private var focusAtKeyDown: FocusSnapshot?
@@ -214,14 +215,15 @@ final class DictationController: NSObject {
             let pcm = recorder.stop()
             pill.show(.transcribing)
             let seconds = Double(pcm.count) / 16_000
+            let vocabulary = vocabulary.current()
             Task {
                 let started = ContinuousClock.now
                 do {
-                    let (text, modelPath) = try await engine.transcribeNamingModel(pcm)
+                    let (text, modelPath) = try await engine.transcribeNamingModel(pcm, words: vocabulary.words)
                     let ms = (ContinuousClock.now - started) / .milliseconds(1)
                     onTiming?(String(format: "%.1f s of audio in %.0f ms", seconds, ms))
                     lastMeasure = (session, seconds, ms, modelPath)
-                    send(.transcriptReady(session: session, text: text))
+                    send(.transcriptReady(session: session, text: vocabulary.corrected(text)))
                     if machine.state == .idle { pill.hide() }
                 } catch {
                     send(.transcriptionFailed(session: session))

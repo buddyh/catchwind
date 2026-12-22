@@ -9,6 +9,9 @@ final class TranscriptionEngine: @unchecked Sendable {
         var errorDescription: String? { "No model is loaded." }
     }
 
+    /// Long lists slow the model down and make it guess listed words more often.
+    private static let maxWords = 100
+
     private let queue = DispatchQueue(label: "dictation-radar.engine", qos: .userInitiated)
     private var model: Model?
     private var session: Session?
@@ -43,7 +46,8 @@ final class TranscriptionEngine: @unchecked Sendable {
 
     /// Transcribe, and report the model file that actually ran. It is read on
     /// the engine queue, so a model load queued around it can't confuse it.
-    func transcribeNamingModel(_ pcm: [Float], language: String = "en") async throws -> (text: String, modelPath: String?) {
+    /// `words` are expected words, for the models that accept them.
+    func transcribeNamingModel(_ pcm: [Float], language: String = "en", words: [String] = []) async throws -> (text: String, modelPath: String?) {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(text: String, modelPath: String?), Error>) in
             queue.async {
                 let path = self.pathLock.withLock { self._loadedPath }
@@ -56,6 +60,15 @@ final class TranscriptionEngine: @unchecked Sendable {
                     // Cohere Transcribe 2 defaults to verbatim. Dictation wants clean text.
                     if model.supports(.transcriptStyle) {
                         options.transcriptStyle = .clean
+                    }
+                    if !words.isEmpty, model.supports(.vocabulary) {
+                        options.vocabulary = Array(words.prefix(Self.maxWords))
+                        // A list the model rejects must not cost the user the dictation.
+                        if let transcript = try? session.run(pcm, options: options) {
+                            cont.resume(returning: (transcript.text, path))
+                            return
+                        }
+                        options.vocabulary = []
                     }
                     let transcript = try session.run(pcm, options: options)
                     cont.resume(returning: (transcript.text, path))
