@@ -49,8 +49,15 @@ def missing_models(manifest: dict, catalog: dict) -> list[dict]:
     } for entry in catalog["models"] if entry["id"] not in runnable]
 
 
-def baseline_model(manifest: dict) -> dict | None:
-    """The most accurate catalog model small enough for the app to suggest."""
+def baseline_model(manifest: dict, catalog: dict) -> dict | None:
+    """The most accurate catalog model small enough for the app to suggest.
+
+    None while a model that small is missing. It may be the best one, and
+    comparing with a weaker model would report models that are no better.
+    """
+    sizes = {entry["id"]: entry["bytes"] for entry in catalog["models"]}
+    if any(sizes[m["id"]] <= MAX_BYTES for m in missing_models(manifest, catalog)):
+        return None
     small = [m for m in manifest["models"] if m["runtime"] and m["runtime"]["bytes"] <= MAX_BYTES]
     return min(small, key=lambda m: m["averageWER"], default=None)
 
@@ -79,7 +86,7 @@ def promising_models(manifest: dict, catalog: dict, baseline: dict) -> list[dict
 
 
 def build_report(manifest: dict, catalog: dict, checked_at: str) -> dict:
-    baseline = baseline_model(manifest)
+    baseline = baseline_model(manifest, catalog)
     return {
         "checkedAt": checked_at,
         "leaderboardVersion": manifest["source"]["leaderboardVersion"],

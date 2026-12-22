@@ -66,6 +66,18 @@ class ReportTests(unittest.TestCase):
         self.assertIsNone(result["baseline"])
         self.assertEqual(result["promisingModels"], [])
 
+    def test_missing_small_model_means_no_promising_models(self):
+        # Without org/small the next best is 8.0, which 7.0 would beat.
+        result = report(model("new/model", 7.0), board=[BOARD[0], BOARD[2]])
+        self.assertEqual([m["id"] for m in result["missingCatalogModels"]], ["small"])
+        self.assertIsNone(result["baseline"])
+        self.assertEqual(result["promisingModels"], [])
+
+    def test_missing_large_model_keeps_the_baseline(self):
+        result = report(model("new/model", 5.0), board=BOARD[1:])
+        self.assertEqual(result["baseline"]["id"], "small")
+        self.assertEqual(len(result["promisingModels"]), 1)
+
     def test_eligibility(self):
         for name, changes, expected in [
             ("mixed case license", {"license": "CC-By-4.0"}, True),
