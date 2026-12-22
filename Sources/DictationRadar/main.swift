@@ -10,6 +10,9 @@ if args.count > 1, args[1] == "--install-model" {
     exit(code)
 }
 
+if args.count > 1, args[1] == "vocab" {
+    exit(VocabularyCommand.run(arguments: Array(args.dropFirst(2))))
+}
 if args.count > 1, args[1] == "--ab-test" {
     let code = await SelfTest.abTest(arguments: Array(args.dropFirst(2)))
     exit(code)

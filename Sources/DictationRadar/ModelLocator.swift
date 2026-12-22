@@ -18,6 +18,14 @@ enum ModelLocator {
     /// The user's voice recordings for Download and Test. Private to the user.
     static var voiceDirectory: URL { supportDirectory.appendingPathComponent("Voice", isDirectory: true) }
 
+    /// The user's own words. `CATCHWIND_VOCABULARY` points to another file, for tests.
+    static var vocabularyFile: VocabularyFile {
+        if let path = ProcessInfo.processInfo.environment["CATCHWIND_VOCABULARY"] {
+            return VocabularyFile(url: URL(fileURLWithPath: path))
+        }
+        return VocabularyFile(url: supportDirectory.appendingPathComponent("vocabulary.txt"))
+    }
+
     /// The catalog shipped inside the app bundle. `DICTATION_RADAR_CATALOG`
     /// overrides it; during `swift run` the repo copy is used.
     static func loadCatalog() -> RuntimeCatalog? {
