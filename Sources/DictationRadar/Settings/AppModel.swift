@@ -114,6 +114,10 @@ final class AppModel {
     /// When the leaderboard data was published upstream, e.g. "15 December 2026".
     var leaderboardUpdated: String?
 
+    var vocabulary = Vocabulary()
+    /// Why the vocabulary file can't be read or changed right now.
+    var vocabularyFailure: String?
+
     /// Newest first.
     var history: [HistoryItem] = []
     /// True when deleting the history file failed, so transcripts may still
@@ -171,6 +175,11 @@ final class AppModel {
     var stopVoiceRecording: () -> Void = {}
     /// Delete every recording and the folder.
     var deleteVoiceRecordings: () -> Void = {}
+
+    /// Add a word and its misheard forms. Returns why it couldn't be added, or nil.
+    var addWord: (String, [String]) -> String? = { _, _ in nil }
+    var removeWord: (String) -> Void = { _ in }
+    var openVocabularyFile: () -> Void = {}
 
     var copyHistoryItem: (UUID) -> Void = { _ in }
     var deleteHistoryItem: (UUID) -> Void = { _ in }

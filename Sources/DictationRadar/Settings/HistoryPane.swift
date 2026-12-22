@@ -9,6 +9,7 @@ struct HistoryPane: View {
     @State private var confirmTurnOff = false
     @State private var copiedID: UUID?
     @State private var expanded: Set<UUID> = []
+    @State private var fixing: AppModel.HistoryItem?
 
     /// `query` starts the pane with a search, for snapshot renders.
     init(model: AppModel, query: String = "") {
@@ -76,6 +77,7 @@ struct HistoryPane: View {
                                        expanded: !trimmedQuery.isEmpty || expanded.contains(item.id),
                                        canCollapse: trimmedQuery.isEmpty,
                                        copy: { copy(item) },
+                                       fix: { fixing = item },
                                        delete: { model.deleteHistoryItem(item.id) },
                                        toggleExpanded: { toggleExpanded(item.id) })
                         }
@@ -86,6 +88,7 @@ struct HistoryPane: View {
             }
         }
         .settingsForm()
+        .sheet(item: $fixing) { FixWordSheet(model: model, transcript: $0.text) }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { model.clearHistory() }
         } message: {
@@ -175,6 +178,7 @@ private struct HistoryRow: View {
     let expanded: Bool
     let canCollapse: Bool
     let copy: () -> Void
+    let fix: () -> Void
     let delete: () -> Void
     let toggleExpanded: () -> Void
 
@@ -237,6 +241,15 @@ private struct HistoryRow: View {
                 .opacity(hovering ? 1 : 0)
                 .disabled(!hovering)
 
+                Button(action: fix) {
+                    Image(systemName: "character.book.closed")
+                        .frame(width: 22, height: 22)
+                }
+                .help("Fix a word")
+                .accessibilityLabel("Fix a word")
+                .opacity(hovering ? 1 : 0)
+                .disabled(!hovering)
+
                 Button(action: copy) {
                     if copied {
                         Label("Copied", systemImage: "checkmark")
@@ -261,6 +274,7 @@ private struct HistoryRow: View {
         .onHover { hovering = $0 }
         .contextMenu {
             Button("Copy", action: copy)
+            Button("Fix a Word…", action: fix)
             Divider()
             Button("Delete", role: .destructive, action: delete)
         }

@@ -116,6 +116,48 @@ a macOS shortcut runs it instead of showing the reason. While the app runs, othe
 key of your custom shortcut. Left and right modifiers count as the same, and the
 shortcut stays on the same physical key when you change keyboard layouts.
 
+## Vocabulary
+
+Add the names and terms the model gets wrong in Settings > Vocabulary, or choose
+Fix a word on a transcript in History. After each dictation, the app replaces the
+misheard forms with your spelling. It matches whole words in any case, treats a
+space and a hyphen as the same, and tries the longest form first.
+
+The list is a plain text file,
+`~/Library/Application Support/Dictation Radar/vocabulary.txt`:
+
+```
+# Names
+Priya: pria, preeya
+LiveTab: live tab, lifetab
+Kubernetes
+```
+
+The correct spelling comes first, then a colon and what the app writes instead. A
+word on its own line only gets its capitals corrected. Once a word has forms, only
+those forms change. Edit the file with any program. Changes apply to the next
+dictation. Lines that can't be used are skipped and listed in Settings.
+
+Don't list an everyday word as a misheard form. `Will: will` would capitalize every
+"will" you say.
+
+Models that accept a list of expected words, such as Parakeet TDT 0.6B v3, also get
+your first 100 words before they transcribe. Cohere Transcribe 2 Nano doesn't
+accept one, so there only the replacement works.
+
+### From a terminal or a coding agent
+
+```sh
+alias catchwind=/Applications/Catchwind.app/Contents/MacOS/DictationRadar
+catchwind vocab add LiveTab "live tab" lifetab
+catchwind vocab test "open live tab"   # open LiveTab
+catchwind vocab list
+```
+
+`vocab` alone prints all commands. `skills/catchwind-vocabulary` is a skill that
+teaches a coding agent to maintain the list. For Claude Code, copy the folder to
+`~/.claude/skills/`.
+
 ## Settings
 
 Choose Settings... in the menu (Command-comma while the menu is open). The
@@ -125,6 +167,7 @@ window also opens once on first launch.
   Fn or a custom shortcut), hold to talk or press to start and stop, restoring the clipboard after a
   paste, and Launch at Login. To use Fn, set the Globe key option ("Press Globe key to") to "Do Nothing"
   in System Settings > Keyboard, or macOS will also react to it.
+- **Vocabulary:** your own words. See Vocabulary.
 - **Models:** use, download, delete or revert models, with each model's size
   and leaderboard word error rate. Below them, the leaderboard: every model's
   rank, error rate, speed, release date, size and license, and whether it runs
@@ -167,6 +210,9 @@ analytics, and no account. Audio is recorded to memory while you hold the key,
 transcribed by the local engine, and discarded. The transcript is pasted or
 placed on your clipboard.
 
+Your vocabulary stays in `vocabulary.txt` on your Mac and is never uploaded. If a
+coding agent edits it, that agent's own privacy rules apply to what it reads.
+
 Voice samples are recorded only when you choose Record in Settings > Radar.
 They are saved as WAV files in the `Voice/` folder (see below). The folder is
 readable only by your user account (0700, files 0600). Download and Test reads
@@ -194,9 +240,10 @@ That happens in the build, not in the running app.
 Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
 downloaded models and the model selection (`Models/`), the cached radar
 manifest, its ETag and the alert state (`Radar/`), your voice samples and
-the sentences they read (`Voice/`, only after you record one), and the
-transcript history (`history.json`, only while Keep history is on). The folder
-keeps the old name for now so existing installs keep their models.
+the sentences they read (`Voice/`, only after you record one), your vocabulary
+(`vocabulary.txt` and an empty lock file, once you add a word), and the transcript history
+(`history.json`, only while Keep history is on). The folder keeps the old name for
+now so existing installs keep their models.
 
 ## Models
 

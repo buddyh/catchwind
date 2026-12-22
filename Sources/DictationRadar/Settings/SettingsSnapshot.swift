@@ -54,6 +54,8 @@ enum SettingsSnapshot {
         Shot(name: "general-toggle", pane: .general, variant: .quiet),
         Shot(name: "general-custom", pane: .general, variant: .custom),
         Shot(name: "general-recording", pane: .general, variant: .recordingShortcut),
+        Shot(name: "vocabulary", pane: .vocabulary, variant: .standard, height: 860),
+        Shot(name: "vocabulary-empty", pane: .vocabulary, variant: .quiet),
         Shot(name: "models", pane: .models, variant: .standard),
         Shot(name: "models-busy", pane: .models, variant: .quiet, height: 1000),
         Shot(name: "models-leaderboard", pane: .models, variant: .standard, height: 1640),
@@ -122,6 +124,7 @@ enum SettingsSnapshot {
             model.suggestion = .init(modelID: "cohere-transcribe-2.0", displayName: "Cohere Transcribe 2",
                                      gain: 0.80, setWins: 7, setCount: 9, sizeText: "2.35 GB")
             model.waitingOnRuntimeCount = 2
+            model.vocabulary = Vocabulary(parsing: "Catchwind: catch wind\nLiveTab: live tab, lifetab\nKubernetes\nPriya: pria, preeya\nPreeya: preeya")
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]
             model.voiceRecorded = [0, 1, 2]
             model.voiceHasFiles = true
