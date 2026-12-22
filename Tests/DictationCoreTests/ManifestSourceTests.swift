@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ManifestSourceTests {
     func data(generatedAt: String, schema: Int = 1) throws -> Data {
-        var m = try loadRepoManifest()
+        var m = try loadFixtureManifest()
         m.generatedAt = generatedAt
         m.schema = schema
         return try JSONEncoder().encode(m)
@@ -40,7 +40,7 @@ import Testing
 }
 
 @Suite struct ManifestMetadataTests {
-    @Test func bundledManifestStillDecodes() throws {
+    @Test func liveManifestStillDecodes() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../radar/v1.json").standardized
         let manifest = try RadarManifest.decode(Data(contentsOf: url))

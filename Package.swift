@@ -36,6 +36,7 @@ let package = Package(
             dependencies: ["DictationCore", "TranscribeCpp"]
         ),
 
-        .testTarget(name: "DictationCoreTests", dependencies: ["DictationCore"]),
+        // The tests read Fixtures from the source tree, so it is not a bundle resource.
+        .testTarget(name: "DictationCoreTests", dependencies: ["DictationCore"], exclude: ["Fixtures"]),
     ]
 )

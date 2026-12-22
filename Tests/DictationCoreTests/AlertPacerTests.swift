@@ -8,7 +8,7 @@ import Testing
     let day: TimeInterval = 86400
 
     func nano(revision: String = "e964315") throws -> RadarCandidate {
-        var c = try #require(RadarScorer.evaluate(manifest: try loadRepoManifest(),
+        var c = try #require(RadarScorer.evaluate(manifest: try loadFixtureManifest(),
                                                   activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.first)
         c.model.revision = revision
         return c
