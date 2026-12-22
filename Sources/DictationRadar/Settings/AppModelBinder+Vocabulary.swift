@@ -17,7 +17,7 @@ extension AppModelBinder {
         model.copyAgentInstructions = {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
-            pasteboard.setString(Self.agentInstructions(executable: Bundle.main.executablePath ?? "DictationRadar"), forType: .string)
+            pasteboard.setString(Self.agentInstructions(executable: ModelLocator.commandPath), forType: .string)
         }
         model.openVocabularyFile = { [weak self] in
             self?.changeVocabulary {
@@ -27,7 +27,7 @@ extension AppModelBinder {
         }
     }
 
-    /// Enough for any agent that can run commands, with the path of this copy of the app.
+    /// Enough for any agent that can run commands, with a path that stays right when the app moves.
     static func agentInstructions(executable: String) -> String {
         let command = "'" + executable.replacingOccurrences(of: "'", with: "'\\''") + "' vocab"
         return """
@@ -35,9 +35,9 @@ extension AppModelBinder {
         or ask you to add, change or remove a dictation word. Remember this for later sessions if you can.
 
         \(command) list
-        \(command) add LiveTab "live tab" lifetab    (the correct word first, then what dictation writes instead)
+        \(command) add LiveTab "live tab" lifetab    # the correct word first, then what dictation writes instead
         \(command) remove LiveTab
-        \(command) test "open live tab"    (shows how a dictation would be corrected)
+        \(command) test "open live tab"    # shows how a dictation would be corrected
 
         Always include "vocab". Without it, a second copy of the app starts.
         Every match in my dictation is replaced, so don't add an everyday word as a wrong form. \

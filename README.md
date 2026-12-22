@@ -273,7 +273,8 @@ Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
 downloaded models and the model selection (`Models/`), the cached radar
 manifest, its ETag and the alert state (`Radar/`), your voice samples and
 the sentences they read (`Voice/`, only after you record one), your vocabulary
-(`vocabulary.txt` and an empty lock file, once you add a word), and the transcript history
+(`vocabulary.txt` and an empty lock file, once you add a word), a link to the app
+(`catchwind`, so an agent can find the `vocab` command), and the transcript history
 (`history.json`, only while Keep history is on). The folder keeps the old name for
 now so existing installs keep their models.
 

@@ -50,7 +50,7 @@ struct VocabularyPane: View {
                     Button(copied ? "Copied" : "Copy Instructions", action: copyInstructions)
                 } label: {
                     Text("Paste the instructions to your agent once")
-                    Text("Then say things like “Add LiveTab to my dictation words” or “Dictation keeps writing Orchy wrong”.")
+                    Text("Then say things like “Add LiveTab to my dictation words” or “Dictation keeps writing Priya wrong”.")
                 }
                 LabeledContent {
                     Button("Open File") { model.openVocabularyFile() }
