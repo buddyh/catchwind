@@ -1,11 +1,17 @@
+import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).parent))
+import import_leaderboard as imp  # noqa: E402
 import radar_report as rep  # noqa: E402
 
+HERE = Path(__file__).parent
+CATALOG_FILE = HERE / "fixtures/runtime-catalog.json"
 ROOT = Path(__file__).resolve().parents[2]
 SETS = ["a", "b", "c", "d", "e", "f", "g", "guard1", "guard2"]
 GIB = 1_073_741_824
@@ -135,6 +141,33 @@ class ReportTests(unittest.TestCase):
         result = report(*twice, board=BOARD[1:])
         self.assertEqual(result["missingCatalogModels"][0]["matchingRows"], 2)
         self.assertEqual(result["promisingModels"], [])
+
+
+class ImporterReportTests(unittest.TestCase):
+    def test_report_is_written_even_when_the_manifest_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, report = Path(d) / "v1.json", Path(d) / "report.json"
+            args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
+                    "--report", str(report)]
+            fetch = Mock(return_value={"cardData": {"license": "MIT"}, "safetensors": {"total": 10**9}})
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            published, first = out.read_bytes(), json.loads(report.read_text())
+            self.assertEqual(first["baseline"]["id"], "cohere-transcribe-2.0-nano")
+            self.assertEqual(first["missingCatalogModels"], [])
+            self.assertTrue(first["promisingModels"])
+            report.unlink()
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            self.assertEqual(out.read_bytes(), published)
+            self.assertEqual(json.loads(report.read_text())["promisingModels"], first["promisingModels"])
+
+    def test_report_failure_keeps_the_new_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, taken = Path(d) / "v1.json", Path(d) / "taken"
+            taken.mkdir()
+            args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
+                    "--report", str(taken), "--no-metadata"]
+            self.assertEqual(imp.main(args), 1)
+            self.assertEqual(len(json.loads(out.read_text())["models"]), 85)
 
 
 if __name__ == "__main__":

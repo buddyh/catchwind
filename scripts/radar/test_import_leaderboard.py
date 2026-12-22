@@ -12,9 +12,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 import import_leaderboard as imp  # noqa: E402
 
 HERE = Path(__file__).parent
-ROOT = HERE.parents[1]
 FIXTURE = json.loads((HERE / "fixtures/space-config.json").read_text())
-CATALOG = json.loads((ROOT / "data/runtime-catalog.json").read_text())
+# A saved copy that goes with the saved leaderboard. These tests run before the
+# daily import, so adding a model to the real catalog must not break them.
+CATALOG_FILE = HERE / "fixtures/runtime-catalog.json"
+CATALOG = json.loads(CATALOG_FILE.read_text())
 NOW = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
 
 
@@ -257,7 +259,7 @@ class MainTests(unittest.TestCase):
             json.dump(config, f)
             f.flush()
             fetch = Mock()
-            result = imp.main(["--config-file", f.name, "--out", str(out), "--no-metadata"], fetcher=fetch)
+            result = imp.main(["--catalog", str(CATALOG_FILE), "--config-file", f.name, "--out", str(out), "--no-metadata"], fetcher=fetch)
             fetch.assert_not_called()
             return result
 
@@ -290,7 +292,7 @@ class MainTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "published.json"
-            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
             self.assertEqual(imp.main(args, fetcher=fetch), 0)
             original = out.read_bytes()
             with patch.object(imp, "write_atomic") as write:
@@ -306,7 +308,7 @@ class MainTests(unittest.TestCase):
     def test_unchanged_metadata_ignores_downloads_and_timestamp(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "v1.json"
-            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
             fetch = Mock(return_value={"createdAt": "2025-08-04", "downloads": 5})
             self.assertEqual(imp.main(args, fetcher=fetch), 0)
             first = json.loads(out.read_text())
@@ -350,31 +352,6 @@ class MainTests(unittest.TestCase):
         week_ago = NOW - dt.timedelta(days=7)
         for checked, due in ((week_ago, True), (week_ago + dt.timedelta(seconds=1), False), (NOW, False)):
             self.assertEqual(imp.heartbeat_due({"checkedAt": checked.strftime(imp.TIME_FORMAT)}, NOW), due)
-
-    def test_report_is_written_even_when_the_manifest_is_unchanged(self):
-        with tempfile.TemporaryDirectory() as d:
-            out, report = Path(d) / "v1.json", Path(d) / "report.json"
-            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
-                    "--report", str(report)]
-            fetch = Mock(return_value={"cardData": {"license": "MIT"}, "safetensors": {"total": 10**9}})
-            self.assertEqual(imp.main(args, fetcher=fetch), 0)
-            published, first = out.read_bytes(), json.loads(report.read_text())
-            self.assertEqual(first["baseline"]["id"], "cohere-transcribe-2.0-nano")
-            self.assertEqual(first["missingCatalogModels"], [])
-            self.assertTrue(first["promisingModels"])
-            report.unlink()
-            self.assertEqual(imp.main(args, fetcher=fetch), 0)
-            self.assertEqual(out.read_bytes(), published)
-            self.assertEqual(json.loads(report.read_text())["promisingModels"], first["promisingModels"])
-
-    def test_report_failure_keeps_the_new_manifest(self):
-        with tempfile.TemporaryDirectory() as d:
-            out, taken = Path(d) / "v1.json", Path(d) / "taken"
-            taken.mkdir()
-            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
-                    "--report", str(taken), "--no-metadata"]
-            self.assertEqual(imp.main(args), 1)
-            self.assertEqual(len(json.loads(out.read_text())["models"]), 85)
 
 
 if __name__ == "__main__":
