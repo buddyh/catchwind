@@ -171,22 +171,23 @@ class MetadataTests(unittest.TestCase):
             "tags": ["license:other"],
             "safetensors": {"total": 33_697_781_029},
             "downloads": 123,
+            "siblings": [{"rfilename": "model.safetensors", "size": 4_100}],
         })
         imp.enrich_models(models, fetch)
         fetch.assert_called_once_with("org/model", 10)
         self.assertEqual(models[0], {
             "leaderboardId": "org/model", "kind": "open", "released": "2025-08-04",
-            "license": "cc-by-4.0", "parameters": 33_697_781_029,
+            "license": "cc-by-4.0", "parameters": 33_697_781_029, "weightsBytes": 4_100,
         })
         self.assertEqual(models[2], models[0])
         self.assertEqual(models[1], {
             "leaderboardId": "https://otter.ai/", "kind": "api", "released": None,
-            "license": None, "parameters": None,
+            "license": None, "parameters": None, "weightsBytes": None,
         })
 
     def test_tag_fallback_without_safetensors(self):
         result = imp.model_metadata({"cardData": None, "tags": ["asr", "license:MIT"]})
-        self.assertEqual(result, {"released": None, "license": "mit", "parameters": None})
+        self.assertEqual(result, {"released": None, "license": "mit", "parameters": None, "weightsBytes": None})
 
     def test_lookup_errors_leave_only_affected_rows_empty(self):
         missing = HTTPError("nvidia/parakeet-tdt-0.6b-v3", 404, "Not Found", None, None)
@@ -206,19 +207,40 @@ class MetadataTests(unittest.TestCase):
         for name in ("nvidia/parakeet-tdt-0.6b-v3", "openai/whisper-large-v3"):
             self.assertIn(name, "\n".join(logs.output))
             self.assertEqual(by_id[name]["kind"], "open")
-            for field in ("released", "license", "parameters"):
+            for field in ("released", "license", "parameters", "weightsBytes"):
                 self.assertIsNone(by_id[name][field])
         self.assertEqual(by_id["CohereLabs/cohere-transcribe-2.0-nano"]["license"], "apache-2.0")
 
     def test_failed_lookup_only_reuses_safe_metadata_by_repository(self):
         models = [{"leaderboardId": "org/new"}, {"leaderboardId": "org/known", "rank": 2}]
         previous = {"models": [{"leaderboardId": "org/known", "rank": 1,
-                                "license": "bad\ud800", "parameters": 42, "released": "2025-12-01"}]}
+                                "license": "bad\ud800", "parameters": 42, "weightsBytes": 84, "released": "2025-12-01"}]}
         with self.assertLogs("radar", level="WARNING"):
             imp.enrich_models(models, Mock(side_effect=TimeoutError), previous)
         self.assertIsNone(models[0]["parameters"])
         self.assertEqual(models[1], {"leaderboardId": "org/known", "rank": 2, "kind": "open",
-                                     "license": None, "parameters": 42, "released": "2025-12-01"})
+                                     "license": None, "parameters": 42, "weightsBytes": 84, "released": "2025-12-01"})
+
+    def test_weights_size_counts_one_copy_of_the_model(self):
+        def size(*files):
+            return imp.weights_bytes([{"rfilename": name, "size": n} for name, n in files])
+
+        self.assertEqual(size(("model.safetensors", 40), ("m.nemo", 41), ("pytorch_model.bin", 42),
+                              ("mlx/model.safetensors", 43), ("README.md", 1)), 40)
+        self.assertEqual(size(("model-00001-of-00002.safetensors", 30), ("model-00002-of-00002.safetensors", 12),
+                              ("consolidated.safetensors", 42)), 42)
+        self.assertEqual(size(("m.nemo", 41)), 41)
+
+    def test_unclear_weights_size_is_left_out(self):
+        self.assertIsNone(imp.weights_bytes(None))
+        self.assertIsNone(imp.weights_bytes(["model.safetensors", {"rfilename": 3}]))
+        self.assertIsNone(imp.weights_bytes([{"rfilename": "a.nemo", "size": 1}, {"rfilename": "b.nemo", "size": 1}]))
+        self.assertIsNone(imp.weights_bytes([{"rfilename": "encoder.onnx", "size": 9}]))
+        for bad in (None, True, 0, -1, "12"):
+            self.assertIsNone(imp.weights_bytes([{"rfilename": "model.safetensors", "size": bad}]))
+        with self.assertLogs("radar", level="WARNING"):
+            result = imp.model_metadata({"siblings": [{"rfilename": "model.safetensors", "size": 2**63}]})
+        self.assertIsNone(result["weightsBytes"])
 
     def test_exhausted_budget_skips_requests(self):
         fetch = Mock()
