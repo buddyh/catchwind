@@ -292,12 +292,13 @@ public struct HotkeyTracker: Sendable {
                                  isDictating: Bool, now: Date = .distantPast) -> (action: Action, swallow: Bool) {
         // Part of pressing Fn, not typing.
         guard keyCode != ShortcutKeys.globe else { return (.none, false) }
+        // A new press of a swallowed key means that its key-up was missed.
+        if !isRepeat, swallowedKey == keyCode { swallowedKey = nil }
         let held = ShortcutModifiers(flags: flags, keyCode: keyCode)
         if case let .custom(shortcut) = hotkey, shortcut.keyCode == keyCode {
             if isRepeat, swallowedKey == keyCode || held == shortcut.modifiers { return (.none, true) }
             if !isRepeat {
-                // A new press: if the key still counts as down, its key-up was missed.
-                swallowedKey = nil
+                // Still down from the press before: end that one first.
                 let missed = releaseWasMissed(isRecording: isRecording, now: now)
                 if missed != .none { return (missed, held == shortcut.modifiers) }
                 if held == shortcut.modifiers {
@@ -341,7 +342,13 @@ public struct HotkeyTracker: Sendable {
     private var ownModifiers: ShortcutModifiers {
         switch hotkey {
         case let .preset(choice): ShortcutModifiers(flags: choice.genericFlag)
-        case let .custom(shortcut): shortcut.modifiers
+        case let .custom(shortcut):
+            // Many keyboards need Fn to type F5, so Fn may come and go with it.
+            if let keyCode = shortcut.keyCode, ShortcutKeys.setsFnFlag(keyCode) {
+                shortcut.modifiers.union(.fn)
+            } else {
+                shortcut.modifiers
+            }
         }
     }
 

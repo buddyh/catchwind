@@ -457,6 +457,27 @@ private let ctrlOptOnly = Hotkey.custom(CustomShortcut(keyCode: nil, modifiers: 
         #expect(r.stops == 1)
     }
 
+    @Test func functionKeyDoubleTapWithFnReleasedBetween() {
+        let fn = ModifierFlags.secondaryFn
+        var r = Rig(.custom(CustomShortcut(keyCode: 96, modifiers: [])))
+        for start in [0.0, 0.3] {
+            r.flags(fn, code: 63, at: start)
+            r.keyDown(96, flags: fn, at: start + 0.02); r.keyUp(96, at: start + 0.1)
+            r.flags(0, code: 63, at: start + 0.12)
+        }
+        #expect(r.latches == 1 && r.starts == 1)
+    }
+
+    @Test func missedKeyUpDoesNotHideLaterTyping() {
+        var r = Rig(ctrlOptD)
+        r.keyDown(2, flags: ctrlOpt, at: 0) // its key-up is never seen
+        r.tracker.configure(hotkey: .standard, mode: .hold)
+        r.keyDown(2, at: 5)
+        #expect(!r.swallowed)
+        r.keyUp(2, at: 5.1)
+        #expect(!r.swallowed)
+    }
+
     @Test func modifiersAloneNeedTheExactSet() {
         var r = Rig(ctrlOptOnly)
         r.flags(ModifierFlags.control, code: 59, at: 0)

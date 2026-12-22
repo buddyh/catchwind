@@ -129,7 +129,11 @@ final class DictationController: NSObject {
                                 object: nil, suspensionBehavior: .deliverImmediately)
     }
 
-    @objc private func systemInterrupted() { interrupt() }
+    @objc private func systemInterrupted() {
+        // Text still on its way must not be pasted or refused on the lock screen.
+        if case let .transcribing(session) = machine.state { interruptedSession = session }
+        interrupt()
+    }
 
     /// Keys released on the lock screen were never seen here. Start afresh, so
     /// the first press works.

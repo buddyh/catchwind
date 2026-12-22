@@ -168,6 +168,8 @@ final class HotkeyMonitor {
             sawKeyDown = false
             clicksAtPress = Self.clickCount
         }
+        // The event itself proves that a modifier combination is down.
+        if case let .custom(shortcut) = tracker.hotkey, shortcut.keyCode == nil { sawKeyDown = true }
         if !sawKeyDown { sawKeyDown = isPhysicallyDown }
     }
 
@@ -246,7 +248,8 @@ final class HotkeyMonitor {
         case let .preset(choice): return isDown(choice.keyCode)
         case let .custom(shortcut):
             if let keyCode = shortcut.keyCode { return isDown(keyCode) }
-            return shortcut.modifiers.isSubset(of: ShortcutModifiers(flags: Self.currentFlags))
+            let flags = Self.currentFlags | CGEventSource.flagsState(.hidSystemState).rawValue
+            return shortcut.modifiers.isSubset(of: ShortcutModifiers(flags: flags))
         }
     }
 
