@@ -114,6 +114,7 @@ check_release() {
 # Later stages have to use the app that was built from this commit.
 check_same_commit() {
   [ -d "$APP" ] || die "$APP is missing. Run --build first."
+  [ -f "$OUT/commit" ] || die "$APP did not pass its checks. Run --build again."
   [ "$(cat "$OUT/commit")" = "$(git rev-parse HEAD)" ] || die "$APP was built from another commit. Run --build again."
 }
 
@@ -135,8 +136,10 @@ build_app() {
   rm -f vendor/.engine-version # fetch the engine again and check its SHA-256
   SPARKLE_PUBLIC_KEY="$PUBLIC_KEY" SECURE_TIMESTAMP=1 ./scripts/bundle.sh
   ditto build/Catchwind.app "$APP"
-  git rev-parse HEAD > "$OUT/commit"
 }
+
+# Written only after verify_app, so later stages can't use an app that failed it.
+record_commit() { git rev-parse HEAD > "$OUT/commit"; }
 
 # Every program in the app needs what notarization asks for.
 verify_app() {
@@ -180,7 +183,7 @@ notarize_app() {
 verify_zip() {
   local dir
   dir="$(mktemp -d)"
-  ditto -x -k "$OUT/$ZIP_NAME" "$dir"
+  ditto -x -k "$OUT/unverified.zip" "$dir"
   codesign --verify --strict --deep "$dir/Catchwind.app"
   xcrun stapler validate "$dir/Catchwind.app"
   spctl --assess --type execute -vv "$dir/Catchwind.app"
@@ -193,7 +196,7 @@ check_key_matches() {
 }
 
 prepare_feed() {
-  rm -rf "$FEED"
+  rm -rf "$FEED" "$OUT/SHA256SUMS"
   mkdir -p "$FEED"
   cp "$OUT/$ZIP_NAME" "$FEED/$ZIP_NAME"
   cp "$NOTES" "$FEED/${ZIP_NAME%.zip}.md" # same name as the zip, so it becomes the release notes
@@ -232,16 +235,20 @@ if [ "$DO_BUILD" = 1 ]; then
   run find_identity
   run build_app
   run verify_app
+  run record_commit
 fi
 
 if [ "$DO_NOTARIZE" = 1 ]; then
   echo "Notarize with Apple (--notarize, keychain profile $NOTARY_PROFILE)"
+  # Later stages look for these, so none may be left from an earlier try.
+  run rm -rf "$OUT/$ZIP_NAME" "$FEED" "$OUT/SHA256SUMS"
   run make_zip "$APP" "$OUT/upload.zip"
   run notarize_app
   run rm -f "$OUT/upload.zip"
   run xcrun stapler staple "$APP"
-  run make_zip "$APP" "$OUT/$ZIP_NAME"
+  run make_zip "$APP" "$OUT/unverified.zip"
   run verify_zip
+  run mv "$OUT/unverified.zip" "$OUT/$ZIP_NAME" # only a verified zip gets the release name
 fi
 
 if [ "$DO_APPCAST" = 1 ]; then
