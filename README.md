@@ -279,6 +279,20 @@ weights, an allowed license (Apache-2.0, MIT or CC-BY-4.0), a known size of at
 most 3 billion parameters, and passes the accuracy rules below against the most
 accurate catalog model of at most 1 GiB.
 
+### Issues from the daily job
+
+The workflow opens GitHub issues with `scripts/radar/radar_issues.py`:
+
+- When the job fails. At most one such issue is open at a time.
+- When a catalog model stops matching the leaderboard. At most one issue per
+  model is open at a time.
+- For each promising model in the report, once. If you close the issue, it is
+  not opened again.
+
+The script recognizes its own issues by a hidden marker line in the body, so keep
+that line when you edit one. Issues are opened after the manifest is committed,
+so a problem there does not stop the refresh, but it does mark the run as failed.
+
 ### Age of the data
 
 The app can fetch the manifest without a problem while the daily job is broken,
@@ -419,7 +433,7 @@ Layout:
 - `Sources/DictationRadar`: the menu bar app.
 - `Sources/TranscribeCpp`: the transcribe.cpp Swift wrapper, copied from the
   transcribe.cpp repository (see `Sources/TranscribeCpp/VENDORED.md`).
-- `scripts/radar`: the leaderboard importer and its tests
+- `scripts/radar`: the leaderboard importer, the issue script, and their tests
   (`python3 -m unittest discover -s scripts/radar`).
 - `data/runtime-catalog.json`: the pinned model catalog.
 - `radar/v1.json`: the generated radar manifest. Tests with exact figures use a
