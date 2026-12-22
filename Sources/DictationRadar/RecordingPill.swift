@@ -27,7 +27,11 @@ final class PillLevels {
 /// focus and ignores the mouse, so the app you are dictating into stays active.
 @MainActor
 final class RecordingPill {
-    enum Mode { case listening, transcribing }
+    enum Mode {
+        case listening, transcribing
+        /// Recording with no key held. `stopKey` is the shortcut that stops it.
+        case handsFree(stopKey: String)
+    }
 
     private let panel: NSPanel
     private let background = NSVisualEffectView()
@@ -75,8 +79,13 @@ final class RecordingPill {
 
     func show(_ mode: Mode) {
         hideTask?.cancel()
-        if mode == .listening { levels.reset() }
-        present(mode == .listening ? .listening : .transcribing)
+        switch mode {
+        case .listening:
+            levels.reset()
+            present(.listening)
+        case .transcribing: present(.transcribing)
+        case let .handsFree(stopKey): present(.handsFree(stopKey: stopKey))
+        }
     }
 
     /// Show a short message, then hide.
@@ -99,7 +108,10 @@ final class RecordingPill {
     }
 
     private func present(_ content: PillView.Content) {
-        isListening = content == .listening
+        switch content {
+        case .listening, .handsFree: isListening = true
+        case .transcribing, .message: isListening = false
+        }
         hosting.rootView = PillView(content: content, levels: levels)
         let size = hosting.fittingSize
         panel.setContentSize(size)
@@ -120,6 +132,7 @@ final class RecordingPill {
 struct PillView: View {
     enum Content: Equatable {
         case listening, transcribing
+        case handsFree(stopKey: String)
         case message(String)
     }
 
@@ -137,6 +150,21 @@ struct PillView: View {
                     LevelBars(levels: levels)
                     Text("Listening")
                 }
+            case let .handsFree(stopKey):
+                HStack(spacing: 10) {
+                    RecordingDot()
+                    LevelBars(levels: levels)
+                    Text("Hands-free")
+                    HStack(spacing: 5) {
+                        Keycap(label: stopKey, fontSize: 11)
+                        Text("stops")
+                        Keycap(label: "esc", fontSize: 11)
+                            .padding(.leading, 5)
+                        Text("cancels")
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .fixedSize()
             case .transcribing:
                 HStack(spacing: 10) {
                     PillSpinner()

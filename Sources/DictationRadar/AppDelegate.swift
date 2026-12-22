@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private let modelLine = NSMenuItem(title: "Model: none", action: nil, keyEquivalent: "")
     private let timingLine = NSMenuItem(title: "Last: –", action: nil, keyEquivalent: "")
     private let accessibilityItem = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openAccessibility), keyEquivalent: "")
+    private let stopItem = NSMenuItem(title: "Stop and Paste", action: #selector(stopDictation), keyEquivalent: "")
+    private let cancelItem = NSMenuItem(title: "Cancel Dictation", action: #selector(cancelDictation), keyEquivalent: "")
     private var hotkeyRunning = false
     private var permissionTimer: Timer?
 
@@ -31,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         let menu = NSMenu()
         for item in [statusLine, modelLine, radarLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
+        for item in [stopItem, cancelItem] { item.target = self; item.isHidden = true; menu.addItem(item) }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Copy Last Transcript", action: #selector(copyLastTranscript), keyEquivalent: "").target = self
         menu.addItem(modelsItem)
@@ -79,15 +82,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func render(_ state: DictationCoreState) {
         lastState = state
+        var isRecording = false
+        if case .recording = state { isRecording = true }
+        stopItem.isHidden = !isRecording
+        cancelItem.isHidden = !isRecording
         switch state {
         case .idle: statusLine.title = hotkeyRunning ? readyLine : "Needs Accessibility access"
         case .recording:
-            statusLine.title = settings.hotkeyMode == .toggle ? "Listening… press \(settings.hotkey.displayName) to stop" : "Listening…"
+            if controller.isHandsFree {
+                statusLine.title = "Hands-free: press \(settings.hotkey.label) to stop, Esc to cancel"
+            } else {
+                statusLine.title = settings.hotkeyMode == .toggle ? "Listening… press \(settings.hotkey.label) to stop" : "Listening…"
+            }
         case .transcribing: statusLine.title = "Transcribing…"
         case .inserting: statusLine.title = "Inserting…"
         }
         let symbol: String
-        if state != .idle {
+        if isRecording, controller.isHandsFree {
+            symbol = "mic.fill" // the microphone stays on with no key held
+        } else if state != .idle {
             symbol = "waveform.badge.mic"
         } else if radar?.shown != nil {
             symbol = "waveform.badge.plus" // an upgrade is waiting in the menu
@@ -99,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     private var readyLine: String {
-        let key = settings.hotkey.displayName
+        let key = settings.hotkey.label
         switch settings.hotkeyMode {
         case .hold: return "Ready: hold \(key) to dictate"
         case .toggle: return "Ready: press \(key) to start and stop dictating"
@@ -127,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             Task { await TryCandidateFlow.run(candidate, models: manager) { self?.controller.flash($0) } }
         }
         self.radar = radar
+        appModel.shortcutRecording.setHotkeySuspended = { [weak self] in self?.controller.setHotkeySuspended($0) }
         binder = AppModelBinder(model: appModel, models: manager, radar: radar, controller: controller)
         Task {
             await manager.loadActiveAtLaunch()
@@ -180,30 +194,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
     }
 
-    /// The event tap needs Accessibility. Prompt once, then poll until it's granted.
+    /// The event tap needs Accessibility. Prompt once, then keep checking: it
+    /// can be granted later, and it can be taken away while the app runs.
     private func startHotkeyWhenTrusted() {
         let prompt = "AXTrustedCheckOptionPrompt" // kAXTrustedCheckOptionPrompt, not concurrency-safe to read in Swift 6
         if AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary), controller.startHotkey() {
             hotkeyGranted()
-            return
+        } else {
+            render(.idle)
         }
-        render(.idle)
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, AXIsProcessTrusted(), self.controller.startHotkey() else { return }
-                self.hotkeyGranted()
+                self?.checkHotkey()
             }
         }
     }
 
+    private func checkHotkey() {
+        if hotkeyRunning {
+            guard !AXIsProcessTrusted() || !controller.isHotkeyHealthy else { return }
+            controller.stopHotkey()
+            hotkeyRunning = false
+            accessibilityItem.isHidden = false
+            binder?.refreshSystemState()
+            render(lastState)
+        } else if AXIsProcessTrusted(), controller.startHotkey() {
+            hotkeyGranted()
+        }
+    }
+
     private func hotkeyGranted() {
-        permissionTimer?.invalidate()
-        permissionTimer = nil
         hotkeyRunning = true
         accessibilityItem.isHidden = true
         binder?.refreshSystemState()
-        render(.idle)
+        render(lastState)
     }
+
+    @objc private func stopDictation() { controller.finishDictation() }
+    @objc private func cancelDictation() { controller.cancelDictation() }
 
     private func renderLoginItem() {
         switch SMAppService.mainApp.status {
