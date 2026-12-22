@@ -272,6 +272,13 @@ do not trigger commits.
 To build a local manifest offline, run
 `python3 scripts/radar/import_leaderboard.py --config-file scripts/radar/fixtures/space-config.json --no-metadata --out /tmp/radar-offline.json`.
 
+With `--report <path>` the importer also writes a JSON report, even when the
+manifest is unchanged. It lists catalog models that did not match, and promising
+models that are not in the catalog. A model is promising when it has open
+weights, an allowed license (Apache-2.0, MIT or CC-BY-4.0), a known size of at
+most 3 billion parameters, and passes the accuracy rules below against the most
+accurate catalog model of at most 1 GiB.
+
 ### Age of the data
 
 The app can fetch the manifest without a problem while the daily job is broken,

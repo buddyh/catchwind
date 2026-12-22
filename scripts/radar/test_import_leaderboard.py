@@ -351,6 +351,31 @@ class MainTests(unittest.TestCase):
         for checked, due in ((week_ago, True), (week_ago + dt.timedelta(seconds=1), False), (NOW, False)):
             self.assertEqual(imp.heartbeat_due({"checkedAt": checked.strftime(imp.TIME_FORMAT)}, NOW), due)
 
+    def test_report_is_written_even_when_the_manifest_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, report = Path(d) / "v1.json", Path(d) / "report.json"
+            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
+                    "--report", str(report)]
+            fetch = Mock(return_value={"cardData": {"license": "MIT"}, "safetensors": {"total": 10**9}})
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            published, first = out.read_bytes(), json.loads(report.read_text())
+            self.assertEqual(first["baseline"]["id"], "cohere-transcribe-2.0-nano")
+            self.assertEqual(first["missingCatalogModels"], [])
+            self.assertTrue(first["promisingModels"])
+            report.unlink()
+            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            self.assertEqual(out.read_bytes(), published)
+            self.assertEqual(json.loads(report.read_text())["promisingModels"], first["promisingModels"])
+
+    def test_report_failure_keeps_the_new_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, taken = Path(d) / "v1.json", Path(d) / "taken"
+            taken.mkdir()
+            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
+                    "--report", str(taken), "--no-metadata"]
+            self.assertEqual(imp.main(args), 1)
+            self.assertEqual(len(json.loads(out.read_text())["models"]), 85)
+
 
 if __name__ == "__main__":
     unittest.main()

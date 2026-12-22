@@ -30,6 +30,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from radar_report import build_report
+
 CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
 SPACE_ID = "hf-audio/open_asr_leaderboard"
 METADATA_BUDGET = 90  # seconds for all model lookups
@@ -367,6 +369,19 @@ def write_atomic(path: Path, manifest: dict) -> None:
     os.replace(tmp, path)
 
 
+def publish(out: Path, manifest: dict, previous: dict | None, now: dt.datetime) -> None:
+    """Write the manifest if its content changed or its checkedAt is due."""
+    if previous is not None and same_content(previous, manifest):
+        log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
+        if not heartbeat_due(previous, now):
+            return
+        log.info("updating checkedAt only")
+        manifest["generatedAt"] = previous.get("generatedAt", manifest["generatedAt"])
+    write_atomic(out, manifest)
+    log.info("wrote %s: %d models, leaderboard v%s",
+             out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
+
+
 def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata) -> int:
     root = Path(__file__).resolve().parents[2]
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
@@ -374,6 +389,7 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
     parser.add_argument("--out", type=Path, default=root / "radar/v1.json")
     parser.add_argument("--catalog", type=Path, default=root / "data/runtime-catalog.json")
     parser.add_argument("--config-file", type=Path, help="read a saved Space config instead of fetching")
+    parser.add_argument("--report", type=Path, help="also write missing and promising models to this file")
     parser.add_argument("--no-metadata", action="store_true", help="skip Hugging Face model lookups")
     args = parser.parse_args(argv)
 
@@ -396,15 +412,14 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
         log.error("not writing %s: %s", args.out, exc)
         return 1
 
-    if previous is not None and same_content(previous, manifest):
-        log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
-        if not heartbeat_due(previous, now):
-            return 0
-        log.info("updating checkedAt only")
-        manifest["generatedAt"] = previous.get("generatedAt", manifest["generatedAt"])
-    write_atomic(args.out, manifest)
-    log.info("wrote %s: %d models, leaderboard v%s",
-             args.out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
+    publish(args.out, manifest, previous, now)
+    # Last, so a report problem can never hold back the manifest.
+    if args.report:
+        try:
+            write_atomic(args.report, build_report(manifest, catalog, now.strftime(TIME_FORMAT)))
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            log.error("could not write the report %s: %s", args.report, exc)
+            return 1
     return 0
 
 
