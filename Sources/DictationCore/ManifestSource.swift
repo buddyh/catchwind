@@ -10,11 +10,18 @@ public enum ManifestSource {
         let b = bundled.flatMap(decodeSupported)
         let f = fetched.flatMap(decodeSupported)
         switch (b, f) {
-        case let (b?, f?): return f.generatedAt >= b.generatedAt ? f : b // ISO 8601 UTC sorts as text
+        case let (b?, f?):
+            // Same content: take the one that was checked against the leaderboard last.
+            if f.generatedAt == b.generatedAt { return checkedDate(f) >= checkedDate(b) ? f : b }
+            return f.generatedAt > b.generatedAt ? f : b // ISO 8601 UTC sorts as text
         case let (b?, nil): return b
         case let (nil, f?): return f
         case (nil, nil): return nil
         }
+    }
+
+    private static func checkedDate(_ m: RadarManifest) -> Date {
+        m.checkedAt.flatMap(RadarManifest.date(from:)) ?? .distantPast
     }
 
     static func decodeSupported(_ data: Data) -> RadarManifest? {

@@ -55,8 +55,13 @@ public struct AlertPacer: Sendable {
 
     /// Record which candidates qualify now, and return the one to show, if any.
     /// `demo` skips the hold and the cooldown so the alert can be shown on day one.
-    public mutating func candidateToShow(from upgrades: [RadarCandidate], now: Date, demo: Bool = false) -> RadarCandidate? {
-        let current = Set(upgrades.map(Self.key))
+    /// `heldBack` still qualify but can't be shown now, because of the user's size
+    /// limit. They keep their hold, snooze and place on screen, so changing the
+    /// limit and changing it back loses nothing.
+    public mutating func candidateToShow(from upgrades: [RadarCandidate], heldBack: [RadarCandidate] = [],
+                                         now: Date, demo: Bool = false) -> RadarCandidate? {
+        let held = Set(heldBack.map(Self.key))
+        let current = held.union(upgrades.map(Self.key))
         state.firstSeen = state.firstSeen.filter { current.contains($0.key) }
         for key in current where state.firstSeen[key] == nil { state.firstSeen[key] = now }
         // A candidate that stops qualifying loses its snooze, so it must pass the hold again.
@@ -71,7 +76,7 @@ public struct AlertPacer: Sendable {
         }
         // 1. Keep the alert that is already up, while it still qualifies.
         if let shown = state.shownKey, let c = available.first(where: { Self.key($0) == shown }) { return c }
-        state.shownKey = nil
+        if let shown = state.shownKey, !held.contains(shown) { state.shownKey = nil }
         // 2. A snooze that ran out.
         if let c = available.first(where: { state.reminders.contains(Self.key($0)) }) { return c }
         // 3. Something new, after the hold and outside the cooldown.

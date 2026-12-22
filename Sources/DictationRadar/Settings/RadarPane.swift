@@ -1,3 +1,4 @@
+import DictationCore
 import SwiftUI
 
 struct RadarPane: View {
@@ -27,6 +28,12 @@ struct RadarPane: View {
                     Text("Upgrade alerts")
                     Text("Tell me when a better model is ready. The radar keeps checking when this is off.")
                 }
+                Picker(selection: $settings.radarSizeLimit) {
+                    ForEach(RadarSizeLimit.allCases, id: \.self) { Text($0.displayName) }
+                } label: {
+                    Text("Largest download to suggest")
+                    if let oversizedText { Text(oversizedText) }
+                }
             } footer: {
                 FormFooter("Leaderboard scores come from the Open ASR Leaderboard and are not measured on this Mac. Download and Test measures speed here, and accuracy on your recordings if you made them. A model must stay ahead for 48 hours before you hear about it, and you get at most one alert every 14 days.")
             }
@@ -52,6 +59,11 @@ struct RadarPane: View {
         // Form, not the Section: a Section's rows disappear whenever they scroll out of view.
         .onDisappear { if model.voiceRecordingPrompt != nil { model.stopVoiceRecording() } }
     }
+
+    /// Names the best model that only the size limit holds back.
+    private var oversizedText: String? {
+        model.overSizeLimit.first.map { "\($0.displayName) is better, but its size (\($0.sizeText)) is over this limit." }
+    }
 }
 
 /// The scope, the leaderboard version, when it last checked, and Check Now.
@@ -67,6 +79,10 @@ private struct RadarStatusHeader: View {
                     .font(.title3.weight(.semibold))
                 status
                     .font(.callout)
+                if let age = model.radarDataAge {
+                    dataAge(age)
+                        .font(.callout)
+                }
                 if let summary {
                     Text(summary)
                         .font(.callout)
@@ -94,9 +110,12 @@ private struct RadarStatusHeader: View {
     @ViewBuilder private var status: some View {
         if let date = model.radarLastChecked {
             HStack(spacing: 5) {
-                Image(systemName: model.radarLastCheckOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(model.radarLastCheckOK ? Color.green : Color.orange)
-                RelativeTimeText(date: date, prefix: model.radarLastCheckOK ? "Checked " : "Last check failed, ")
+                // No green check next to a warning about old data.
+                if !model.radarLastCheckOK || model.radarDataAge?.needsWarning != true {
+                    Image(systemName: model.radarLastCheckOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(model.radarLastCheckOK ? Color.green : Color.orange)
+                }
+                RelativeTimeText(date: date, prefix: model.radarLastCheckOK ? "Checked for new data " : "Last check failed, ")
                     .foregroundStyle(model.radarLastCheckOK ? Color.secondary : Color.orange)
             }
         } else {
@@ -105,11 +124,26 @@ private struct RadarStatusHeader: View {
         }
     }
 
+    /// The data can be old even when the app's own check worked.
+    @ViewBuilder private func dataAge(_ age: RadarDataAge) -> some View {
+        if age.needsWarning {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text(age.summary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Color.orange)
+        } else {
+            Text(age.summary)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var summary: String? {
         let waiting = model.waitingOnRuntimeCount
         let waitingText = waiting == 0 ? nil
-            : waiting == 1 ? "1 better model can't run on this engine yet."
-            : "\(waiting) better models can't run on this engine yet."
+            : waiting == 1 ? "1 open model is better but not available in this app yet."
+            : "\(waiting) open models are better but not available in this app yet."
         if model.radarLastChecked == nil { return "The radar checks the leaderboard every 6 hours." }
         if model.suggestion != nil || !model.radarLastCheckOK { return waitingText }
         let none = model.settings.upgradeAlerts
@@ -118,8 +152,8 @@ private struct RadarStatusHeader: View {
         return [ none, waitingText ].compactMap { $0 }.joined(separator: " ")
     }
 
-    /// One bright blip for the suggestion, a dim one for each model the
-    /// engine can't run yet. Positions are fixed so the scope doesn't jump.
+    /// One bright blip for the suggestion, a dim one for each better
+    /// open model that isn't available in this app yet. Positions are fixed so the scope doesn't jump.
     private var blips: [RadarBlip] {
         var result: [RadarBlip] = []
         if model.suggestion != nil {

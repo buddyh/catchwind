@@ -3,9 +3,10 @@ import Testing
 @testable import DictationCore
 
 @Suite struct ManifestSourceTests {
-    func data(generatedAt: String, schema: Int = 1) throws -> Data {
-        var m = try loadRepoManifest()
+    func data(generatedAt: String, checkedAt: String? = nil, schema: Int = 1) throws -> Data {
+        var m = try loadFixtureManifest()
         m.generatedAt = generatedAt
+        m.checkedAt = checkedAt
         m.schema = schema
         return try JSONEncoder().encode(m)
     }
@@ -20,6 +21,26 @@ import Testing
         let m = ManifestSource.choose(bundled: try data(generatedAt: "2026-12-16T00:00:00Z"),
                                       fetched: try data(generatedAt: "2026-12-01T00:00:00Z"))
         #expect(m?.generatedAt == "2026-12-16T00:00:00Z")
+    }
+
+    @Test func sameContentPrefersTheLaterCheck() throws {
+        let content = "2026-12-16T00:00:00Z"
+        func chosen(bundled: String?, fetched: String?) throws -> String? {
+            ManifestSource.choose(bundled: try data(generatedAt: content, checkedAt: bundled),
+                                  fetched: try data(generatedAt: content, checkedAt: fetched))?.checkedAt
+        }
+        #expect(try chosen(bundled: "2026-12-17T00:00:00Z", fetched: "2026-12-24T00:00:00Z") == "2026-12-24T00:00:00Z")
+        #expect(try chosen(bundled: "2026-12-24T00:00:00Z", fetched: "2026-12-17T00:00:00Z") == "2026-12-24T00:00:00Z")
+        #expect(try chosen(bundled: nil, fetched: "2026-12-17T00:00:00Z") == "2026-12-17T00:00:00Z")
+        #expect(try chosen(bundled: "2026-12-17T00:00:00Z", fetched: nil) == "2026-12-17T00:00:00Z")
+        #expect(try chosen(bundled: "2026-12-17T00:00:00Z", fetched: "not a date") == "2026-12-17T00:00:00Z")
+    }
+
+    @Test func newerContentWinsOverALaterCheck() throws {
+        let m = ManifestSource.choose(
+            bundled: try data(generatedAt: "2026-12-16T00:00:00Z", checkedAt: "2026-12-24T00:00:00Z"),
+            fetched: try data(generatedAt: "2026-12-20T00:00:00Z", checkedAt: "2026-12-20T00:00:00Z"))
+        #expect(m?.generatedAt == "2026-12-20T00:00:00Z")
     }
 
     @Test func malformedFetchedFallsBackToBundled() throws {
@@ -40,7 +61,7 @@ import Testing
 }
 
 @Suite struct ManifestMetadataTests {
-    @Test func bundledManifestStillDecodes() throws {
+    @Test func liveManifestStillDecodes() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../radar/v1.json").standardized
         let manifest = try RadarManifest.decode(Data(contentsOf: url))

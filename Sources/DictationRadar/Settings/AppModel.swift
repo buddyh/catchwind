@@ -45,6 +45,11 @@ final class AppModel {
         let displayName: String
     }
 
+    struct OversizedModel: Equatable {
+        let displayName: String
+        let sizeText: String
+    }
+
     enum Permission: Equatable { case granted, denied, notAsked }
 
     /// One row of the leaderboard as the Models pane shows it.
@@ -93,10 +98,14 @@ final class AppModel {
     var radarLastChecked: Date?
     var radarLastCheckOK = false
     var radarChecking = false
+    /// How old the leaderboard data itself is. Nil when there is none.
+    var radarDataAge: RadarDataAge?
     var suggestion: Suggestion?
     var dismissed: [DismissedSuggestion] = []
-    /// Leaderboard models that beat the active one but this build can't run yet.
+    /// Open models that beat the active one but aren't available in this app yet.
     var waitingOnRuntimeCount = 0
+    /// Better models that only the size limit keeps from being suggested, best first.
+    var overSizeLimit: [OversizedModel] = []
 
     /// All leaderboard rows, best first. The view filters and limits them.
     var leaderboard: [LeaderboardRow] = []

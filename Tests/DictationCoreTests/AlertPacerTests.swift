@@ -8,7 +8,7 @@ import Testing
     let day: TimeInterval = 86400
 
     func nano(revision: String = "e964315") throws -> RadarCandidate {
-        var c = try #require(RadarScorer.evaluate(manifest: try loadRepoManifest(),
+        var c = try #require(RadarScorer.evaluate(manifest: try loadFixtureManifest(),
                                                   activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.first)
         c.model.revision = revision
         return c
@@ -30,6 +30,31 @@ import Testing
         #expect(p.candidateToShow(from: [c], now: t0 + 50 * hour) == nil)
         #expect(p.candidateToShow(from: [c], now: t0 + 97 * hour) == nil)
         #expect(p.candidateToShow(from: [c], now: t0 + 98 * hour) == c)
+    }
+
+    @Test func loweringAndRestoringTheSizeLimitKeepsTheAlert() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        _ = p.candidateToShow(from: [c], now: t0)
+        p.markShown(c, now: t0 + 2 * day)
+        #expect(p.candidateToShow(from: [], heldBack: [c], now: t0 + 3 * day) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 3 * day + 1) == c)
+        // Once it stops qualifying for real, it is no longer the alert on screen.
+        #expect(p.candidateToShow(from: [], now: t0 + 4 * day) == nil)
+        #expect(p.state.shownKey == nil)
+    }
+
+    @Test func theSizeLimitKeepsTheHoldAndTheSnooze() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        #expect(p.candidateToShow(from: [], heldBack: [c], now: t0) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 2 * day) == c)
+        p.snooze(c, until: t0 + 9 * day)
+        _ = p.candidateToShow(from: [], heldBack: [c], now: t0 + 3 * day)
+        #expect(p.candidateToShow(from: [c], now: t0 + 4 * day) == nil)
+        // A snooze that ends while the model is held back still counts as a reminder.
+        #expect(p.candidateToShow(from: [], heldBack: [c], now: t0 + 9 * day) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 10 * day) == c)
     }
 
     @Test func fourteenDayCapBlocksOtherNewAlerts() throws {

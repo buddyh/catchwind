@@ -22,12 +22,16 @@ final class RadarService: NSObject {
     /// The upgrade on screen. Always nil while upgrade alerts are off in Settings.
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
+    /// Better models this build can run that only the size limit keeps from being suggested.
+    private(set) var overSizeLimit: [CatalogModel] = []
 
     var leaderboardVersion: String? { manifest?.source.leaderboardVersion }
     /// Every leaderboard entry in the current manifest, in manifest order.
     var manifestEntries: [RadarManifest.Entry] { manifest?.models ?? [] }
     /// When the leaderboard data was published upstream, e.g. "15 December 2026".
     var leaderboardUpdated: String? { manifest?.source.lastUpdated }
+    /// How long ago the daily job last checked the leaderboard.
+    var dataAge: RadarDataAge? { manifest.map { RadarDataAge(manifest: $0, now: Date()) } }
     /// Keys ("<model id>@<revision>") the user said not to suggest again.
     var dismissedKeys: [String] { pacer.dismissedKeys }
 
@@ -138,22 +142,33 @@ final class RadarService: NSObject {
     func evaluate() {
         // During a switch the selection is provisional and may roll back.
         // ModelManager calls onChange when it ends, which evaluates again.
+        let policy = RadarPolicy(sizeLimit: settings.radarSizeLimit)
         guard !models.isBusy else {
-            // Still honor turning alerts off right away; the full evaluation follows.
-            if !settings.upgradeAlerts, shown != nil { shown = nil; onChange?() }
+            // Still honor turning alerts off or lowering the limit right away; the full evaluation follows.
+            if let shown, !settings.upgradeAlerts || shown.model.bytes > policy.maxBytes {
+                self.shown = nil
+                onChange?()
+            }
             return
         }
         guard let manifest, let active = models.activeModel else {
             shown = nil
+            overSizeLimit = []
             onChange?()
             return
         }
-        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id)
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id, policy: policy)
         // Only suggest files this build's catalog knows exactly; others wait for an app update.
-        let runnable = result.upgrades.filter { models.catalog.model(id: $0.model.id) == $0.model }
+        let inCatalog = { (c: RadarCandidate) in self.models.catalog.model(id: c.model.id) == c.model }
+        let runnable = result.upgrades.filter(inCatalog)
+        // Dismissed models aren't held back by size alone.
+        let tooLarge = result.overSizeLimit.filter(inCatalog)
+        overSizeLimit = tooLarge
+            .filter { !pacer.state.dismissed.contains(AlertPacer.key($0)) }
+            .map(\.model)
         waitingCount = result.waitingOnRuntime.count + result.upgrades.count - runnable.count
         let before = pacer.state
-        let next = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
+        let next = pacer.candidateToShow(from: runnable, heldBack: tooLarge, now: Date(), demo: Self.demo)
         if let next, pacer.state.shownKey != AlertPacer.key(next) {
             NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
         }
@@ -173,16 +188,9 @@ final class RadarService: NSObject {
     // MARK: Menu
 
     var statusLine: String {
-        guard let manifest else { return "Radar: no leaderboard data" }
-        let checked: String
-        if lastChecked == nil {
-            checked = "not checked yet"
-        } else if lastRefreshOK {
-            checked = "up to date"
-        } else {
-            checked = "update check failed, using saved data"
-        }
-        return "Radar: leaderboard v\(manifest.source.leaderboardVersion), \(checked)"
+        guard let version = leaderboardVersion, let dataAge else { return "Radar: no leaderboard data" }
+        let status = dataAge.menuStatus(checked: lastChecked != nil, refreshOK: lastRefreshOK)
+        return "Radar: leaderboard v\(version), \(status)"
     }
 
     /// The top-of-menu item for a suggested upgrade, or nil when there is none.

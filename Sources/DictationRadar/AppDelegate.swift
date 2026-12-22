@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// Apply a change made in the Settings window to the running parts.
     private func settingsChanged() {
         controller.applySettings()
-        radar?.evaluate() // upgrade alerts may have been turned on or off
+        radar?.evaluate() // upgrade alerts or the size limit may have changed
         render(lastState)
     }
 

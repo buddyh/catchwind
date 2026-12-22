@@ -107,7 +107,12 @@ final class AppModelBinder {
         setIfChanged(\.radarLastChecked, radar.lastChecked)
         setIfChanged(\.radarLastCheckOK, radar.lastRefreshOK)
         setIfChanged(\.radarChecking, radar.checking)
+        setIfChanged(\.radarDataAge, radar.dataAge)
         setIfChanged(\.waitingOnRuntimeCount, radar.waitingCount)
+        setIfChanged(\.overSizeLimit, radar.overSizeLimit.map {
+            AppModel.OversizedModel(displayName: $0.displayName,
+                                    sizeText: ByteCountFormatter.string(fromByteCount: $0.bytes, countStyle: .file))
+        })
 
         let suggestion = radar.shown.map { c in
             AppModel.Suggestion(

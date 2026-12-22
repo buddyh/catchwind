@@ -76,11 +76,7 @@ extension AppModelBinder {
             // Only a file this build knows exactly can run; anything else waits for an update.
             return catalog.model(id: runtime.id) == runtime ? .runsHere(modelID: runtime.id) : .needsAppUpdate
         }
-        switch entry.kind {
-        case "api": return .cloudOnly
-        case nil where isURL(entry.leaderboardId): return .cloudOnly
-        default: return .openWeights
-        }
+        return entry.isCloudOnly ? .cloudOnly : .openWeights
     }
 
     /// A Hugging Face ID links to its model card; a URL ID is the link.

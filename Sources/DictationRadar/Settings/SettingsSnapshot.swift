@@ -38,7 +38,7 @@ enum SettingsSnapshot {
 
     // MARK: Shots
 
-    enum Variant { case standard, quiet, custom, recordingShortcut }
+    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited }
 
     private struct Shot {
         let name: String
@@ -64,6 +64,8 @@ enum SettingsSnapshot {
         Shot(name: "history", pane: .history, variant: .standard),
         Shot(name: "radar", pane: .radar, variant: .standard, height: 1000),
         Shot(name: "radar-quiet", pane: .radar, variant: .quiet),
+        Shot(name: "radar-old-data", pane: .radar, variant: .oldData),
+        Shot(name: "radar-size-limited", pane: .radar, variant: .sizeLimited, height: 800),
         Shot(name: "permissions", pane: .permissions, variant: .standard),
         Shot(name: "permissions-quiet", pane: .permissions, variant: .quiet),
         Shot(name: "about", pane: .about, variant: .standard),
@@ -104,6 +106,7 @@ enum SettingsSnapshot {
         model.previousModelName = "Parakeet TDT 0.6B v3"
         model.lastTiming = "3.2 s of audio in 41 ms"
         model.leaderboardVersion = "1.19.1"
+        model.radarDataAge = .current(days: 3)
         model.microphone = .granted
         model.accessibility = .denied
         model.leaderboard = sampleLeaderboard
@@ -112,6 +115,7 @@ enum SettingsSnapshot {
 
         switch variant {
         case .standard:
+            settings.radarSizeLimit = .threeGB // the suggestion below is 2.35 GB
             model.radarLastChecked = Date().addingTimeInterval(-2 * 3600)
             model.radarLastCheckOK = true
             model.suggestion = .init(modelID: "cohere-transcribe-2.0", displayName: "Cohere Transcribe 2",
@@ -120,6 +124,17 @@ enum SettingsSnapshot {
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]
             model.voiceRecorded = [0, 1, 2]
             model.voiceHasFiles = true
+        case .oldData:
+            // The app's own check worked, but the daily job stopped weeks ago.
+            model.radarLastChecked = Date().addingTimeInterval(-2 * 3600)
+            model.radarLastCheckOK = true
+            model.radarDataAge = .old(days: 23)
+            model.waitingOnRuntimeCount = 1
+        case .sizeLimited:
+            model.radarLastChecked = Date().addingTimeInterval(-2 * 3600)
+            model.radarLastCheckOK = true
+            model.waitingOnRuntimeCount = 3
+            model.overSizeLimit = [.init(displayName: "Cohere Transcribe 2", sizeText: "2.35 GB")]
         case .custom:
             settings.hotkeyPreference.select(.custom(.init(keyCode: 49, modifiers: [.control, .option])))
         case .recordingShortcut:

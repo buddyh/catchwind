@@ -2,12 +2,15 @@ import Foundation
 import Testing
 @testable import DictationCore
 
-/// The real manifest committed at radar/v1.json (leaderboard v1.19.1).
-func loadRepoManifest() throws -> RadarManifest {
-    let url = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("radar/v1.json")
-    return try RadarManifest.decode(Data(contentsOf: url))
+/// A saved copy of radar/v1.json (leaderboard v1.20.0). The live file changes
+/// with the daily job, so tests with exact figures use this one.
+func fixtureManifestData() throws -> Data {
+    try Data(contentsOf: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().appendingPathComponent("Fixtures/radar-v1.json"))
+}
+
+func loadFixtureManifest() throws -> RadarManifest {
+    try RadarManifest.decode(fixtureManifestData())
 }
 
 private extension RadarManifest {
@@ -35,7 +38,7 @@ private extension RadarManifest {
 
 @Suite struct RadarScorerTests {
     @Test func parakeetToNanoAlerts() throws {
-        let result = RadarScorer.evaluate(manifest: try loadRepoManifest(), activeRuntimeID: "parakeet-tdt-0.6b-v3")
+        let result = RadarScorer.evaluate(manifest: try loadFixtureManifest(), activeRuntimeID: "parakeet-tdt-0.6b-v3")
         #expect(result.upgrades.map(\.model.id) == ["cohere-transcribe-2.0-nano"])
         let nano = try #require(result.upgrades.first)
         #expect(nano.gain == 1.27)
@@ -44,52 +47,64 @@ private extension RadarManifest {
 
     @Test func parakeetToUltraIsSilent() throws {
         // Ultra improves by 0.48 points, under the 0.50 bar.
-        let manifest = try loadRepoManifest().withoutRuntime("cohere-transcribe-2.0-nano")
+        let manifest = try loadFixtureManifest().withoutRuntime("cohere-transcribe-2.0-nano")
         let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3")
         #expect(result.upgrades.isEmpty)
     }
 
     @Test func nanoToCohere2BIsSilentOverOneGigabyte() throws {
-        let result = RadarScorer.evaluate(manifest: try loadRepoManifest(), activeRuntimeID: "cohere-transcribe-2.0-nano")
+        let result = RadarScorer.evaluate(manifest: try loadFixtureManifest(), activeRuntimeID: "cohere-transcribe-2.0-nano")
         #expect(result.upgrades.isEmpty)
     }
 
-    @Test func nanoToCohere2BAlertsWithALargerCap() throws {
-        var policy = RadarPolicy()
-        policy.maxBytes = 3_000_000_000
-        let result = RadarScorer.evaluate(manifest: try loadRepoManifest(), activeRuntimeID: "cohere-transcribe-2.0-nano", policy: policy)
-        #expect(result.upgrades.map(\.model.id) == ["cohere-transcribe-2.0"])
-    }
-
     @Test func missingPerSetScoreIsSilent() throws {
-        let manifest = try loadRepoManifest().editing("cohere-transcribe-2.0-nano") { $0.scores["ami"] = .some(nil) }
+        let manifest = try loadFixtureManifest().editing("cohere-transcribe-2.0-nano") { $0.scores["ami"] = .some(nil) }
         #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.isEmpty)
     }
 
     @Test func guardSetRegressionIsSilent() throws {
         // Nano gets 0.6 points worse than Parakeet on URGENT24 (11.52 -> 12.12).
-        let manifest = try loadRepoManifest().editing("cohere-transcribe-2.0-nano") { $0.scores["urgent24"] = 12.12 }
+        let manifest = try loadFixtureManifest().editing("cohere-transcribe-2.0-nano") { $0.scores["urgent24"] = 12.12 }
         #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.isEmpty)
     }
 
     @Test func newerEngineRequirementIsSilent() throws {
-        let manifest = try loadRepoManifest().editing("cohere-transcribe-2.0-nano") { $0.runtime?.minEngine = "0.7.0" }
+        let manifest = try loadFixtureManifest().editing("cohere-transcribe-2.0-nano") { $0.runtime?.minEngine = "0.7.0" }
         #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.isEmpty)
     }
 
     @Test func unknownActiveModelIsSilent() throws {
-        #expect(RadarScorer.evaluate(manifest: try loadRepoManifest(), activeRuntimeID: "not-in-manifest") == .none)
+        #expect(RadarScorer.evaluate(manifest: try loadFixtureManifest(), activeRuntimeID: "not-in-manifest") == .none)
     }
 
     @Test func betterModelsWithoutArtifactsAreListedAsWaiting() throws {
-        let result = RadarScorer.evaluate(manifest: try loadRepoManifest(), activeRuntimeID: "parakeet-tdt-0.6b-v3")
+        let result = RadarScorer.evaluate(manifest: try loadFixtureManifest(), activeRuntimeID: "parakeet-tdt-0.6b-v3")
         #expect(result.waitingOnRuntime.contains("TheStageAI/thewhisper-large-v3-turbo"))
         #expect(!result.waitingOnRuntime.contains("FermionResearch/Phonon-2.5-English")) // 7.05 is worse
     }
 
+    @Test func cloudServicesAreNotWaiting() throws {
+        var manifest = try loadFixtureManifest()
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "cohere-transcribe-2.0-nano")
+        #expect(result.waitingOnRuntime == ["AISpeech/aispeech-ASR-pro-1212-hf", "SperoAI/odesa-1-pro",
+                                           "ishiki-labs/ishiki-asr-1.0"])
+
+        // Older manifests have no kind, so a web link marks a service.
+        for i in manifest.models.indices { manifest.models[i].kind = nil }
+        #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "cohere-transcribe-2.0-nano") == result)
+    }
+
+    @Test func openModelWithAWebLinkIsWaiting() throws {
+        var manifest = try loadFixtureManifest()
+        let i = try #require(manifest.models.firstIndex { $0.leaderboardId == "https://yoob.com/speech-to-text/" })
+        manifest.models[i].kind = "open"
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "cohere-transcribe-2.0-nano")
+        #expect(result.waitingOnRuntime.contains("https://yoob.com/speech-to-text/"))
+    }
+
     @Test func exactlyEightPercentGainPasses() throws {
         // 8.75 -> 8.05 is a gain of exactly 0.70 = 8%; 0.08 * 8.75 is 0.7000000000000001 in floating point.
-        let manifest = try loadRepoManifest()
+        let manifest = try loadFixtureManifest()
             .editing("parakeet-tdt-0.6b-v3") { e in
                 e.averageWER = 8.75
                 for k in e.scores.keys { e.scores[k] = 9.0 }
@@ -103,10 +118,7 @@ private extension RadarManifest {
     }
 
     @Test func nullPerSetScoreInJSONIsSilent() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("radar/v1.json")
-        var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var json = try #require(try JSONSerialization.jsonObject(with: fixtureManifestData()) as? [String: Any])
         var models = try #require(json["models"] as? [[String: Any]])
         let i = try #require(models.firstIndex { $0["leaderboardId"] as? String == "CohereLabs/cohere-transcribe-2.0-nano" })
         var scores = try #require(models[i]["scores"] as? [String: Any])
