@@ -11,9 +11,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import re
 import sqlite3
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -22,6 +24,8 @@ from pathlib import Path
 RELEASES = "https://github.com/handy-computer/transcribe.cpp/releases"
 OWNER = "handy-computer/"
 MAX_DB_BYTES = 50_000_000
+DOWNLOAD_SECONDS = 60
+QUERY_SECONDS = 10
 QUANTS = ("Q8_0", "Q4_K_M")  # the first one that exists is proposed
 MACHINES = {"m1": "Apple M1", "m4": "Apple M4", "m4-max": "Apple M4 Max"}
 CLIP = "jfk"  # 11 seconds, the clip the app's own test uses
@@ -43,10 +47,15 @@ def open_url(url: str) -> tuple[str, bytes]:
     """The final address after redirects, and the body."""
     request = urllib.request.Request(url, headers={"User-Agent": "dictation-radar-importer"})
     with urllib.request.urlopen(request, timeout=20) as response:
-        body = response.read(MAX_DB_BYTES + 1)
-        if len(body) > MAX_DB_BYTES:
-            raise ValueError(f"{url} is too large")
-        return response.geturl(), body
+        deadline = time.monotonic() + DOWNLOAD_SECONDS  # the timeout above is for each read
+        body = bytearray()
+        while chunk := response.read1(65536):
+            body += chunk
+            if len(body) > MAX_DB_BYTES:
+                raise ValueError(f"{url} is too large")
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{url} took too long")
+        return response.geturl(), bytes(body)
 
 
 def version_key(version: str) -> tuple[int, ...]:
@@ -66,6 +75,9 @@ def read_models(db: Path) -> dict[str, dict]:
     """Speech-to-text models in English, by lower-case original repository."""
     models = {}
     connection = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)
+    # The file is untrusted. A view could hide a query that never ends.
+    deadline = time.monotonic() + QUERY_SECONDS
+    connection.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
     try:
         rows = connection.execute(
             "SELECT m.variant, m.display_name, m.license_spdx, m.upstream_repo, m.published_repo FROM models m "
@@ -91,7 +103,7 @@ def read_models(db: Path) -> dict[str, dict]:
             for machine, ms in connection.execute(
                     "SELECT machine, total_ms FROM speed WHERE variant = ? AND quant = ? AND sample = ? "
                     "AND backend = 'metal'", (variant, quant, CLIP)):
-                if machine in MACHINES and isinstance(ms, (int, float)) and ms > 0:
+                if machine in MACHINES and isinstance(ms, (int, float)) and math.isfinite(ms) and ms > 0:
                     speeds[MACHINES[machine]] = round(float(ms), 1)
             models[upstream.casefold()] = {
                 "id": variant.lower(), "displayName": str(display_name), "license": str(license_id).casefold(),

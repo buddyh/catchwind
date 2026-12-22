@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import engine_catalog as eng  # noqa: E402
@@ -36,7 +37,8 @@ def database(*variants, **changes):
             db.execute("INSERT INTO downloads VALUES (?, 'Q4_K_M', 'small.gguf', 300)", (v,))
             db.executemany("INSERT INTO speed VALUES (?,?,?,?,?,?)", [
                 (v, "m4", "metal", "Q8_0", "jfk", 140.04), (v, "m4", "cpu", "Q8_0", "jfk", 900),
-                (v, "m4", "metal", "Q4_K_M", "jfk", 120), (v, "ryzen", "metal", "Q8_0", "jfk", 1)])
+                (v, "m4", "metal", "Q4_K_M", "jfk", 120), (v, "ryzen", "metal", "Q8_0", "jfk", 1),
+                (v, "m1", "metal", "Q8_0", "jfk", float("inf"))])
         db.commit()
         db.close()
         return path.read_bytes()
@@ -85,6 +87,19 @@ class EngineCatalogTests(unittest.TestCase):
             eng.load("0.6.0", lambda url: (url, b"0" * 64) if url.endswith(".sha256") else site(url))
         with self.assertRaises(ValueError):
             eng.latest_version(lambda url: ("https://github.com/login", b""))
+
+    def test_an_endless_query_is_stopped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder).resolve() / "c.db"
+            db = sqlite3.connect(path)
+            db.executescript(SCHEMA.replace("CREATE TABLE models(variant, display_name, license_spdx, upstream_repo, published_repo);", """
+                CREATE VIEW models AS WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n)
+                SELECT x AS variant, x AS display_name, x AS license_spdx, x AS upstream_repo, x AS published_repo FROM n;"""))
+            db.execute("INSERT INTO capabilities VALUES (-1, 'transcribe', 1)")
+            db.commit()
+            db.close()
+            with patch.object(eng, "QUERY_SECONDS", 0.2), self.assertRaises(sqlite3.OperationalError):
+                eng.read_models(path)
 
     def entry(self, **changes):
         file = {"rfilename": "one-Q8_0.gguf", "size": 501, "lfs": {"sha256": "a" * 64}, **changes}
