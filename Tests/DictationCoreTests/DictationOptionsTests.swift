@@ -17,6 +17,8 @@ import Testing
         #expect(MonoMix.mix([[0.1, 0.2]]) == [0.1, 0.2])
         #expect(MonoMix.mix([[0, 0], [0, 0]]) == [0, 0])
         #expect(MonoMix.mix([]) == [])
+        #expect(MonoMix.mix([[.nan], [0.1]]) == [0.1])
+        #expect(MonoMix.mix([[.nan, 0.5], [.infinity, 0]]) == [0, 0.5])
     }
 
     @Test func languageFallsBackToOneTheModelHas() {
