@@ -28,7 +28,8 @@ final class PillLevels {
 @MainActor
 final class RecordingPill {
     enum Mode {
-        case listening, transcribing
+        /// `onDefaultMicrophone`: the chosen microphone isn't available.
+        case listening(onDefaultMicrophone: Bool), transcribing
         /// Recording with no key held. `stopKey` is the shortcut that stops it.
         case handsFree(stopKey: String)
     }
@@ -80,9 +81,9 @@ final class RecordingPill {
     func show(_ mode: Mode) {
         hideTask?.cancel()
         switch mode {
-        case .listening:
+        case let .listening(onDefaultMicrophone):
             levels.reset()
-            present(.listening)
+            present(.listening(onDefaultMicrophone: onDefaultMicrophone))
         case .transcribing: present(.transcribing)
         case let .handsFree(stopKey): present(.handsFree(stopKey: stopKey))
         }
@@ -131,7 +132,7 @@ final class RecordingPill {
 
 struct PillView: View {
     enum Content: Equatable {
-        case listening, transcribing
+        case listening(onDefaultMicrophone: Bool = false), transcribing
         case handsFree(stopKey: String)
         case message(String)
     }
@@ -144,11 +145,11 @@ struct PillView: View {
     var body: some View {
         Group {
             switch content {
-            case .listening:
+            case let .listening(onDefaultMicrophone):
                 HStack(spacing: 10) {
                     RecordingDot()
                     LevelBars(levels: levels)
-                    Text("Listening")
+                    Text(onDefaultMicrophone ? "Listening with the default microphone" : "Listening")
                 }
             case let .handsFree(stopKey):
                 HStack(spacing: 10) {

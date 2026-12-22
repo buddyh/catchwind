@@ -18,8 +18,8 @@ final class DictationController: NSObject {
     /// The session that something other than the user ended. Its text goes to
     /// the clipboard instead of being pasted.
     private var interruptedSession: UInt64?
-    /// The interrupted session that ran into the hands-free time limit.
-    private var timedOutSession: UInt64?
+    /// What to say about an interrupted session, when the usual words don't explain it.
+    private var interruptionNotice: (session: UInt64, text: String)?
     private var limitTask: Task<Void, Never>?
     /// Audio length and transcription time of the latest transcript, kept
     /// until its session reaches the insert step.
@@ -49,6 +49,9 @@ final class DictationController: NSObject {
         let pill = self.pill
         recorder.onLevel = { rms in
             Task { @MainActor in pill.setLevel(rms: rms) }
+        }
+        recorder.onLost = { [weak self] in
+            self?.interrupt(notice: "The microphone was disconnected. The text is on the clipboard.")
         }
         hotkey.isRecording = { [weak self] in self?.isRecording ?? false }
         applySettings()
@@ -109,9 +112,10 @@ final class DictationController: NSObject {
     /// Turn the microphone off because something other than the user ended
     /// dictation. What was said so far is transcribed to the clipboard, and
     /// never pasted. Taps are discarded as usual.
-    private func interrupt() {
+    private func interrupt(notice: String? = nil) {
         guard case let .recording(session) = machine.state else { return }
         interruptedSession = session
+        if let notice { interruptionNotice = (session, notice) }
         hotkey.finish()
         if isRecording { send(.cancel) } // the tracker had lost track of it
     }
@@ -125,8 +129,7 @@ final class DictationController: NSObject {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self, machine.state == .recording(session: session),
                   hotkey.mode == .toggle || hotkey.isHandsFree else { return }
-            timedOutSession = session
-            interrupt()
+            interrupt(notice: "Hands-free time limit reached. The text is on the clipboard.")
         }
     }
 
@@ -220,11 +223,9 @@ final class DictationController: NSObject {
             }
             focusAtKeyDown = inserter.snapshotFocus()
             do {
+                let usesChosen = try recorder.start(microphone: settings.microphoneID)
                 playSound("Tink")
-                if try !recorder.start(microphone: settings.microphoneID) {
-                    flash("\(settings.microphoneName ?? "The chosen microphone") isn't available. The default microphone was used.")
-                }
-                pill.show(.listening)
+                pill.show(.listening(onDefaultMicrophone: !usesChosen))
                 startTimeLimit(session: session)
             } catch {
                 machine.handle(.cancel)
@@ -235,6 +236,7 @@ final class DictationController: NSObject {
         case .discardRecording:
             limitTask?.cancel()
             _ = recorder.stop()
+            playSound("Pop")
             pill.hide()
 
         case let .stopRecordingAndTranscribe(session):
@@ -279,7 +281,7 @@ final class DictationController: NSObject {
                 switch outcome {
                 case .pasted: break
                 case let .leftOnClipboard(reason):
-                    pill.flash(timedOutSession == session ? "Hands-free time limit reached. The text is on the clipboard." : reason)
+                    pill.flash(interruptionNotice?.session == session ? interruptionNotice!.text : reason)
                 case let .refused(reason): pill.flash(reason)
                 }
                 send(.insertionFinished(session: session))

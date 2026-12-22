@@ -10,6 +10,14 @@ import Testing
         #expect(HandsFreeLimit.standard.seconds == 900)
     }
 
+    @Test func aMultichannelMicrophoneKeepsItsLevel() {
+        #expect(MonoMix.mix([[0, 0], [0.5, -0.5], [0, 0], [0, 0]]) == [0.5, -0.5])
+        #expect(MonoMix.mix([[0.25, 0.5], [0.75, 0]]) == [0.5, 0.25])
+        #expect(MonoMix.mix([[0.1, 0.2]]) == [0.1, 0.2])
+        #expect(MonoMix.mix([[0, 0], [0, 0]]) == [0, 0])
+        #expect(MonoMix.mix([]) == [])
+    }
+
     @Test func languageFallsBackToOneTheModelHas() {
         #expect(DictationLanguage.resolve("fr", modelLanguages: ["en", "fr"]) == "fr")
         #expect(DictationLanguage.resolve("fr", modelLanguages: ["en"]) == "en")
@@ -19,7 +27,7 @@ import Testing
     }
 
     @Test func theRadarOnlySuggestsModelsForTheChosenLanguage() throws {
-        // Nano has French. Without it, the English-only models are left.
+        // Nano has French. No model in the catalog has Swedish.
         let manifest = try loadFixtureManifest()
         func upgrades(_ language: String, _ manifest: RadarManifest) -> [String] {
             var policy = RadarPolicy(sizeLimit: .unlimited)

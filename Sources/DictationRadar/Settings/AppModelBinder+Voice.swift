@@ -27,6 +27,10 @@ final class VoiceSampleRecorder {
     init(model: AppModel, store: VoiceSampleStore) {
         self.model = model
         self.store = store
+        audio.onLost = { [weak self] in
+            self?.stop()
+            self?.model.voiceMessage = "The microphone was disconnected. Record this sentence again."
+        }
     }
 
     func refresh() {
@@ -43,7 +47,9 @@ final class VoiceSampleRecorder {
             return
         }
         do {
-            try audio.start(microphone: model.settings.microphoneID)
+            if try !audio.start(microphone: model.settings.microphoneID) {
+                model.voiceMessage = "\(model.settings.microphoneName ?? "The chosen microphone") isn't available, so the default microphone is recording."
+            }
             model.voicePromptIndex = prompt
             model.voiceRecordingPrompt = prompt
             limit = Task { [weak self] in

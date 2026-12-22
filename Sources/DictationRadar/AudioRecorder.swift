@@ -10,6 +10,12 @@ final class AudioRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var samples: [Float] = []
     private var converter: AVAudioConverter?
+    /// The chosen microphone being recorded, or nil for the system's default. Main thread only.
+    private var recording: (uid: String?, restarts: Int)?
+    private var observers: [NSObjectProtocol] = []
+    /// Called on the main thread when the microphone went away during a
+    /// recording. `stop()` still returns what was heard until then.
+    var onLost: (@MainActor () -> Void)?
     /// Called on the audio thread with the RMS loudness of each new block.
     var onLevel: (@Sendable (Float) -> Void)?
     private let targetFormat = AVAudioFormat(
@@ -22,13 +28,52 @@ final class AudioRecorder: @unchecked Sendable {
     @discardableResult
     func start(microphone uid: String? = nil) throws -> Bool {
         lock.withLock { samples.removeAll(keepingCapacity: true) }
-        guard let uid else {
-            try start(on: nil)
+        observeDevices()
+        if let uid, let device = Microphones.deviceID(uid: uid), (try? start(on: device)) != nil {
+            recording = (uid, 0)
             return true
         }
-        if let device = Microphones.deviceID(uid: uid), (try? start(on: device)) != nil { return true }
         try start(on: nil)
-        return false
+        recording = (nil, 0)
+        return uid == nil
+    }
+
+    /// An engine stops itself when its device goes away or changes its format,
+    /// as a Bluetooth headset does when its microphone turns on.
+    private func observeDevices() {
+        guard observers.isEmpty else { return }
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.engineChanged() }
+        })
+        observers.append(center.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: .main) { [weak self] note in
+            let gone = (note.object as? AVCaptureDevice)?.uniqueID
+            MainActor.assumeIsolated {
+                guard let self, let uid = self.recording?.uid, uid == gone else { return }
+                self.lost()
+            }
+        })
+    }
+
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    /// Go on with the same microphone when it still works. The default input
+    /// may be another device by now, which is what the user would expect.
+    @MainActor private func engineChanged() {
+        guard let current = recording, !engine.isRunning else { return }
+        let device = current.uid.flatMap(Microphones.deviceID(uid:))
+        guard current.restarts < 3, current.uid == nil || device != nil else { return lost() }
+        recording?.restarts += 1
+        engine.inputNode.removeTap(onBus: 0)
+        engine = AVAudioEngine()
+        engineDevice = nil
+        do { try start(on: device) } catch { lost() }
+    }
+
+    @MainActor private func lost() {
+        guard recording != nil else { return }
+        recording = nil
+        onLost?()
     }
 
     private func start(on device: AudioDeviceID?) throws {
@@ -48,12 +93,16 @@ final class AudioRecorder: @unchecked Sendable {
             }
         }
         let input = engine.inputNode
-        let inputFormat = input.outputFormat(forBus: 0)
+        // The device's own format. The node's output format can still be the one
+        // of the previous device, and a tap with the wrong format crashes the app.
+        let inputFormat = input.inputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
             throw NSError(domain: "AudioRecorder", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "No microphone input is available."])
         }
-        converter = AVAudioConverter(from: inputFormat, to: targetFormat)
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: inputFormat.sampleRate,
+                                       channels: 1, interleaved: false) else { return }
+        converter = AVAudioConverter(from: mono, to: targetFormat)
 
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
@@ -65,6 +114,7 @@ final class AudioRecorder: @unchecked Sendable {
 
     /// Stop capture and return everything recorded since `start()`.
     func stop() -> [Float] {
+        recording = nil
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         return lock.withLock {
@@ -74,8 +124,22 @@ final class AudioRecorder: @unchecked Sendable {
         }
     }
 
+    /// AVAudioConverter would drop or silence the extra channels.
+    private static func mono(_ buffer: AVAudioPCMBuffer, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        guard let data = buffer.floatChannelData else { return nil }
+        let frames = Int(buffer.frameLength), stride = buffer.stride
+        let mixed = MonoMix.mix((0..<Int(buffer.format.channelCount)).map { channel in
+            (0..<frames).map { data[channel][$0 * stride] }
+        })
+        guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: max(1, buffer.frameLength)),
+              let target = out.floatChannelData?[0] else { return nil }
+        out.frameLength = buffer.frameLength
+        for (i, sample) in mixed.enumerated() { target[i] = sample }
+        return out
+    }
+
     private func append(_ buffer: AVAudioPCMBuffer) {
-        guard let converter else { return }
+        guard let converter, let buffer = Self.mono(buffer, format: converter.inputFormat) else { return }
         let ratio = targetFormat.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else { return }

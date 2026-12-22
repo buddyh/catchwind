@@ -76,7 +76,7 @@ enum SettingsSnapshot {
     ]
 
     private static let pills: [(String, PillView.Content)] = [
-        ("listening", .listening),
+        ("listening", .listening()),
         ("hands-free", .handsFree(stopKey: "Right Option")),
         ("hands-free-custom", .handsFree(stopKey: "⌃⌥ Space")),
         ("transcribing", .transcribing),
