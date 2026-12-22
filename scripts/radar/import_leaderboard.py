@@ -37,6 +37,9 @@ SPACE_ID = "hf-audio/open_asr_leaderboard"
 METADATA_BUDGET = 90  # seconds for all model lookups
 MAX_METADATA_LENGTH = 128
 MAX_PARAMETERS = 10_000_000_000_000
+MAX_WEIGHTS_BYTES = 10**13
+SHARD_NAME = re.compile(r"model-(\d+)-of-(\d+)\.safetensors")
+NEMO_NAME = re.compile(r"[^/]+\.nemo")
 MetadataFetcher = Callable[[str, float], dict]
 
 # Leaderboard column -> manifest key. All nine are required.
@@ -223,7 +226,7 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
 
 def fetch_metadata(model_id: str, timeout: float) -> dict:
     """Read a public Hugging Face model record without credentials."""
-    url = "https://huggingface.co/api/models/" + urllib.parse.quote(model_id)
+    url = "https://huggingface.co/api/models/" + urllib.parse.quote(model_id) + "?blobs=true"
     req = urllib.request.Request(url, headers={"User-Agent": "dictation-radar-importer"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.load(resp)
@@ -236,7 +239,32 @@ def metadata_text(value: object) -> str | None:
     return None
 
 
-def validated_metadata(model_id: str, created: object, license_id: object, total: object) -> dict:
+def weights_bytes(siblings: object) -> int | None:
+    """Size of one published copy of the weights, or None when that is unclear.
+
+    A repository often holds the same model in several formats, so summing every
+    file would overstate it. Only the standard names in the top folder count.
+    """
+    if not isinstance(siblings, list):
+        return None
+    files = [s for s in siblings if isinstance(s, dict) and isinstance(s.get("rfilename"), str)]
+    chosen = [s for s in files if s["rfilename"] == "model.safetensors"]
+    if not chosen:
+        parts = [(m, s) for s in files if (m := SHARD_NAME.fullmatch(s["rfilename"]))]
+        chosen = [s for _, s in parts]
+        # A missing part, or two sets, would give a wrong total.
+        if parts and (len({m[2] for m, _ in parts}) != 1 or len(parts) != int(parts[0][0][2])):
+            return None
+    if not chosen:
+        chosen = [s for s in files if NEMO_NAME.fullmatch(s["rfilename"])]
+        if len(chosen) != 1:
+            return None
+    sizes = [s.get("size") for s in chosen]
+    return sum(sizes) if all(type(size) is int and size > 0 for size in sizes) else None
+
+
+def validated_metadata(model_id: str, created: object, license_id: object, total: object,
+                       weights: object = None) -> dict:
     """Validate each optional field independently before serializing to UTF-8."""
     released = None
     if created is not None:
@@ -257,7 +285,10 @@ def validated_metadata(model_id: str, created: object, license_id: object, total
     if total is not None and not (type(total) is int and 0 < total <= MAX_PARAMETERS):
         log.warning("invalid parameters for %s", model_id)
         total = None
-    return {"released": released, "license": license_name, "parameters": total}
+    if weights is not None and not (type(weights) is int and 0 < weights <= MAX_WEIGHTS_BYTES):
+        log.warning("invalid weights size for %s", model_id)
+        weights = None
+    return {"released": released, "license": license_name, "parameters": total, "weightsBytes": weights}
 
 
 def model_metadata(record: dict, model_id: str = "model") -> dict:
@@ -275,7 +306,8 @@ def model_metadata(record: dict, model_id: str = "model") -> dict:
 
     tensors = record.get("safetensors")
     total = tensors.get("total") if isinstance(tensors, dict) else None
-    return validated_metadata(model_id, record.get("createdAt"), license_id, total)
+    return validated_metadata(model_id, record.get("createdAt"), license_id, total,
+                              weights_bytes(record.get("siblings")))
 
 
 def enrich_models(models: list[dict], fetcher: MetadataFetcher | None,
@@ -285,7 +317,7 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None,
     for model in models:
         model_id = model["leaderboardId"]
         kind = model.pop("kind", None) or model_kind(model_id)
-        model.update(kind=kind, released=None, license=None, parameters=None)
+        model.update(kind=kind, released=None, license=None, parameters=None, weightsBytes=None)
         if kind == "open" and "://" not in model_id:
             by_id.setdefault(model_id, []).append(model)
     if fetcher is None:
@@ -310,7 +342,7 @@ def enrich_models(models: list[dict], fetcher: MetadataFetcher | None,
             log.warning("metadata unavailable for %s: %s", model_id, exc)
             prior = prior_by_id.get(model_id, {})
             return validated_metadata(model_id, prior.get("released"), prior.get("license"),
-                                      prior.get("parameters"))
+                                      prior.get("parameters"), prior.get("weightsBytes"))
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         for matches, metadata in zip(by_id.values(), pool.map(lookup, by_id)):

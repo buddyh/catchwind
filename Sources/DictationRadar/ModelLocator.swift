@@ -45,11 +45,21 @@ enum ModelLocator {
         return nil
     }
 
+    private static var commandLink: URL { supportDirectory.appendingPathComponent("catchwind") }
+
+    /// The command to give an agent: the link when it works, or else this copy of the app.
+    static var commandPath: String {
+        let link = commandLink.path
+        return FileManager.default.isExecutableFile(atPath: link) ? link : Bundle.main.executablePath ?? link
+    }
+
     /// Leave a link to this copy of the app beside the vocabulary, so a coding agent
     /// can find the `vocab` command wherever the app is, even from a sandbox.
     static func linkCommand() {
-        guard let executable = Bundle.main.executablePath else { return }
-        let link = supportDirectory.appendingPathComponent("catchwind").path
+        // Not for `swift run`, or for a copy that macOS runs from a temporary folder: those paths go away.
+        guard let executable = Bundle.main.executablePath, Bundle.main.bundleURL.pathExtension == "app",
+              !executable.contains("/AppTranslocation/") else { return }
+        let link = commandLink.path
         let files = FileManager.default
         if (try? files.destinationOfSymbolicLink(atPath: link)) == executable { return }
         do {

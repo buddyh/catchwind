@@ -11,6 +11,12 @@ import Testing
         return try JSONEncoder().encode(m)
     }
 
+    @Test func publishedSizeIsOptional() throws {
+        #expect(try loadFixtureManifest().models.allSatisfy { $0.weightsBytes == nil })
+        let entry = #"{"leaderboardId": "org/m", "averageWER": 5, "scores": {}, "weightsBytes": 289190428}"#
+        #expect(try JSONDecoder().decode(RadarManifest.Entry.self, from: Data(entry.utf8)).weightsBytes == 289_190_428)
+    }
+
     @Test func newerFetchedWins() throws {
         let m = ManifestSource.choose(bundled: try data(generatedAt: "2026-12-16T00:00:00Z"),
                                       fetched: try data(generatedAt: "2026-12-20T00:00:00Z"))

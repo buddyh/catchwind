@@ -232,11 +232,19 @@ enum SettingsSnapshot {
             ("openai/whisper-large-v3-turbo", 8.75, 808.92, day("2024-10-01"), "mit", 808_878_080, .openWeights),
             ("google/gemma-4-E4B-it", 13.20, 160.69, nil, nil, nil, .openWeights),
         ]
+        let sampleDownloads: [String: Int64] = [
+            "CohereLabs/cohere-transcribe-2.0": 2_352_361_856,
+            "CohereLabs/cohere-transcribe-2.0-nano": 527_797_280,
+            "moondream/parakeet-ultra": 740_363_168,
+            "nvidia/parakeet-tdt-0.6b-v3": 739_508_576,
+        ]
         return rows.sorted { $0.wer < $1.wer }.enumerated().map { index, r in
             let (name, maker) = AppModelBinder.nameAndMaker(for: r.id)
             return AppModel.LeaderboardRow(
                 id: r.id, name: name, maker: maker, rank: index + 1, averageWER: r.wer, rtfx: r.rtfx,
                 released: r.released, license: r.license, parameters: r.parameters,
+                downloadBytes: sampleDownloads[r.id],
+                publishedBytes: sampleDownloads[r.id] == nil ? r.parameters.map { $0 * 2 } : nil,
                 link: AppModelBinder.leaderboardLink(for: r.id), availability: r.availability)
         }
     }

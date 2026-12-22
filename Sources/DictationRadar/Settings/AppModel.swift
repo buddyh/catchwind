@@ -70,6 +70,8 @@ final class AppModel {
         let released: Date?
         let license: String?
         let parameters: Int64?
+        let downloadBytes: Int64? // the exact file this app downloads
+        let publishedBytes: Int64? // the maker's own files, when there is no file for this app
         let link: URL?           // model card or service page
         let availability: Availability
     }
