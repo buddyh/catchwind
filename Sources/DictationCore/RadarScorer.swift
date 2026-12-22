@@ -4,7 +4,7 @@ import Foundation
 public struct RadarPolicy: Equatable, Sendable {
     public var language = "en"
     public var engineVersion = "0.6.0"
-    public var maxBytes: Int64 = 1_073_741_824 // 1 GiB
+    public var maxBytes = RadarSizeLimit.standard.maxBytes
     public var allowedLicenses: Set<String> = ["Apache-2.0", "MIT", "CC-BY-4.0"]
     /// Average WER must drop by at least this many points...
     public var minAbsoluteGain = 0.50
@@ -15,7 +15,9 @@ public struct RadarPolicy: Equatable, Sendable {
     /// Noisy and accented sets may not get worse by more than this.
     public var maxGuardRegression = 0.50
 
-    public init() {}
+    public init(sizeLimit: RadarSizeLimit = .standard) {
+        maxBytes = sizeLimit.maxBytes
+    }
 }
 
 public struct RadarCandidate: Equatable, Sendable {
@@ -30,11 +32,13 @@ public struct RadarCandidate: Equatable, Sendable {
 public struct RadarResult: Equatable, Sendable {
     /// Runnable upgrades that pass every rule, best first, Pareto-filtered on WER and size.
     public var upgrades: [RadarCandidate]
+    /// Models that would be in `upgrades` if the size limit allowed them, best first.
+    public var overSizeLimit: [RadarCandidate]
     /// Leaderboard IDs of open models that would pass on accuracy but have no
     /// runnable artifact yet. Cloud services are left out: they can never run here.
     public var waitingOnRuntime: [String]
 
-    public static let none = RadarResult(upgrades: [], waitingOnRuntime: [])
+    public static let none = RadarResult(upgrades: [], overSizeLimit: [], waitingOnRuntime: [])
 }
 
 public enum RadarScorer {
@@ -43,7 +47,7 @@ public enum RadarScorer {
         guard let current = manifest.entry(runtimeID: activeRuntimeID),
               let currentScores = completeScores(current, sets: manifest.datasets) else { return .none }
 
-        var upgrades: [RadarCandidate] = []
+        var better: [RadarCandidate] = []
         var waiting: [String] = []
         for entry in manifest.models where entry.leaderboardId != current.leaderboardId {
             guard let scores = completeScores(entry, sets: manifest.datasets),
@@ -55,12 +59,15 @@ public enum RadarScorer {
             }
             guard model.languages.contains(policy.language),
                   policy.allowedLicenses.contains(model.license),
-                  model.bytes <= policy.maxBytes,
                   versionAtLeast(policy.engineVersion, model.minEngine) else { continue }
-            upgrades.append(RadarCandidate(model: model, averageWER: entry.averageWER, gain: gain,
-                                           setWins: wins, setCount: manifest.datasets.count))
+            better.append(RadarCandidate(model: model, averageWER: entry.averageWER, gain: gain,
+                                         setWins: wins, setCount: manifest.datasets.count))
         }
-        return RadarResult(upgrades: paretoFront(upgrades), waitingOnRuntime: waiting.sorted())
+        // Models over the limit are the largest, so they never push a smaller one off the front.
+        let front = paretoFront(better)
+        return RadarResult(upgrades: front.filter { $0.model.bytes <= policy.maxBytes },
+                           overSizeLimit: front.filter { $0.model.bytes > policy.maxBytes },
+                           waitingOnRuntime: waiting.sorted())
     }
 
     private static func completeScores(_ entry: RadarManifest.Entry, sets: [String]) -> [String: Double]? {

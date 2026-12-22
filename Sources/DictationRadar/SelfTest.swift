@@ -81,6 +81,9 @@ enum SelfTest {
         for c in result.upgrades {
             print(String(format: "upgrade: %@ gain=%.2f wins=%d/%d bytes=%lld", c.model.id, c.gain, c.setWins, c.setCount, c.model.bytes))
         }
+        for c in result.overSizeLimit {
+            print(String(format: "over the size limit: %@ gain=%.2f bytes=%lld", c.model.id, c.gain, c.model.bytes))
+        }
         print("waiting on runtime: \(result.waitingOnRuntime.count)")
         print("would show: \(shown?.model.id ?? "nothing")")
         return 0

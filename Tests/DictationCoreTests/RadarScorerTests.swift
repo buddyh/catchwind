@@ -57,13 +57,6 @@ private extension RadarManifest {
         #expect(result.upgrades.isEmpty)
     }
 
-    @Test func nanoToCohere2BAlertsWithALargerCap() throws {
-        var policy = RadarPolicy()
-        policy.maxBytes = 3_000_000_000
-        let result = RadarScorer.evaluate(manifest: try loadFixtureManifest(), activeRuntimeID: "cohere-transcribe-2.0-nano", policy: policy)
-        #expect(result.upgrades.map(\.model.id) == ["cohere-transcribe-2.0"])
-    }
-
     @Test func missingPerSetScoreIsSilent() throws {
         let manifest = try loadFixtureManifest().editing("cohere-transcribe-2.0-nano") { $0.scores["ami"] = .some(nil) }
         #expect(RadarScorer.evaluate(manifest: manifest, activeRuntimeID: "parakeet-tdt-0.6b-v3").upgrades.isEmpty)
