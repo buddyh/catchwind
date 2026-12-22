@@ -23,6 +23,7 @@ import Testing
         ("Open Orchie and ORKY.", "Open Orchy and Orchy."),
         ("orchie's dashboard", "Orchy's dashboard"),
         ("a live tab, a live-tab and a Live  Tab", "a LiveTab, a LiveTab and a LiveTab"),
+        ("go live - tab over", "go live - tab over"),
         ("(catchwind)", "(Catchwind)"),
         ("I write see sharp.", "I write C#."),
         ("orkyish porky orky2 orky_x", "orkyish porky orky2 orky_x"), // whole words only
@@ -42,6 +43,38 @@ import Testing
     @Test func formsAreLiteral() {
         let v = Vocabulary(parsing: "Node.js: node.js, no de$1\nAC/DC: a.c")
         #expect(v.corrected("nodexjs node.js no de$1 abc") == "nodexjs Node.js Node.js abc")
+    }
+
+    @Test func lookAlikeCharactersMatch() {
+        let v = Vocabulary(parsing: "O’Brien: o’brian\nRene\u{301}e: rene\u{301}\n")
+        #expect(v.corrected("o'brian and o’brian") == "O’Brien and O’Brien")
+        #expect(v.corrected("ren\u{E9}") == "Ren\u{E9}e")
+    }
+
+    @Test func aWordOnTwoLinesIsOneRow() {
+        let v = Vocabulary(parsing: "Priya: pria\nOrchy\nPriya: preeya, pria")
+        #expect(v.wordsWithForms.map(\.word) == ["Priya", "Orchy"])
+        #expect(v.wordsWithForms[0].heard == ["pria", "preeya"])
+    }
+
+    @Test(arguments: ["\n", "\r\n", "\r", "\u{2028}"])
+    func editsWorkWithAnyLineEnd(_ end: String) throws {
+        let text = ["Orchy: orky", "Seshy: seshi", "Last", ""].joined(separator: end)
+        #expect(Vocabulary.removing("Orchy", from: text) == ["Seshy: seshi", "Last", ""].joined(separator: end))
+        #expect(try Vocabulary.adding("Orchy", heard: ["orkie"], to: text)
+            == ["Orchy: orky, orkie", "Seshy: seshi", "Last", ""].joined(separator: end))
+        #expect(try Vocabulary(parsing: Vocabulary.adding("New", heard: [], to: text)).words == ["Orchy", "Seshy", "Last", "New"])
+    }
+
+    @Test func aWordWithACommaIsNotSplit() throws {
+        let text = try Vocabulary.adding("Foo, Inc.", heard: ["foo ink"], to: "Foo, Inc.\n")
+        #expect(Vocabulary(parsing: text).corrected("the foo of foo ink") == "the foo of Foo, Inc.")
+    }
+
+    @Test func addingRefusesAFormThatAlreadyHasThatProblem() {
+        #expect(throws: Vocabulary.EditError.self) {
+            try Vocabulary.adding("Foo", heard: ["orky"], to: "Orchy: orky\nSeshy: orky\n")
+        }
     }
 
     @Test func badLinesAreReportedAndTheRestWork() {
@@ -124,6 +157,33 @@ import Testing
         try VocabularyFile(url: link).add("Seshy", heard: [])
         #expect(try String(contentsOf: real, encoding: .utf8) == "Orchy\nSeshy\n")
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == real.path)
+    }
+
+    @Test func aLinkToAMissingFileMakesThatFile() throws {
+        let dir = try folder()
+        let link = dir.appendingPathComponent("link.txt")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "real.txt")
+        try VocabularyFile(url: link).add("Orchy", heard: [])
+        let real = dir.appendingPathComponent("real.txt").path
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == "real.txt")
+        #expect(try FileManager.default.attributesOfItem(atPath: real)[.posixPermissions] as? Int == 0o600)
+    }
+
+    @Test func aReadOnlyFileIsNotChanged() throws {
+        let file = VocabularyFile(url: try folder().appendingPathComponent("v.txt"))
+        try Data("Orchy\n".utf8).write(to: file.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.url.path)
+        #expect(throws: VocabularyFile.FileError.notWritable) { try file.add("Seshy", heard: []) }
+        #expect(try file.text() == "Orchy\n")
+    }
+
+    @Test func editsAtTheSameTimeAllCount() async throws {
+        let file = VocabularyFile(url: try folder().appendingPathComponent("v.txt"))
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for i in 0..<20 { group.addTask { try file.add("Word\(i)", heard: []) } }
+            try await group.waitForAll()
+        }
+        #expect(Set(Vocabulary(parsing: try file.text()).words).count == 20)
     }
 
     @Test func theCacheSeesChangesAndKeepsTheLastGoodList() throws {

@@ -39,9 +39,9 @@ public struct Vocabulary: Equatable, Sendable {
 
     public init(parsing text: String = "") {
         var owner: [String: Entry] = [:]
-        for (index, line) in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+        for (index, line) in Self.lines(of: text).enumerated() {
             let number = index + 1
-            guard let (word, heard) = Self.split(String(line)) else { continue }
+            guard let (word, heard) = Self.split(line) else { continue }
             if let reason = Self.reasonToRefuse(word, isReplaced: heard.isEmpty) {
                 problems.append(Problem(line: number, message: reason))
                 continue
@@ -66,6 +66,19 @@ public struct Vocabulary: Equatable, Sendable {
         pattern = Self.pattern(for: spelling.keys)
     }
 
+    /// One entry per word, with the forms from all of its lines, for display.
+    public var wordsWithForms: [Entry] {
+        var result: [Entry] = []
+        for entry in entries {
+            if let index = result.firstIndex(where: { $0.word == entry.word }) {
+                result[index].heard += entry.heard.filter { !result[index].heard.contains($0) }
+            } else {
+                result.append(entry)
+            }
+        }
+        return result
+    }
+
     /// The words themselves, for models that take a list of expected words.
     public var words: [String] {
         var seen = Set<String>()
@@ -85,6 +98,8 @@ public struct Vocabulary: Equatable, Sendable {
     /// wins, and a replacement is never replaced again.
     public func corrected(_ text: String) -> String {
         guard let regex = pattern?.regex else { return text }
+        // An accent can be stored in two ways that look the same.
+        let text = text.precomposedStringWithCanonicalMapping
         let source = text as NSString
         var result = "", end = 0
         for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
@@ -100,19 +115,31 @@ public struct Vocabulary: Equatable, Sendable {
         guard !keys.isEmpty else { return nil }
         let forms = keys.sorted { ($0.count, $0) > ($1.count, $1) }.map { key in
             // Between words, a space and a hyphen are the same: models write either.
-            key.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "[\\s\\-]+")
+            key.split(separator: " ")
+                .map { NSRegularExpression.escapedPattern(for: String($0)).replacingOccurrences(of: "'", with: "['’]") }
+                .joined(separator: "(?:\\s+|-)")
         }
         let regex = try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{M}\\p{N}_])(?:\(forms.joined(separator: "|")))(?![\\p{L}\\p{M}\\p{N}_])",
                                              options: .caseInsensitive)
         return regex.map(Pattern.init)
     }
 
-    /// What two spellings share when only case, spaces or hyphens differ.
+    /// What two spellings share when only case, spaces, hyphens or the kind of apostrophe differ.
     static func key(_ form: String) -> String {
-        form.lowercased().split { $0.isWhitespace || $0 == "-" }.joined(separator: " ")
+        form.precomposedStringWithCanonicalMapping.lowercased().replacingOccurrences(of: "’", with: "'").split { $0.isWhitespace || $0 == "-" }.joined(separator: " ")
     }
 
     // MARK: Lines
+
+    /// Every line with its line end, so joining them gives the same text back.
+    private static func lines(of text: String) -> [String] {
+        var lines: [String] = [], line = ""
+        for character in text {
+            line.append(character)
+            if character.isNewline { lines.append(line); line = "" }
+        }
+        return line.isEmpty ? lines : lines + [line]
+    }
 
     /// The word and its misheard forms, or nil for a blank line or a comment.
     private static func split(_ line: String) -> (word: String, heard: [String])? {
@@ -152,23 +179,25 @@ public struct Vocabulary: Equatable, Sendable {
         if let reason = reasons.compactMap({ $0 }).first { throw EditError(errorDescription: reason) }
         if heard.contains(where: { $0.contains(",") }) { throw EditError(errorDescription: "Use a separate entry for each misheard form.") }
 
-        var lines = text.isEmpty ? [] : text.components(separatedBy: "\n")
+        var lines = lines(of: text)
         let index = lines.firstIndex { split($0)?.word == word }
         var forms = index.flatMap { split(lines[$0])?.heard } ?? []
         // A word on its own line has its capitals corrected. Keep that when it gets forms.
-        if index != nil, forms.isEmpty, !heard.isEmpty { forms = [word.lowercased()] }
+        // A comma would split it into two forms, so such a word can't have one.
+        if index != nil, forms.isEmpty, !heard.isEmpty, !word.contains(",") { forms = [word.lowercased()] }
         for form in heard where !forms.contains(where: { key($0) == key(form) }) { forms.append(form) }
         let line = forms.isEmpty ? word : "\(word): \(forms.joined(separator: ", "))"
         if let index {
-            lines[index] = line
+            lines[index] = line + String(lines[index].last.flatMap { $0.isNewline ? $0 : nil } ?? "\n")
         } else {
-            if lines.last == "" { lines.removeLast() }
-            lines += [line, ""]
+            if let last = lines.last?.last, !last.isNewline { lines[lines.count - 1] += "\n" }
+            lines.append(line + "\n")
         }
 
-        let result = lines.joined(separator: "\n")
-        let before = Set(Vocabulary(parsing: text).problems.map(\.message))
-        if let new = Vocabulary(parsing: result).problems.first(where: { !before.contains($0.message) }) {
+        let result = lines.joined()
+        let number = (index ?? lines.count - 1) + 1
+        let before = Vocabulary(parsing: text).problems, after = Vocabulary(parsing: result).problems
+        if after.count > before.count, let new = after.last(where: { $0.line == number }) ?? after.last {
             throw EditError(errorDescription: new.message)
         }
         return result
@@ -176,8 +205,8 @@ public struct Vocabulary: Equatable, Sendable {
 
     /// The text without any line for this word, or nil when there is none.
     public static func removing(_ word: String, from text: String) -> String? {
-        let lines = text.components(separatedBy: "\n")
+        let lines = lines(of: text)
         let kept = lines.filter { split($0)?.word != word }
-        return kept.count == lines.count ? nil : kept.joined(separator: "\n")
+        return kept.count == lines.count ? nil : kept.joined()
     }
 }

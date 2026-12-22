@@ -10,11 +10,13 @@ public struct VocabularyFile: Sendable {
     public init(url: URL) { self.url = url }
 
     public enum FileError: Error, Equatable, LocalizedError {
-        case tooLarge, notText
+        case tooLarge, notText, notWritable, busy
         public var errorDescription: String? {
             switch self {
             case .tooLarge: "The vocabulary file is over 1 MB."
             case .notText: "The vocabulary file is not UTF-8 text."
+            case .notWritable: "The vocabulary file is read-only."
+            case .busy: "Another program is changing the vocabulary. Try again."
             }
         }
     }
@@ -34,27 +36,63 @@ public struct VocabularyFile: Sendable {
     }
 
     public func add(_ word: String, heard: [String]) throws {
-        let current = try text()
-        try write(try Vocabulary.adding(word, heard: heard, to: current.isEmpty ? Self.header : current))
+        try locked {
+            let current = try text()
+            try write(try Vocabulary.adding(word, heard: heard, to: current.isEmpty ? Self.header : current))
+        }
     }
 
     /// Returns false when the word has no line.
     @discardableResult
     public func remove(_ word: String) throws -> Bool {
-        guard let text = Vocabulary.removing(word, from: try text()) else { return false }
-        try write(text)
-        return true
+        try locked {
+            guard let text = Vocabulary.removing(word, from: try text()) else { return false }
+            try write(text)
+            return true
+        }
     }
 
     /// Make the file with its instructions, if there is none yet.
     public func createIfMissing() throws {
-        if !FileManager.default.fileExists(atPath: url.path) { try write(Self.header) }
+        try locked {
+            if !FileManager.default.fileExists(atPath: url.path) { try write(Self.header) }
+        }
+    }
+
+    /// The file itself. Links are followed, also to a file that doesn't exist yet,
+    /// so a file kept in a dotfiles folder isn't replaced by a copy.
+    var target: URL {
+        var target = url
+        for _ in 0..<16 {
+            guard let link = try? FileManager.default.destinationOfSymbolicLink(atPath: target.path) else { break }
+            target = URL(fileURLWithPath: link, relativeTo: target.deletingLastPathComponent()).absoluteURL
+        }
+        return target
+    }
+
+    /// Run a whole edit alone. Agents run commands in parallel, and without this
+    /// the last one to write would drop the words of the others. The lock is a
+    /// separate file, because each write replaces the vocabulary file.
+    private func locked<T>(_ edit: () throws -> T) throws -> T {
+        let folder = target.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let fd = open(folder.appendingPathComponent(".\(target.lastPathComponent).lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw FileError.notWritable }
+        defer { close(fd) } // also unlocks
+        // An edit takes milliseconds. Give up rather than block the app.
+        let deadline = ContinuousClock.now + .seconds(2)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            guard ContinuousClock.now < deadline else { throw FileError.busy }
+            usleep(5_000)
+        }
+        return try edit()
     }
 
     private func write(_ text: String) throws {
-        // Follow a link, so a file kept in a dotfiles folder isn't replaced by a copy.
-        let target = url.resolvingSymlinksInPath()
-        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let target = target
+        if FileManager.default.fileExists(atPath: target.path), !FileManager.default.isWritableFile(atPath: target.path) {
+            throw FileError.notWritable // an atomic write would replace it anyway
+        }
         let mode = (try? FileManager.default.attributesOfItem(atPath: target.path))?[.posixPermissions] ?? 0o600
         try Data(text.utf8).write(to: target, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: target.path)
@@ -86,7 +124,7 @@ public final class VocabularyCache {
     public init(file: VocabularyFile) { self.file = file }
 
     public func current() -> Vocabulary {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: file.url.resolvingSymlinksInPath().path)
+        let attributes = try? FileManager.default.attributesOfItem(atPath: file.target.path)
         let now = Stamp(modified: attributes?[.modificationDate] as? Date, size: attributes?[.size] as? Int,
                         inode: attributes?[.systemFileNumber] as? Int)
         guard now != stamp else { return vocabulary }
