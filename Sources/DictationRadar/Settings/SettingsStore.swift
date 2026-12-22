@@ -13,16 +13,20 @@ final class SettingsStore {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        hotkey = defaults.string(forKey: Keys.hotkey).flatMap(HotkeyChoice.init(rawValue:)) ?? .rightOption
+        hotkeyPreference = HotkeyPreference(defaults: defaults)
         hotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init(rawValue:)) ?? .hold
         restoreClipboard = defaults.object(forKey: Keys.restoreClipboard) as? Bool ?? true
         upgradeAlerts = defaults.object(forKey: Keys.upgradeAlerts) as? Bool ?? true
         keepHistory = defaults.object(forKey: Keys.keepHistory) as? Bool ?? true
     }
 
-    var hotkey: HotkeyChoice {
-        didSet { defaults.set(hotkey.rawValue, forKey: Keys.hotkey); onChange?() }
+    /// The dictation key, plus the last custom shortcut. Change it with
+    /// `select` and `reset`.
+    var hotkeyPreference: HotkeyPreference {
+        didSet { hotkeyPreference.save(to: defaults); onChange?() }
     }
+
+    var hotkey: Hotkey { hotkeyPreference.hotkey }
 
     var hotkeyMode: HotkeyMode {
         didSet { defaults.set(hotkeyMode.rawValue, forKey: Keys.hotkeyMode); onChange?() }
@@ -47,7 +51,6 @@ final class SettingsStore {
     @ObservationIgnored var onChange: (() -> Void)?
 
     private enum Keys {
-        static let hotkey = "Hotkey"
         static let hotkeyMode = "HotkeyMode"
         static let restoreClipboard = "RestoreClipboard"
         static let upgradeAlerts = "UpgradeAlerts"

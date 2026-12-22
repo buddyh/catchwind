@@ -53,6 +53,8 @@ pick one. The app downloads it, checks it, and loads it.
 - Hold Right Option and speak. Release to transcribe and paste. While you
   speak, a small pill at the bottom of the screen shows your voice level.
 - Holds shorter than 0.25 seconds are ignored as accidental taps.
+- Double-tap the dictation key to keep dictating hands-free. Press it again to
+  stop and paste. See Hands-free dictation.
 - Press Escape while dictating to cancel.
 - If you press another key while holding the dictation key, the hold is treated
   as a normal shortcut (such as an Option chord) and the recording is cancelled.
@@ -60,13 +62,67 @@ pick one. The app downloads it, checks it, and loads it.
   dictation.
 - Models > Revert to <model name> goes back to the previous model.
 
+### Hands-free dictation
+
+In hold-to-talk mode, two quick taps leave dictation on after you let go. The
+pill changes to "Hands-free" and shows the key that stops it, and the menu bar
+icon becomes a filled microphone.
+
+- To stop and paste, press the dictation key once, or choose Stop and Paste in
+  the menu. To throw the recording away, press Escape or choose Cancel Dictation.
+- A tap is a press shorter than 0.25 seconds. The second tap must start less
+  than 0.35 seconds after the first one ends, and must also be short. A tap and
+  then a hold is a normal hold.
+- Recording starts with the first press, so no words are lost between the taps.
+  This also means that a single accidental tap keeps the microphone on for up to
+  about 0.4 seconds more before the recording is discarded.
+- Presses in the first 0.3 seconds of hands-free dictation are ignored, so a
+  third tap doesn't end it.
+- You can type while hands-free. A shortcut made of modifiers only, such as
+  Right Option, stops dictation when you release it, so Option-E and
+  Option-click still work. A shortcut with a key stops as soon as the key goes down.
+- In "Press to start and stop" mode there is no double tap. One press starts and
+  the next one stops.
+
+### If dictation is interrupted
+
+The app turns the microphone off when the Mac goes to sleep, the screen locks,
+you switch to another user account, the Accessibility permission is taken away,
+or you change or record a dictation key. Lost permission is noticed within about
+1.5 seconds. What you said until then is transcribed and left on the clipboard,
+never pasted. If macOS hides the release of a held key, for example because a
+password field took over the keyboard, the app notices and ends the hold.
+
+### Custom shortcut
+
+In Settings > General, choose Record Shortcut and press the keys you want. You
+can use:
+
+- Two or more of Control, Option, Command and Fn with another key, such as
+  Control-Option-D. Shift can be added.
+- One of those modifiers with Space, such as Option-Space.
+- A function key (F1 to F20), alone or with modifiers.
+- Two or more of those modifiers with no other key, such as Control-Option.
+
+Escape or Cancel ends recording without a change. Pressing a preset key, such as
+Right Option, selects that preset. Change records another shortcut, and Reset
+goes back to Right Option. The app remembers your shortcut while you use a preset.
+
+The app explains why it can't use a shortcut: keys used for typing, one modifier
+with a letter, Escape, Caps Lock, common shortcuts such as Control-Command-Q,
+and any shortcut that is turned on in System Settings > Keyboard. It can't see
+the shortcuts of other apps. Without the Accessibility permission, pressing
+a macOS shortcut runs it instead of showing the reason. While the app runs, other apps don't receive the
+key of your custom shortcut. Left and right modifiers count as the same, and the
+shortcut stays on the same physical key when you change keyboard layouts.
+
 ## Settings
 
 Choose Settings... in the menu (Command-comma while the menu is open). The
 window also opens once on first launch.
 
-- **General:** the dictation key (Right Option, Right Command, Right Control or
-  Fn), hold to talk or press to start and stop, restoring the clipboard after a
+- **General:** the dictation key (Right Option, Right Command, Right Control,
+  Fn or a custom shortcut), hold to talk or press to start and stop, restoring the clipboard after a
   paste, and Launch at Login. To use Fn, set the Globe key option ("Press Globe key to") to "Do Nothing"
   in System Settings > Keyboard, or macOS will also react to it.
 - **Models:** use, download, delete or revert models, with each model's size
@@ -98,7 +154,7 @@ If the frontmost app has no focused field, the app still pastes.
 | Permission | Why |
 | --- | --- |
 | Microphone | Records audio only while you dictate, or while you record a voice sample in Settings > Radar. The app requests it at launch. |
-| Accessibility | Needed for the global key listener (the dictation key and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks again every 1.5 seconds until you grant it. Until then the menu shows "Needs Accessibility access". |
+| Accessibility | Needed for the global key listener (the dictation key and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks every 1.5 seconds whether it is granted. Without it the menu shows "Needs Accessibility access". |
 | Login Items (optional) | Only if you turn on Launch at Login in the menu or in Settings. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
 
 The app does not ask for Input Monitoring in code or in its Info.plist. It runs
@@ -317,7 +373,8 @@ swift test
 
 Layout:
 
-- `Sources/DictationCore`: logic with no AppKit (state machine, insertion and
+- `Sources/DictationCore`: logic with no AppKit (state machine, hotkey tracking and
+  shortcut recording, insertion and
   clipboard rules, model store, radar scorer, alert pacer, A/B timing). Unit
   tested in `Tests/DictationCoreTests`.
 - `Sources/DictationRadar`: the menu bar app.

@@ -81,6 +81,8 @@ final class AppModel {
     // MARK: State (read by the views)
 
     let settings: SettingsStore
+    /// The "press your shortcut" field in the General pane.
+    let shortcutRecording = ShortcutRecording()
 
     var models: [ModelRow] = []
     /// False while a download, switch or test runs. Disable model buttons then.

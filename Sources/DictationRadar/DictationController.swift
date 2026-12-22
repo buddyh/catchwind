@@ -4,7 +4,7 @@ import DictationCore
 
 /// Connects the hotkey, microphone, engine, pill and inserter through one state machine.
 @MainActor
-final class DictationController {
+final class DictationController: NSObject {
     private var machine = DictationStateMachine()
     private let hotkey = HotkeyMonitor()
     private let recorder = AudioRecorder()
@@ -14,6 +14,9 @@ final class DictationController {
     let engine: TranscriptionEngine
 
     private var focusAtKeyDown: FocusSnapshot?
+    /// The session that something other than the user ended. Its text goes to
+    /// the clipboard instead of being pasted.
+    private var interruptedSession: UInt64?
     /// Audio length and transcription time of the latest transcript, kept
     /// until its session reaches the insert step.
     private var lastMeasure: (session: UInt64, seconds: Double, ms: Double, modelPath: String?)?
@@ -33,32 +36,116 @@ final class DictationController {
         self.engine = engine
         self.settings = settings
         self.inserter = TextInserter(settings: settings)
+        super.init()
         hotkey.onPress = { [weak self] in self?.send(.hotkeyDown) }
         hotkey.onRelease = { [weak self] held in self?.send(.hotkeyUp(heldFor: held)) }
         hotkey.onCancel = { [weak self] in self?.send(.cancel) }
+        hotkey.onLatch = { [weak self] in self?.latched() }
         hotkey.isDictating = { [weak self] in self?.machine.state != .idle }
         let pill = self.pill
         recorder.onLevel = { rms in
             Task { @MainActor in pill.setLevel(rms: rms) }
         }
-        hotkey.isRecording = { [weak self] in
-            if case .recording = self?.machine.state { return true }
-            return false
-        }
+        hotkey.isRecording = { [weak self] in self?.isRecording ?? false }
         applySettings()
+        observeInterruptions()
     }
 
-    /// Pick up the chosen hotkey and mode. A recording in progress is
-    /// discarded when the key or mode changes, since its release would never come.
+    private var isRecording: Bool {
+        if case .recording = machine.state { return true }
+        return false
+    }
+
+    /// True while recording goes on without the key held, after a double tap.
+    var isHandsFree: Bool { isRecording && hotkey.isHandsFree }
+
+    /// Pick up the chosen hotkey and mode. A recording in progress ends when
+    /// the key or mode changes, since its release would never come.
     func applySettings() {
-        let choice = settings.hotkey, mode = settings.hotkeyMode
-        guard choice != hotkey.choice || mode != hotkey.mode else { return }
-        hotkey.configure(choice: choice, mode: mode)
-        if case .recording = machine.state { send(.cancel) }
+        let key = settings.hotkey, mode = settings.hotkeyMode
+        guard key != hotkey.hotkey || mode != hotkey.mode else { return }
+        interrupt()
+        hotkey.configure(hotkey: key, mode: mode)
     }
 
     @discardableResult
     func startHotkey() -> Bool { hotkey.start() }
+
+    /// False once macOS stopped sending key events, for example because the
+    /// Accessibility permission was taken away.
+    var isHotkeyHealthy: Bool { hotkey.isHealthy }
+
+    /// End any dictation and stop listening for keys. `startHotkey` starts again.
+    func stopHotkey() {
+        interrupt()
+        hotkey.stop()
+    }
+
+    /// Ignore the hotkey while the user records a new shortcut.
+    func setHotkeySuspended(_ suspended: Bool) {
+        if suspended { interrupt() }
+        hotkey.isSuspended = suspended
+    }
+
+    // MARK: Ending dictation without the hotkey
+
+    /// Stop recording, then transcribe and paste, as the hotkey would.
+    func finishDictation() {
+        guard isRecording else { return }
+        hotkey.finish()
+    }
+
+    /// Throw the recording away, as Escape does.
+    func cancelDictation() {
+        guard isRecording else { return }
+        hotkey.forgetPress()
+        send(.cancel)
+    }
+
+    /// Turn the microphone off because something other than the user ended
+    /// dictation. What was said so far is transcribed to the clipboard, and
+    /// never pasted. Taps are discarded as usual.
+    private func interrupt() {
+        guard case let .recording(session) = machine.state else { return }
+        interruptedSession = session
+        hotkey.finish()
+        if isRecording { send(.cancel) } // the tracker had lost track of it
+    }
+
+    /// The user can't see or stop a recording while the Mac sleeps, is locked
+    /// or shows another account.
+    private func observeInterruptions() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            workspace.addObserver(self, selector: #selector(systemInterrupted), name: name, object: nil)
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspace.addObserver(self, selector: #selector(systemResumed), name: name, object: nil)
+        }
+        let distributed = DistributedNotificationCenter.default()
+        distributed.addObserver(self, selector: #selector(systemInterrupted), name: Notification.Name("com.apple.screenIsLocked"),
+                                object: nil, suspensionBehavior: .deliverImmediately)
+        distributed.addObserver(self, selector: #selector(systemResumed), name: Notification.Name("com.apple.screenIsUnlocked"),
+                                object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    @objc private func systemInterrupted() {
+        // Text still on its way must not be pasted or refused on the lock screen.
+        if case let .transcribing(session) = machine.state { interruptedSession = session }
+        interrupt()
+    }
+
+    /// Keys released on the lock screen were never seen here. Start afresh, so
+    /// the first press works.
+    @objc private func systemResumed() {
+        if !isRecording { hotkey.forgetPress() }
+    }
+
+    private func latched() {
+        guard isRecording else { return }
+        pill.show(.handsFree(stopKey: settings.hotkey.label))
+        onStateChange?(machine.state)
+    }
 
     /// Messages that arrived while dictating, shown once dictation ends.
     private var pendingFlashes: [String] = []
@@ -146,12 +233,13 @@ final class DictationController {
             let measure = lastMeasure?.session == session ? lastMeasure : nil
             lastMeasure = nil
             let start = focusAtKeyDown
+            let interrupted = interruptedSession == session
             Task {
                 // Record as soon as the text is accepted, not after the clipboard
                 // restore wait, so a Clear History in that wait stays cleared.
                 // Text refused for a password field or secure input is never
                 // kept anywhere, including the history.
-                let outcome = await inserter.insert(text, startedIn: start) { [weak self] in
+                let outcome = await inserter.insert(text, startedIn: start, interrupted: interrupted) { [weak self] in
                     guard let measure else { return }
                     self?.onTranscript?(text, measure.seconds, measure.ms, measure.modelPath)
                 }

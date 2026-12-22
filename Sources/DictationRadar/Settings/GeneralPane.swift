@@ -9,7 +9,8 @@ struct GeneralPane: View {
 
         Form {
             Section {
-                HotkeyPicker(selection: $settings.hotkey)
+                HotkeyPicker(preference: $settings.hotkeyPreference, recording: model.shortcutRecording)
+                CustomShortcutRow(preference: $settings.hotkeyPreference, recording: model.shortcutRecording)
                 Picker("Mode", selection: $settings.hotkeyMode) {
                     ForEach(HotkeyMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
@@ -50,12 +51,14 @@ struct GeneralPane: View {
             }
         }
         .settingsForm()
+        .onDisappear { model.shortcutRecording.cancel() }
     }
 }
 
 /// Four keycap tiles, one per preset key.
 private struct HotkeyPicker: View {
-    @Binding var selection: HotkeyChoice
+    @Binding var preference: HotkeyPreference
+    let recording: ShortcutRecording
 
     var body: some View {
         HStack(spacing: 10) {
@@ -69,9 +72,10 @@ private struct HotkeyPicker: View {
     }
 
     private func tile(_ choice: HotkeyChoice) -> some View {
-        let selected = choice == selection
+        let selected = preference.hotkey == .preset(choice)
         return Button {
-            selection = choice
+            recording.cancel()
+            preference.select(.preset(choice))
         } label: {
             VStack(spacing: 8) {
                 Keycap(label: choice.symbol, fontSize: 17)
@@ -100,18 +104,90 @@ private struct HotkeyPicker: View {
     }
 }
 
+/// The user's own shortcut: record, change, use again or reset.
+private struct CustomShortcutRow: View {
+    @Binding var preference: HotkeyPreference
+    let recording: ShortcutRecording
+
+    private var isSelected: Bool {
+        if case .custom = preference.hotkey { return true }
+        return false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("Custom shortcut")
+                Spacer(minLength: 12)
+                if recording.isRecording {
+                    recordingField
+                    Button("Cancel") { recording.cancel() }
+                } else if let custom = preference.custom {
+                    keycaps(Hotkey.custom(custom).keycaps)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Hotkey.custom(custom).spokenName)
+                    if isSelected {
+                        StatusBadge(text: "In use", symbol: "checkmark", color: .accentColor)
+                    } else {
+                        Button("Use") { preference.select(.custom(custom)) }
+                    }
+                    Button("Change…", action: record)
+                    Button("Reset") { preference.reset() }
+                        .help("Remove the custom shortcut and go back to Right Option")
+                } else {
+                    Button("Record Shortcut…", action: record)
+                }
+            }
+            if recording.isRecording {
+                Text(recording.problem?.message
+                     ?? "Hold modifiers and press a key, or press and release two modifiers. Esc cancels.")
+                    .font(.callout)
+                    .foregroundStyle(recording.problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var recordingField: some View {
+        Group {
+            if recording.held.isEmpty {
+                Text("Press a shortcut").foregroundStyle(.secondary)
+            } else {
+                keycaps(recording.held.symbols)
+            }
+        }
+        .frame(minWidth: 130, minHeight: 26)
+        .padding(.horizontal, 8)
+        .overlay {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Color.accentColor, lineWidth: 1.5)
+        }
+    }
+
+    private func keycaps(_ labels: [String]) -> some View {
+        HStack(spacing: 4) {
+            ForEach(labels, id: \.self) { Keycap(label: $0, fontSize: 12) }
+        }
+        .fixedSize()
+    }
+
+    private func record() {
+        recording.start { preference.select($0) }
+    }
+}
+
 /// Three steps that follow the chosen key and mode.
 private struct DictationSteps: View {
-    let key: HotkeyChoice
+    let key: Hotkey
     let mode: HotkeyMode
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 0) {
                 step(number: 1) {
-                    Keycap(label: key.symbol, fontSize: 13)
+                    keycaps(fontSize: 13)
                 } text: {
-                    mode == .hold ? "Hold \(key.displayName)" : "Press \(key.displayName)"
+                    mode == .hold ? "Hold \(key.label)" : "Press \(key.label)"
                 }
                 connector
                 step(number: 2) {
@@ -130,11 +206,22 @@ private struct DictationSteps: View {
                             .foregroundStyle(Color.accentColor)
                             .frame(height: 25)
                     } else {
-                        Keycap(label: key.symbol, fontSize: 13)
+                        keycaps(fontSize: 13)
                     }
                 } text: {
                     mode == .hold ? "Let go to paste" : "Press again to paste"
                 }
+            }
+            if mode == .hold {
+                HStack(spacing: 6) {
+                    Text("Double-tap")
+                    keycaps(fontSize: 10)
+                    Text("for hands-free. Press again to stop and paste.")
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
             }
             HStack(spacing: 6) {
                 Text("Press")
@@ -146,6 +233,13 @@ private struct DictationSteps: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.vertical, 6)
+    }
+
+    private func keycaps(fontSize: CGFloat) -> some View {
+        HStack(spacing: 3) {
+            ForEach(key.keycaps, id: \.self) { Keycap(label: $0, fontSize: fontSize) }
+        }
+        .fixedSize()
     }
 
     private var connector: some View {

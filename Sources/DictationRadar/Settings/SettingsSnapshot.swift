@@ -38,7 +38,7 @@ enum SettingsSnapshot {
 
     // MARK: Shots
 
-    enum Variant { case standard, quiet }
+    enum Variant { case standard, quiet, custom, recordingShortcut }
 
     private struct Shot {
         let name: String
@@ -52,6 +52,8 @@ enum SettingsSnapshot {
     private static let shots: [Shot] = [
         Shot(name: "general", pane: .general, variant: .standard),
         Shot(name: "general-toggle", pane: .general, variant: .quiet),
+        Shot(name: "general-custom", pane: .general, variant: .custom),
+        Shot(name: "general-recording", pane: .general, variant: .recordingShortcut),
         Shot(name: "models", pane: .models, variant: .standard),
         Shot(name: "models-busy", pane: .models, variant: .quiet, height: 1000),
         Shot(name: "models-leaderboard", pane: .models, variant: .standard, height: 1640),
@@ -69,6 +71,8 @@ enum SettingsSnapshot {
 
     private static let pills: [(String, PillView.Content)] = [
         ("listening", .listening),
+        ("hands-free", .handsFree(stopKey: "Right Option")),
+        ("hands-free-custom", .handsFree(stopKey: "⌃⌥ Space")),
         ("transcribing", .transcribing),
         ("flash", .message("Copied to the clipboard. Paste with Command-V.")),
         ("flash-long", .message("Couldn't paste into this app, so the text is on the clipboard. Paste it with Command-V.")),
@@ -116,8 +120,12 @@ enum SettingsSnapshot {
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]
             model.voiceRecorded = [0, 1, 2]
             model.voiceHasFiles = true
+        case .custom:
+            settings.hotkeyPreference.select(.custom(.init(keyCode: 49, modifiers: [.control, .option])))
+        case .recordingShortcut:
+            model.shortcutRecording.showSample(held: [.control, .option], problem: .needsMoreModifiers)
         case .quiet:
-            settings.hotkey = .fn
+            settings.hotkeyPreference.select(.preset(.fn))
             settings.hotkeyMode = .toggle
             settings.restoreClipboard = false
             model.launchAtLogin = true
