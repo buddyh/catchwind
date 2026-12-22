@@ -28,6 +28,12 @@ struct RadarPane: View {
                     Text("Upgrade alerts")
                     Text("Tell me when a better model is ready. The radar keeps checking when this is off.")
                 }
+                Picker(selection: $settings.radarSizeLimit) {
+                    ForEach(RadarSizeLimit.allCases, id: \.self) { Text($0.displayName) }
+                } label: {
+                    Text("Largest download to suggest")
+                    if let oversizedText { Text(oversizedText) }
+                }
             } footer: {
                 FormFooter("Leaderboard scores come from the Open ASR Leaderboard and are not measured on this Mac. Download and Test measures speed here, and accuracy on your recordings if you made them. A model must stay ahead for 48 hours before you hear about it, and you get at most one alert every 14 days.")
             }
@@ -52,6 +58,11 @@ struct RadarPane: View {
         // Leaving the pane ends a voice recording, so the mic never stays on unseen. This sits on the
         // Form, not the Section: a Section's rows disappear whenever they scroll out of view.
         .onDisappear { if model.voiceRecordingPrompt != nil { model.stopVoiceRecording() } }
+    }
+
+    /// Names the best model that only the size limit holds back.
+    private var oversizedText: String? {
+        model.overSizeLimit.first.map { "\($0.displayName) is better, but its size (\($0.sizeText)) is over this limit." }
     }
 }
 

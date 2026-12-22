@@ -22,6 +22,8 @@ final class RadarService: NSObject {
     /// The upgrade on screen. Always nil while upgrade alerts are off in Settings.
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
+    /// Better models this build can run that only the size limit keeps from being suggested.
+    private(set) var overSizeLimit: [CatalogModel] = []
 
     var leaderboardVersion: String? { manifest?.source.leaderboardVersion }
     /// Every leaderboard entry in the current manifest, in manifest order.
@@ -140,19 +142,29 @@ final class RadarService: NSObject {
     func evaluate() {
         // During a switch the selection is provisional and may roll back.
         // ModelManager calls onChange when it ends, which evaluates again.
+        let policy = RadarPolicy(sizeLimit: settings.radarSizeLimit)
         guard !models.isBusy else {
-            // Still honor turning alerts off right away; the full evaluation follows.
-            if !settings.upgradeAlerts, shown != nil { shown = nil; onChange?() }
+            // Still honor turning alerts off or lowering the limit right away; the full evaluation follows.
+            if let shown, !settings.upgradeAlerts || shown.model.bytes > policy.maxBytes {
+                self.shown = nil
+                onChange?()
+            }
             return
         }
         guard let manifest, let active = models.activeModel else {
             shown = nil
+            overSizeLimit = []
             onChange?()
             return
         }
-        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id)
+        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id, policy: policy)
         // Only suggest files this build's catalog knows exactly; others wait for an app update.
-        let runnable = result.upgrades.filter { models.catalog.model(id: $0.model.id) == $0.model }
+        let inCatalog = { (c: RadarCandidate) in self.models.catalog.model(id: c.model.id) == c.model }
+        let runnable = result.upgrades.filter(inCatalog)
+        // Dismissed models aren't held back by size alone.
+        overSizeLimit = result.overSizeLimit
+            .filter { inCatalog($0) && !pacer.state.dismissed.contains(AlertPacer.key($0)) }
+            .map(\.model)
         waitingCount = result.waitingOnRuntime.count + result.upgrades.count - runnable.count
         let before = pacer.state
         let next = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
