@@ -18,6 +18,7 @@ final class AppModelBinder {
     let radar: RadarService
     let controller: DictationController
     private var activationObserver: NSObjectProtocol?
+    private var microphoneObservers: [NSObjectProtocol] = []
 
     private enum SystemSettingsURL {
         static let microphone = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
@@ -45,10 +46,17 @@ final class AppModelBinder {
                 self?.updateVocabulary() // an editor or an agent may have changed the file
             }
         }
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+            microphoneObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateMicrophones() }
+            })
+        }
         refreshAll()
     }
 
     // MARK: Updates
+
+    private func updateMicrophones() { setIfChanged(\.microphones, Microphones.all()) }
 
     /// Re-read everything the Settings window shows.
     func refreshAll() {
@@ -56,6 +64,7 @@ final class AppModelBinder {
         updateRadar()
         updateLeaderboard()
         updateVocabulary()
+        updateMicrophones()
         refreshSystemState()
     }
 
@@ -81,6 +90,14 @@ final class AppModelBinder {
         }
     }
 
+    private func updateLanguages() {
+        var codes = Set(models.catalog.models.flatMap(\.languages))
+        codes.insert(model.settings.language)
+        setIfChanged(\.languages, codes.sorted { DictationLanguage.name($0) < DictationLanguage.name($1) })
+        let used = DictationLanguage.resolve(model.settings.language, modelLanguages: models.activeModel?.languages ?? [])
+        setIfChanged(\.languageFallback, used == model.settings.language ? nil : used)
+    }
+
     private func updateModels() {
         let store = models.store
         let selection = store.selection
@@ -98,6 +115,7 @@ final class AppModelBinder {
         setIfChanged(\.models, rows)
         let downloading = models.catalog.models.contains { models.downloadFraction(for: $0.id) != nil }
         setIfChanged(\.canChangeModel, !models.isBusy && !models.isTesting && !downloading)
+        updateLanguages()
         setIfChanged(\.previousModelName, models.revertTarget?.displayName)
     }
 

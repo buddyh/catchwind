@@ -112,6 +112,8 @@ enum SettingsSnapshot {
         model.leaderboardVersion = "1.19.1"
         model.radarDataAge = .current(days: 3)
         model.microphone = .granted
+        model.microphones = [.init(id: "built-in", name: "MacBook Pro Microphone"), .init(id: "usb", name: "Studio Microphone")]
+        model.languages = ["en", "fr", "de"]
         model.accessibility = .denied
         model.leaderboard = sampleLeaderboard
         model.leaderboardUpdated = "15 December 2026"

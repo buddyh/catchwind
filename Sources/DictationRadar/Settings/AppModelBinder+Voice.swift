@@ -43,7 +43,7 @@ final class VoiceSampleRecorder {
             return
         }
         do {
-            try audio.start()
+            try audio.start(microphone: model.settings.microphoneID)
             model.voicePromptIndex = prompt
             model.voiceRecordingPrompt = prompt
             limit = Task { [weak self] in

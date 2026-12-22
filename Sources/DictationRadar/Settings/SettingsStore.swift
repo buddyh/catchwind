@@ -19,6 +19,12 @@ final class SettingsStore {
         upgradeAlerts = defaults.object(forKey: Keys.upgradeAlerts) as? Bool ?? true
         radarSizeLimit = RadarSizeLimit(saved: defaults.string(forKey: Keys.radarSizeLimit))
         keepHistory = defaults.object(forKey: Keys.keepHistory) as? Bool ?? true
+        microphoneID = defaults.string(forKey: Keys.microphoneID)
+        microphoneName = defaults.string(forKey: Keys.microphoneName)
+        playSounds = defaults.bool(forKey: Keys.playSounds)
+        wordForWord = defaults.bool(forKey: Keys.wordForWord)
+        language = defaults.string(forKey: Keys.language) ?? DictationLanguage.standard
+        handsFreeLimit = HandsFreeLimit(saved: defaults.string(forKey: Keys.handsFreeLimit))
     }
 
     /// The dictation key, plus the last custom shortcut. Change it with
@@ -53,6 +59,36 @@ final class SettingsStore {
         didSet { defaults.set(keepHistory, forKey: Keys.keepHistory); onChange?() }
     }
 
+    /// The chosen microphone. Nil follows the input chosen in System Settings.
+    var microphoneID: String? {
+        didSet { defaults.set(microphoneID, forKey: Keys.microphoneID); onChange?() }
+    }
+
+    /// Its name, to show while it isn't connected.
+    var microphoneName: String? {
+        didSet { defaults.set(microphoneName, forKey: Keys.microphoneName) }
+    }
+
+    /// Play a short sound when the microphone turns on and off.
+    var playSounds: Bool {
+        didSet { defaults.set(playSounds, forKey: Keys.playSounds); onChange?() }
+    }
+
+    /// Keep "um" and repeated words, with models that can leave them out.
+    var wordForWord: Bool {
+        didSet { defaults.set(wordForWord, forKey: Keys.wordForWord); onChange?() }
+    }
+
+    /// The language the user speaks, as a code such as "en".
+    var language: String {
+        didSet { defaults.set(language, forKey: Keys.language); onChange?() }
+    }
+
+    /// How long the microphone may stay on when no key is held.
+    var handsFreeLimit: HandsFreeLimit {
+        didSet { defaults.set(handsFreeLimit.rawValue, forKey: Keys.handsFreeLimit); onChange?() }
+    }
+
     /// Called after any setting changes, so running parts can pick it up.
     @ObservationIgnored var onChange: (() -> Void)?
 
@@ -62,5 +98,11 @@ final class SettingsStore {
         static let upgradeAlerts = "UpgradeAlerts"
         static let radarSizeLimit = "RadarSizeLimit"
         static let keepHistory = "KeepHistory"
+        static let microphoneID = "MicrophoneID"
+        static let microphoneName = "MicrophoneName"
+        static let playSounds = "PlaySounds"
+        static let wordForWord = "WordForWord"
+        static let language = "DictationLanguage"
+        static let handsFreeLimit = "HandsFreeLimit"
     }
 }

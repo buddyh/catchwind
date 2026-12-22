@@ -1,10 +1,12 @@
 import AVFoundation
 import DictationCore
 
-/// Captures the default microphone and converts it to 16 kHz mono Float32,
+/// Captures a microphone and converts it to 16 kHz mono Float32,
 /// the input format every transcribe.cpp model expects.
 final class AudioRecorder: @unchecked Sendable {
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
+    /// The device `engine` was set to. Nil follows the system's default input.
+    private var engineDevice: AudioDeviceID?
     private let lock = NSLock()
     private var samples: [Float] = []
     private var converter: AVAudioConverter?
@@ -14,9 +16,37 @@ final class AudioRecorder: @unchecked Sendable {
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false
     )!
 
-    func start() throws {
+    /// Record from the microphone with this UID, or from the system's default
+    /// input when it is nil, not connected or can't be used. Returns false when
+    /// the default stood in for the chosen one.
+    @discardableResult
+    func start(microphone uid: String? = nil) throws -> Bool {
         lock.withLock { samples.removeAll(keepingCapacity: true) }
+        guard let uid else {
+            try start(on: nil)
+            return true
+        }
+        if let device = Microphones.deviceID(uid: uid), (try? start(on: device)) != nil { return true }
+        try start(on: nil)
+        return false
+    }
 
+    private func start(on device: AudioDeviceID?) throws {
+        if device != engineDevice {
+            // An engine keeps the format of its first device, so use a new one.
+            engine = AVAudioEngine()
+            engineDevice = nil
+            if var id = device {
+                guard let unit = engine.inputNode.audioUnit,
+                      AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                           &id, UInt32(MemoryLayout<AudioDeviceID>.size)) == noErr else {
+                    engine = AVAudioEngine()
+                    throw NSError(domain: "AudioRecorder", code: 2,
+                                  userInfo: [NSLocalizedDescriptionKey: "The microphone can't be used."])
+                }
+                engineDevice = device
+            }
+        }
         let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
