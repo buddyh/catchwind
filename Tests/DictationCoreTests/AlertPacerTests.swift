@@ -32,6 +32,31 @@ import Testing
         #expect(p.candidateToShow(from: [c], now: t0 + 98 * hour) == c)
     }
 
+    @Test func loweringAndRestoringTheSizeLimitKeepsTheAlert() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        _ = p.candidateToShow(from: [c], now: t0)
+        p.markShown(c, now: t0 + 2 * day)
+        #expect(p.candidateToShow(from: [], heldBack: [c], now: t0 + 3 * day) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 3 * day + 1) == c)
+        // Once it stops qualifying for real, it is no longer the alert on screen.
+        #expect(p.candidateToShow(from: [], now: t0 + 4 * day) == nil)
+        #expect(p.state.shownKey == nil)
+    }
+
+    @Test func theSizeLimitKeepsTheHoldAndTheSnooze() throws {
+        var p = AlertPacer()
+        let c = try nano()
+        #expect(p.candidateToShow(from: [], heldBack: [c], now: t0) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 2 * day) == c)
+        p.snooze(c, until: t0 + 9 * day)
+        _ = p.candidateToShow(from: [], heldBack: [c], now: t0 + 3 * day)
+        #expect(p.candidateToShow(from: [c], now: t0 + 4 * day) == nil)
+        // A snooze that ends while the model is held back still counts as a reminder.
+        #expect(p.candidateToShow(from: [], heldBack: [c], now: t0 + 9 * day) == nil)
+        #expect(p.candidateToShow(from: [c], now: t0 + 10 * day) == c)
+    }
+
     @Test func fourteenDayCapBlocksOtherNewAlerts() throws {
         var p = AlertPacer()
         let c = try nano()

@@ -162,12 +162,13 @@ final class RadarService: NSObject {
         let inCatalog = { (c: RadarCandidate) in self.models.catalog.model(id: c.model.id) == c.model }
         let runnable = result.upgrades.filter(inCatalog)
         // Dismissed models aren't held back by size alone.
-        overSizeLimit = result.overSizeLimit
-            .filter { inCatalog($0) && !pacer.state.dismissed.contains(AlertPacer.key($0)) }
+        let tooLarge = result.overSizeLimit.filter(inCatalog)
+        overSizeLimit = tooLarge
+            .filter { !pacer.state.dismissed.contains(AlertPacer.key($0)) }
             .map(\.model)
         waitingCount = result.waitingOnRuntime.count + result.upgrades.count - runnable.count
         let before = pacer.state
-        let next = pacer.candidateToShow(from: runnable, now: Date(), demo: Self.demo)
+        let next = pacer.candidateToShow(from: runnable, heldBack: tooLarge, now: Date(), demo: Self.demo)
         if let next, pacer.state.shownKey != AlertPacer.key(next) {
             NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
         }

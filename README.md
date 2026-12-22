@@ -310,8 +310,10 @@ beats on both average WER and download size, best WER first.
 
 The size limit is 1 GB unless you change "Largest download to suggest" in
 Settings > Radar to 2 GB, 3 GB or no limit (1 GB here is 1 GiB, 1,073,741,824
-bytes). A change applies at once, but a model that a higher limit lets in must
-still pass the 48-hour hold (see Alert rules). With the 1 GB and 2 GB limits,
+bytes). A change applies at once. A model that a higher limit lets in still
+follows the 48-hour hold and the 14-day cooldown (see Alert rules). Time spent
+over the limit counts toward the hold, and lowering the limit does not discard
+an alert or a snooze: they return when you raise it again. With the 1 GB and 2 GB limits,
 Cohere Transcribe 2 (2.35 GB) is not suggested. When size is the only thing that
 rules out a better model, Settings > Radar says so. You can always pick any model
 under Models.
