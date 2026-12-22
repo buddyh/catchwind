@@ -231,7 +231,7 @@ texts.
 `radar/v1.json` is built by `scripts/radar/import_leaderboard.py` from the public
 Gradio config of the Open ASR Leaderboard Space (`hf-audio/open_asr_leaderboard`).
 A GitHub Actions workflow (`.github/workflows/radar.yml`) runs the importer once
-a day at 07:17 UTC, runs its tests first, and commits the manifest when it
+a day at 07:17 UTC, runs the importer's tests first, and commits the manifest when it
 changes. The app ships a copy of the manifest and refreshes it from the repository
 (see Privacy).
 
@@ -246,7 +246,16 @@ manifest untouched, when:
 - fewer than 50 rows are valid,
 - more than 5 percent of rows fail validation (a missing or out-of-range score,
   or an average that differs from the nine-set mean by more than 0.02),
-- or a catalog model does not match exactly one leaderboard row.
+- or no catalog model matches exactly one leaderboard row.
+
+If only some catalog models match, the refresh continues. A catalog model that
+matches no row, or several, is logged and left without a runnable file until it
+matches again.
+
+`generatedAt` is when the content last changed. `checkedAt` is when the daily job
+last checked the leaderboard successfully. To avoid a commit every day, an
+unchanged manifest is rewritten, with only `checkedAt` updated, when the stored
+`checkedAt` is missing or at least 7 days old. Older apps ignore the field.
 
 Each entry keeps the name the leaderboard shows (its link text), because
 several entries can share one link. The importer marks an entry `open` when
@@ -262,6 +271,28 @@ do not trigger commits.
 
 To build a local manifest offline, run
 `python3 scripts/radar/import_leaderboard.py --config-file scripts/radar/fixtures/space-config.json --no-metadata --out /tmp/radar-offline.json`.
+
+With `--report <path>` the importer also writes a JSON report, even when the
+manifest is unchanged. It lists catalog models that did not match, and promising
+models that are not in the catalog. A model is promising when it has open
+weights, an allowed license (Apache-2.0, MIT or CC-BY-4.0), a known size of at
+most 3 billion parameters, and passes the accuracy rules below against the most
+accurate catalog model of at most 1 GiB. If a catalog model of at most 1 GiB is
+missing, that baseline is unknown, so no promising models are listed.
+
+### Issues from the daily job
+
+The workflow opens GitHub issues with `scripts/radar/radar_issues.py`:
+
+- When the job fails. At most one such issue is open at a time.
+- When a catalog model stops matching the leaderboard. At most one issue per
+  model is open at a time.
+- For each promising model in the report, once. If you close the issue, it is
+  not opened again.
+
+The script recognizes its own issues by a hidden marker line in the body, so keep
+that line when you edit one. Issues are opened after the manifest is committed,
+so a problem there does not stop the refresh, but it does mark the run as failed.
 
 ### Age of the data
 
@@ -375,6 +406,9 @@ your Mac.
   ends, the alert returns even inside the cooldown, and it does not restart the
   cooldown. A snooze is dropped if the candidate stops qualifying.
 - Dismiss: "Don't Suggest This Model" stops alerts for that model revision.
+- If the data has no scores for the model you use, nothing can be compared.
+  Settings > Radar says so, and the alert, holds and snoozes return with the
+  scores.
 - An alert that is already showing stays up across relaunches while it still
   qualifies, even inside the cooldown.
 
@@ -403,7 +437,7 @@ Layout:
 - `Sources/DictationRadar`: the menu bar app.
 - `Sources/TranscribeCpp`: the transcribe.cpp Swift wrapper, copied from the
   transcribe.cpp repository (see `Sources/TranscribeCpp/VENDORED.md`).
-- `scripts/radar`: the leaderboard importer and its tests
+- `scripts/radar`: the leaderboard importer, the issue script, and their tests
   (`python3 -m unittest discover -s scripts/radar`).
 - `data/runtime-catalog.json`: the pinned model catalog.
 - `radar/v1.json`: the generated radar manifest. Tests with exact figures use a

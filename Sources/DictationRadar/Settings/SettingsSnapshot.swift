@@ -38,7 +38,7 @@ enum SettingsSnapshot {
 
     // MARK: Shots
 
-    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited }
+    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited, unscored }
 
     private struct Shot {
         let name: String
@@ -66,6 +66,7 @@ enum SettingsSnapshot {
         Shot(name: "radar-quiet", pane: .radar, variant: .quiet),
         Shot(name: "radar-old-data", pane: .radar, variant: .oldData),
         Shot(name: "radar-size-limited", pane: .radar, variant: .sizeLimited, height: 800),
+        Shot(name: "radar-unscored", pane: .radar, variant: .unscored),
         Shot(name: "permissions", pane: .permissions, variant: .standard),
         Shot(name: "permissions-quiet", pane: .permissions, variant: .quiet),
         Shot(name: "about", pane: .about, variant: .standard),
@@ -135,6 +136,10 @@ enum SettingsSnapshot {
             model.radarLastCheckOK = true
             model.waitingOnRuntimeCount = 3
             model.overSizeLimit = [.init(displayName: "Cohere Transcribe 2", sizeText: "2.35 GB")]
+        case .unscored:
+            model.radarLastChecked = Date().addingTimeInterval(-2 * 3600)
+            model.radarLastCheckOK = true
+            model.activeModelUnscored = true
         case .custom:
             settings.hotkeyPreference.select(.custom(.init(keyCode: 49, modifiers: [.control, .option])))
         case .recordingShortcut:

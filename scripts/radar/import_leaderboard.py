@@ -30,6 +30,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from radar_report import build_report
+
 CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
 SPACE_ID = "hf-audio/open_asr_leaderboard"
 METADATA_BUDGET = 90  # seconds for all model lookups
@@ -55,6 +57,10 @@ GUARD_SETS = ["urgent24", "monsoon"]
 MIN_ROWS = 50
 AVERAGE_TOLERANCE = 0.02  # the board rounds per-set scores to 2 decimals
 MAX_BAD_ROW_FRACTION = 0.05
+
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+# With no new content, still publish a fresh checkedAt this often.
+HEARTBEAT = dt.timedelta(days=7)
 
 log = logging.getLogger("radar")
 
@@ -193,12 +199,17 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
     for entry in catalog["models"]:
         matches = by_id.get(entry["leaderboardId"], [])
         if len(matches) != 1:
-            raise ValidationError(
-                f"catalog model {entry['id']} matched {len(matches)} leaderboard rows (expected 1)")
+            # One renamed or duplicated row must not stop the refresh. Its rows
+            # still go in below, with no runtime.
+            log.warning("catalog model %s matched %d leaderboard rows (expected 1); leaving it out",
+                        entry["id"], len(matches))
+            continue
         seen.add(entry["leaderboardId"])
         runtime = {k: entry[k] for k in ("id", "leaderboardId", "displayName", "license", "languages", "minEngine",
                                          "quant", "file", "revision", "url", "sha256", "bytes")}
         models.append({**matches[0], "runtime": runtime})
+    if not models:
+        raise ValidationError("no catalog model matched exactly one leaderboard row")
     # Rows with no runnable artifact stay in the manifest so the app can tell
     # "better model exists but can't run yet" apart from "nothing better".
     for row in rows:
@@ -318,7 +329,8 @@ def build_manifest(config: dict, catalog: dict, now: dt.datetime,
     enrich_models(models, fetcher, previous)
     return {
         "schema": 1,
-        "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generatedAt": now.strftime(TIME_FORMAT),  # when the content last changed
+        "checkedAt": now.strftime(TIME_FORMAT),  # when the leaderboard was last checked
         "source": {
             "name": "Open ASR Leaderboard",
             "space": SPACE_ID,
@@ -335,8 +347,17 @@ def build_manifest(config: dict, catalog: dict, now: dt.datetime,
 
 
 def same_content(a: dict, b: dict) -> bool:
-    strip = lambda m: {k: v for k, v in m.items() if k != "generatedAt"}
+    strip = lambda m: {k: v for k, v in m.items() if k not in ("generatedAt", "checkedAt")}
     return strip(a) == strip(b)
+
+
+def heartbeat_due(previous: dict, now: dt.datetime) -> bool:
+    """Is the published checkedAt missing, unusable, or at least 7 days old?"""
+    try:
+        checked = dt.datetime.strptime(previous["checkedAt"], TIME_FORMAT).replace(tzinfo=dt.timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return True
+    return checked > now or now - checked >= HEARTBEAT
 
 
 def write_atomic(path: Path, manifest: dict) -> None:
@@ -348,12 +369,27 @@ def write_atomic(path: Path, manifest: dict) -> None:
     os.replace(tmp, path)
 
 
+def publish(out: Path, manifest: dict, previous: dict | None, now: dt.datetime) -> None:
+    """Write the manifest if its content changed or its checkedAt is due."""
+    if previous is not None and same_content(previous, manifest):
+        log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
+        if not heartbeat_due(previous, now):
+            return
+        log.info("updating checkedAt only")
+        manifest["generatedAt"] = previous.get("generatedAt", manifest["generatedAt"])
+    write_atomic(out, manifest)
+    log.info("wrote %s: %d models, leaderboard v%s",
+             out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
+
+
 def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata) -> int:
     root = Path(__file__).resolve().parents[2]
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=root / "radar/v1.json")
     parser.add_argument("--catalog", type=Path, default=root / "data/runtime-catalog.json")
     parser.add_argument("--config-file", type=Path, help="read a saved Space config instead of fetching")
+    parser.add_argument("--report", type=Path, help="also write missing and promising models to this file")
     parser.add_argument("--no-metadata", action="store_true", help="skip Hugging Face model lookups")
     args = parser.parse_args(argv)
 
@@ -370,18 +406,20 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
             except ValueError:
                 log.warning("existing manifest is unreadable; replacing it")
                 previous = None
-        manifest = build_manifest(config, catalog, dt.datetime.now(dt.timezone.utc),
+        manifest = build_manifest(config, catalog, now,
                                   fetcher=None if args.no_metadata else fetcher, previous=previous)
     except (ValidationError, KeyError, ValueError, OSError) as exc:
         log.error("not writing %s: %s", args.out, exc)
         return 1
 
-    if previous is not None and same_content(previous, manifest):
-        log.info("no change since the last manifest (%s)", manifest["source"]["leaderboardVersion"])
-        return 0
-    write_atomic(args.out, manifest)
-    log.info("wrote %s: %d models, leaderboard v%s",
-             args.out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
+    publish(args.out, manifest, previous, now)
+    # Last, so a report problem can never hold back the manifest.
+    if args.report:
+        try:
+            write_atomic(args.report, build_report(manifest, catalog, now.strftime(TIME_FORMAT)))
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            log.error("could not write the report %s: %s", args.report, exc)
+            return 1
     return 0
 
 

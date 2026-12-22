@@ -45,6 +45,16 @@ private extension RadarManifest {
         #expect(nano.setWins == 9)
     }
 
+    @Test func canCompareNeedsTheActiveModelsScores() throws {
+        let id = "parakeet-tdt-0.6b-v3"
+        let manifest = try loadFixtureManifest()
+        #expect(RadarScorer.canCompare(manifest: manifest, activeRuntimeID: id))
+        #expect(!RadarScorer.canCompare(manifest: manifest.withoutRuntime(id), activeRuntimeID: id))
+        let set = try #require(manifest.datasets.first)
+        let partial = manifest.editing(id) { $0.scores.removeValue(forKey: set) }
+        #expect(!RadarScorer.canCompare(manifest: partial, activeRuntimeID: id))
+    }
+
     @Test func parakeetToUltraIsSilent() throws {
         // Ultra improves by 0.48 points, under the 0.50 bar.
         let manifest = try loadFixtureManifest().withoutRuntime("cohere-transcribe-2.0-nano")

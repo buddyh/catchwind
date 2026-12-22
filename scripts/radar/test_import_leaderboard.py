@@ -12,9 +12,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 import import_leaderboard as imp  # noqa: E402
 
 HERE = Path(__file__).parent
-ROOT = HERE.parents[1]
 FIXTURE = json.loads((HERE / "fixtures/space-config.json").read_text())
-CATALOG = json.loads((ROOT / "data/runtime-catalog.json").read_text())
+# A saved copy that goes with the saved leaderboard. These tests run before the
+# daily import, so adding a model to the real catalog must not break them.
+CATALOG_FILE = HERE / "fixtures/runtime-catalog.json"
+CATALOG = json.loads(CATALOG_FILE.read_text())
 NOW = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
 
 
@@ -121,10 +123,33 @@ class BuildManifestTests(unittest.TestCase):
         with self.assertRaises(imp.ValidationError):
             imp.build_manifest(broken, CATALOG, NOW)
 
-    def test_catalog_model_missing_from_board_fails(self):
+    def test_catalog_model_missing_from_board_is_left_out(self):
         catalog = copy.deepcopy(CATALOG)
         catalog["models"][0]["leaderboardId"] = "nobody/not-on-the-board"
-        with self.assertRaises(imp.ValidationError):
+        with self.assertLogs("radar", level="WARNING") as logs:
+            models = imp.build_manifest(FIXTURE, catalog, NOW)["models"]
+        self.assertIn("cohere-transcribe-2.0-nano matched 0", " ".join(logs.output))
+        self.assertEqual(len(models), 85)
+        self.assertCountEqual([m["runtime"]["id"] for m in models if m["runtime"]],
+                              [e["id"] for e in catalog["models"][1:]])
+
+    def test_catalog_model_with_several_rows_has_no_runtime(self):
+        config = copy.deepcopy(FIXTURE)
+        t = table(config)
+        target = CATALOG["models"][0]["leaderboardId"]
+        cell = t["headers"].index("model")
+        t["data"].append(next(r for r in t["data"] if f"huggingface.co/{target}\"" in r[cell]))
+        with self.assertLogs("radar", level="WARNING") as logs:
+            models = imp.build_manifest(config, CATALOG, NOW)["models"]
+        self.assertIn("cohere-transcribe-2.0-nano matched 2", " ".join(logs.output))
+        self.assertEqual([m["runtime"] for m in models if m["leaderboardId"] == target], [None, None])
+
+    def test_no_catalog_model_on_board_fails(self):
+        catalog = copy.deepcopy(CATALOG)
+        for entry in catalog["models"]:
+            entry["leaderboardId"] = "nobody/" + entry["id"]
+        with self.assertLogs("radar", level="WARNING"), \
+                self.assertRaisesRegex(imp.ValidationError, "no catalog model"):
             imp.build_manifest(FIXTURE, catalog, NOW)
 
 
@@ -234,7 +259,7 @@ class MainTests(unittest.TestCase):
             json.dump(config, f)
             f.flush()
             fetch = Mock()
-            result = imp.main(["--config-file", f.name, "--out", str(out), "--no-metadata"], fetcher=fetch)
+            result = imp.main(["--catalog", str(CATALOG_FILE), "--config-file", f.name, "--out", str(out), "--no-metadata"], fetcher=fetch)
             fetch.assert_not_called()
             return result
 
@@ -267,7 +292,7 @@ class MainTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "published.json"
-            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
             self.assertEqual(imp.main(args, fetcher=fetch), 0)
             original = out.read_bytes()
             with patch.object(imp, "write_atomic") as write:
@@ -283,7 +308,7 @@ class MainTests(unittest.TestCase):
     def test_unchanged_metadata_ignores_downloads_and_timestamp(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "v1.json"
-            args = ["--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
+            args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out)]
             fetch = Mock(return_value={"createdAt": "2025-08-04", "downloads": 5})
             self.assertEqual(imp.main(args, fetcher=fetch), 0)
             first = json.loads(out.read_text())
@@ -295,6 +320,38 @@ class MainTests(unittest.TestCase):
             with patch.object(imp, "write_atomic") as write:
                 self.assertEqual(imp.main(args, fetcher=fetch), 0)
                 write.assert_not_called()
+
+    def test_heartbeat_updates_only_a_missing_or_old_checked_at(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        stamp = lambda when: when.strftime(imp.TIME_FORMAT)
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "v1.json"
+            self.assertEqual(self.run_main(FIXTURE, out), 0)
+            published = json.loads(out.read_text())
+            self.assertEqual(published["checkedAt"], published["generatedAt"])
+            published["generatedAt"] = "2020-01-01T00:00:00Z"
+            cases = [(None, True), (stamp(now - dt.timedelta(days=7)), True), ("soon", True), (5, True),
+                     (stamp(now + dt.timedelta(days=30)), True),
+                     (stamp(now - dt.timedelta(days=6, hours=23)), False)]
+            for checked, rewritten in cases:
+                with self.subTest(checked=checked):
+                    before = {k: v for k, v in published.items() if k != "checkedAt"}
+                    if checked is not None:
+                        before["checkedAt"] = checked
+                    out.write_text(json.dumps(before))
+                    original = out.read_bytes()
+                    self.assertEqual(self.run_main(FIXTURE, out), 0)
+                    if not rewritten:
+                        self.assertEqual(out.read_bytes(), original)
+                        continue
+                    after = json.loads(out.read_text())
+                    self.assertGreaterEqual(after["checkedAt"], stamp(now))
+                    self.assertEqual({**after, "checkedAt": None}, {**before, "checkedAt": None})
+
+    def test_heartbeat_boundary_is_exactly_seven_days(self):
+        week_ago = NOW - dt.timedelta(days=7)
+        for checked, due in ((week_ago, True), (week_ago + dt.timedelta(seconds=1), False), (NOW, False)):
+            self.assertEqual(imp.heartbeat_due({"checkedAt": checked.strftime(imp.TIME_FORMAT)}, NOW), due)
 
 
 if __name__ == "__main__":

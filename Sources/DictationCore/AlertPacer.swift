@@ -91,6 +91,8 @@ public struct AlertPacer: Sendable {
         let key = Self.key(candidate)
         // A reminder the user asked for doesn't restart the cooldown for other alerts.
         if state.shownKey != key, !state.reminders.contains(key) { state.lastAlertAt = now }
+        // This one takes the place of an alert held back by the size limit, which returns later.
+        if let old = state.shownKey, old != key { state.reminders.insert(old) }
         state.shownKey = key
         state.reminders.remove(key)
     }

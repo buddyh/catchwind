@@ -104,6 +104,8 @@ final class AppModel {
     var dismissed: [DismissedSuggestion] = []
     /// Open models that beat the active one but aren't available in this app yet.
     var waitingOnRuntimeCount = 0
+    /// The leaderboard data has no scores for the active model, so the radar can't compare.
+    var activeModelUnscored = false
     /// Better models that only the size limit keeps from being suggested, best first.
     var overSizeLimit: [OversizedModel] = []
 

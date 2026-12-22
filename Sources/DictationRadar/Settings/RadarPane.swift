@@ -145,6 +145,9 @@ private struct RadarStatusHeader: View {
             : waiting == 1 ? "1 open model is better but not available in this app yet."
             : "\(waiting) open models are better but not available in this app yet."
         if model.radarLastChecked == nil { return "The radar checks the leaderboard every 6 hours." }
+        if model.activeModelUnscored {
+            return "The leaderboard data has no scores for the model you use right now, so the radar can't compare."
+        }
         if model.suggestion != nil || !model.radarLastCheckOK { return waitingText }
         let none = model.settings.upgradeAlerts
             ? "Nothing to suggest right now. A better model shows here once it has led for 48 hours, at most once every 14 days."

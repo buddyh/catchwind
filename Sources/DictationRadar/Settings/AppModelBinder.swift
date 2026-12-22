@@ -109,6 +109,7 @@ final class AppModelBinder {
         setIfChanged(\.radarChecking, radar.checking)
         setIfChanged(\.radarDataAge, radar.dataAge)
         setIfChanged(\.waitingOnRuntimeCount, radar.waitingCount)
+        setIfChanged(\.activeModelUnscored, radar.activeModelUnscored)
         setIfChanged(\.overSizeLimit, radar.overSizeLimit.map {
             AppModel.OversizedModel(displayName: $0.displayName,
                                     sizeText: ByteCountFormatter.string(fromByteCount: $0.bytes, countStyle: .file))

@@ -22,6 +22,8 @@ final class RadarService: NSObject {
     /// The upgrade on screen. Always nil while upgrade alerts are off in Settings.
     private(set) var shown: RadarCandidate?
     private(set) var waitingCount = 0
+    /// The leaderboard data has no complete scores for the active model, so nothing can be compared.
+    private(set) var activeModelUnscored = false
     /// Better models this build can run that only the size limit keeps from being suggested.
     private(set) var overSizeLimit: [CatalogModel] = []
 
@@ -151,9 +153,19 @@ final class RadarService: NSObject {
             }
             return
         }
+        activeModelUnscored = false
         guard let manifest, let active = models.activeModel else {
             shown = nil
             overSizeLimit = []
+            onChange?()
+            return
+        }
+        guard RadarScorer.canCompare(manifest: manifest, activeRuntimeID: active.id) else {
+            // Leave the pacer alone, so holds, snoozes and the alert return with the scores.
+            activeModelUnscored = true
+            shown = nil
+            overSizeLimit = []
+            waitingCount = 0
             onChange?()
             return
         }
