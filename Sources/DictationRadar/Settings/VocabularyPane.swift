@@ -39,7 +39,7 @@ struct VocabularyPane: View {
                     Text("Names, products and terms you add show here.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(model.vocabulary.entries) { entry in
+                ForEach(model.vocabulary.wordsWithForms) { entry in
                     WordRow(entry: entry) { model.removeWord(entry.word) }
                 }
             } header: {

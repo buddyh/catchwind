@@ -19,12 +19,19 @@ enum VocabularyCommand {
     static func run(arguments: [String]) -> Int32 {
         let file = ModelLocator.vocabularyFile
         let rest = Array(arguments.dropFirst())
+        if arguments.isEmpty || arguments == ["help"] || arguments.contains("--help") || arguments.contains("-h") {
+            print(usage)
+            return 0
+        }
+        if let option = rest.first(where: { $0.hasPrefix("--") }), arguments.first == "add" {
+            return fail("unknown option \(option)")
+        }
         do {
             switch (arguments.first, rest.count) {
             case ("path", 0):
                 print(file.url.path)
             case ("list", 0):
-                for entry in Vocabulary(parsing: try file.text()).entries {
+                for entry in Vocabulary(parsing: try file.text()).wordsWithForms {
                     print(entry.heard.isEmpty ? entry.word : "\(entry.word): \(entry.heard.joined(separator: ", "))")
                 }
             case ("add", 1...):
