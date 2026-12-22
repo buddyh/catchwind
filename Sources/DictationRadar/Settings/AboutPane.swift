@@ -27,6 +27,10 @@ struct AboutPane: View {
                 Toggle("Check for updates automatically",
                        isOn: Binding(get: { model.automaticUpdateChecks }, set: { model.setAutomaticUpdateChecks($0) }))
                     .padding(.top, 18)
+                if let check = model.checkForUpdates {
+                    Button("Check for Updates\u{2026}", action: check)
+                        .padding(.top, 8)
+                }
             }
 
             VStack(spacing: 8) {

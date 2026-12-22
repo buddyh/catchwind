@@ -31,6 +31,7 @@ final class AppUpdater: NSObject {
     /// and can change it too, when it asks the user on the second launch.
     func bind(to model: AppModel) {
         model.updatesSupported = true
+        model.checkForUpdates = { [weak self] in self?.controller.checkForUpdates(nil) }
         model.setAutomaticUpdateChecks = { [weak self] in
             self?.controller.updater.automaticallyChecksForUpdates = $0
         }

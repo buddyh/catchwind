@@ -6,7 +6,7 @@ your Mac with local models, using [transcribe.cpp](https://github.com/handy-comp
 
 The app also watches the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard).
 When a model that the app can run scores clearly better than the one you use,
-it tells you in the menu. Before you switch, it tests the new model on your own
+it tells you in the menu bar panel. Before you switch, it tests the new model on your own
 Mac: it times both models, and if you have recorded a few sentences in your own
 voice, it counts each model's word errors on them. Nothing switches without a
 click.
@@ -47,20 +47,21 @@ open build/Catchwind.app
 
 Releases will appear on the project's GitHub releases page once published.
 
-On first launch the app has no model. Open the menu bar icon, choose Models, and
+On first launch the app has no model. Click the menu bar icon, open Models, and
 pick one. The app downloads it, checks it, and loads it.
 
 ## Use
 
 - Hold Right Option and speak. Release to transcribe and paste. While you
-  speak, a small pill at the bottom of the screen shows your voice level.
+  speak, lines in a small pill at the bottom of the screen move with your voice.
 - Holds shorter than 0.25 seconds are ignored as accidental taps.
 - Double-tap the dictation key to keep dictating hands-free. Press it again to
   stop and paste. See Hands-free dictation.
 - Press Escape while dictating to cancel.
 - If you press another key while holding the dictation key, the hold is treated
   as a normal shortcut (such as an Option chord) and the recording is cancelled.
-- The menu shows the active model, the radar status, and the timing of the last
+- Click the menu bar icon for your last transcript, with Copy and Fix a word.
+  Right-click it for a menu with the active model, the radar status, and the timing of the last
   dictation.
 - Models > Revert to <model name> goes back to the previous model.
 
@@ -71,7 +72,7 @@ pill changes to "Hands-free" and shows the key that stops it, and the menu bar
 icon becomes a filled microphone.
 
 - To stop and paste, press the dictation key once, or choose Stop and Paste in
-  the menu. To throw the recording away, press Escape or choose Cancel Dictation.
+  the panel. To throw the recording away, press Escape or choose Cancel Dictation.
 - A tap is a press shorter than 0.25 seconds. The second tap must start less
   than 0.35 seconds after the first one ends, and must also be short. A tap and
   then a hold is a normal hold.
@@ -123,7 +124,7 @@ shortcut stays on the same physical key when you change keyboard layouts.
 
 ## Vocabulary
 
-Add the names and terms the model gets wrong in Settings > Vocabulary, or choose
+Add the names and terms the model gets wrong in Vocabulary, or choose
 Fix a word on a transcript in History. After each dictation, the app replaces the
 misheard forms with your spelling. It matches whole words in any case, treats a
 space and a hyphen as the same, and tries the longest form first.
@@ -165,7 +166,7 @@ teaches a coding agent to maintain the list. For Claude Code, copy the folder to
 
 ## Settings
 
-Choose Settings... in the menu (Command-comma while the menu is open). The
+Click the menu bar icon and choose Settings (Command-comma while the panel is open). The
 window also opens once on first launch.
 
 - **General:** the dictation key (Right Option, Right Command, Right Control,
@@ -202,10 +203,10 @@ If the frontmost app has no focused field, the app still pastes.
 ## Updates
 
 Release builds can update themselves with [Sparkle](https://sparkle-project.org).
-Choose Check for Updates... in the menu, or turn on "Check for updates
+Choose Check for Updates... in Settings > About or in the right-click menu, or turn on "Check for updates
 automatically" in Settings > About to check once a day. Automatic checks are off
 until you allow them: the app asks once, the second time it runs. When a daily
-check finds an update, the menu item changes to "Update to <version>...".
+check finds an update, the item in the right-click menu changes to "Update to <version>...".
 
 If you install an update while you dictate, the app waits until your text is
 pasted before it restarts.
@@ -218,9 +219,9 @@ updates. It lacks the public key that updates are verified with. Only
 
 | Permission | Why |
 | --- | --- |
-| Microphone | Records audio only while you dictate, or while you record a voice sample in Settings > Radar. The app requests it at launch. |
-| Accessibility | Needed for the global key listener (the dictation key and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks every 1.5 seconds whether it is granted. Without it the menu shows "Needs Accessibility access". |
-| Login Items (optional) | Only if you turn on Launch at Login in the menu or in Settings. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
+| Microphone | Records audio only while you dictate, or while you record a voice sample on the Radar page. The app requests it at launch. |
+| Accessibility | Needed for the global key listener (the dictation key and Escape), for reading which field has focus, and for sending the Command-V paste. The app asks at launch and checks every 1.5 seconds whether it is granted. Without it the right-click menu shows "Needs Accessibility access". |
+| Login Items (optional) | Only if you turn on Launch at Login in the right-click menu or in Settings. The app registers itself with macOS (`SMAppService`). macOS may ask you to approve it in System Settings. |
 
 The app does not ask for Input Monitoring in code or in its Info.plist. It runs
 as a menu bar app without a Dock icon (`LSUIElement`).
@@ -235,7 +236,7 @@ placed on your clipboard.
 Your vocabulary stays in `vocabulary.txt` on your Mac and is never uploaded. If a
 coding agent edits it, that agent's own privacy rules apply to what it reads.
 
-Voice samples are recorded only when you choose Record in Settings > Radar.
+Voice samples are recorded only when you choose Record on the Radar page.
 They are saved as WAV files in the `Voice/` folder (see below). The folder is
 readable only by your user account (0700, files 0600). Download and Test reads
 them to compare models, on this Mac. They are never uploaded. Delete
@@ -244,8 +245,8 @@ Recordings removes the folder.
 Transcript history is on by default. The app saves the newest 100 transcripts
 to `history.json` (see below), readable only by your user account, so you can
 recover text that was pasted in the wrong place. Text refused for a password
-field or secure input is never saved. Turn off Keep history in Settings >
-History, or choose Clear History, and the file is deleted at once.
+field or secure input is never saved. Turn off Keep history on the
+History page, or choose Clear History, and the file is deleted at once.
 
 The app makes these network requests, and no others:
 
@@ -372,7 +373,7 @@ so it also shows how old the data is. It reads `checkedAt`, the last time the
 job checked the leaderboard, or `generatedAt`, when the content last changed, if
 `checkedAt` is missing or not usable. A date more than one day in the future is
 not used. When the data is more than 14 days old, or has no usable date,
-Settings > Radar shows a warning and the menu shows the problem instead of "up
+the Radar page shows a warning and the menu shows the problem instead of "up
 to date". Suggestions still work with old data.
 
 If the saved and bundled manifests have the same `generatedAt`, the app uses the
@@ -384,7 +385,7 @@ Each catalog entry has a `leaderboardId`, the Hugging Face repo in the row's
 model link. The importer joins on it. A matched row carries the pinned file
 (`runtime`). Rows with no catalog entry stay in the manifest with
 `runtime: null`, so the app can tell "nothing better" from "better, but not
-runnable yet". Settings > Radar counts the open models that are better but not
+runnable yet". The Radar page counts the open models that are better but not
 available in the app yet. Cloud services are not counted, because they can never
 run on your Mac. The catalog is reviewed by hand. Hashes come from Hugging Face
 LFS metadata at the pinned revision.
@@ -410,14 +411,14 @@ A candidate counts as an upgrade only if all of these hold:
 If several candidates pass, the app keeps only those that no other candidate
 beats on both average WER and download size, best WER first.
 
-The size limit is 1 GB unless you change "Largest download to suggest" in
-Settings > Radar to 2 GB, 3 GB or no limit (1 GB here is 1 GiB, 1,073,741,824
+The size limit is 1 GB unless you change "Largest download to suggest" on
+the Radar page to 2 GB, 3 GB or no limit (1 GB here is 1 GiB, 1,073,741,824
 bytes). A change applies at once. A model that a higher limit lets in still
 follows the 48-hour hold and the 14-day cooldown (see Alert rules). Time spent
 over the limit counts toward the hold, and lowering the limit does not discard
 an alert or a snooze: they return when you raise it again. With the 1 GB and 2 GB limits,
 Cohere Transcribe 2 (2.35 GB) is not suggested. When size is the only thing that
-rules out a better model, Settings > Radar says so. You can always pick any model
+rules out a better model, the Radar page says so. You can always pick any model
 under Models.
 
 The scores are reference numbers from the leaderboard. The menu says so. They
@@ -427,14 +428,14 @@ were not measured on your Mac or your voice. The local test below is.
 
 Leaderboard speed comes from datacenter GPUs, and leaderboard accuracy comes
 from other people's speech. So before you switch, the app tests the candidate
-on your Mac. Choose Download and Test in the alert or in Settings > Radar. The
+on your Mac. Choose Download and Test in the alert or on the Radar page. The
 app downloads and verifies the candidate, then runs the active model and the
 candidate:
 
 - **Speed:** on two bundled clips of about 3 and 11 seconds. Each model gets
   one warm-up run and five timed runs per clip, and the app takes the median.
   Model load time is not counted.
-- **Your voice:** if you recorded sentences under Settings > Radar > Your
+- **Your voice:** if you recorded sentences on the Radar page > Your
   Voice, each model transcribes every recording once. The app counts word
   errors (substitutions, deletions and insertions) against the sentence you
   read, after lowercasing and removing punctuation and accents. There are six
@@ -478,7 +479,7 @@ your Mac.
   cooldown. A snooze is dropped if the candidate stops qualifying.
 - Dismiss: "Don't Suggest This Model" stops alerts for that model revision.
 - If the data has no scores for the model you use, nothing can be compared.
-  Settings > Radar says so, and the alert, holds and snoozes return with the
+  the Radar page says so, and the alert, holds and snoozes return with the
   scores.
 - An alert that is already showing stays up across relaunches while it still
   qualifies, even inside the cooldown.

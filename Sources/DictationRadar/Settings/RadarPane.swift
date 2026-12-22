@@ -184,7 +184,7 @@ private struct SuggestionCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Label("Better model found", systemImage: "scope")
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(Color.radar)
+                    .foregroundStyle(Color.wind)
                 Text(suggestion.displayName)
                     .font(.title2.weight(.semibold))
             }
@@ -201,7 +201,7 @@ private struct SuggestionCard: View {
             HStack(spacing: 8) {
                 Button("Download and Test", action: test)
                     .buttonStyle(.borderedProminent)
-                    .tint(.radar)
+                    .tint(.windFill)
                     .disabled(!enabled)
                 Button("Remind Me in a Week", action: snooze)
                 Spacer()
@@ -214,13 +214,7 @@ private struct SuggestionCard: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 8)
-        .padding(.leading, 12)
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(Color.radar)
-                .frame(width: 3)
-        }
-        .listRowBackground(Color.radar.opacity(0.07))
+        .listRowBackground(Color.wind.opacity(0.07))
     }
 
     private func figure(_ value: String, unit: String?, caption: String) -> some View {
@@ -290,7 +284,7 @@ private struct VoiceSection: View {
                                   systemImage: "mic.fill")
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.radar)
+                        .tint(.windFill)
                     }
                     Spacer()
                     Button { model.voicePromptIndex = index - 1; model.voiceMessage = nil } label: {

@@ -6,6 +6,9 @@ import ServiceManagement
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var statusItem: NSStatusItem!
+    /// Shown on a right click. The panel holds what is needed every day.
+    private let menu = NSMenu()
+    private var panel: MenuPanel?
     private let engine = TranscriptionEngine()
     private let settings = SettingsStore.shared
     private lazy var appModel = AppModel(settings: settings)
@@ -32,7 +35,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Catchwind")
 
-        let menu = NSMenu()
         for item in [statusLine, modelLine, radarLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
         for item in [stopItem, cancelItem] { item.target = self; item.isHidden = true; menu.addItem(item) }
         menu.addItem(.separator())
@@ -53,10 +55,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         menu.addItem(withTitle: "Quit Catchwind", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        panel = MenuPanel(model: appModel, button: statusItem.button)
 
         controller = DictationController(engine: engine, settings: settings)
+        appModel.levels = controller.levels
+        appModel.stopDictation = { [weak self] in self?.controller.finishDictation() }
+        appModel.cancelDictation = { [weak self] in self?.controller.cancelDictation() }
+        appModel.open = { [weak self] in self?.openWindow(at: $0) }
         controller.onStateChange = { [weak self] state in
+            // The panel takes the keyboard, and the text must go to the app behind it.
+            if state != .idle { self?.panel?.close() }
             self?.render(state)
             self?.updater?.dictationChanged(isDictating: state != .idle)
         }
@@ -87,6 +98,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         render(lastState)
     }
 
+    @objc private func statusItemClicked() {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            panel?.close()
+            statusItem.menu = menu
+            statusItem.button?.performClick(nil) // returns when the menu closes
+            statusItem.menu = nil
+        } else {
+            panel?.toggle()
+        }
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         renderLoginItem() // Settings or System Settings may have changed it
     }
@@ -99,6 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if case .recording = state { isRecording = true }
         stopItem.isHidden = !isRecording
         cancelItem.isHidden = !isRecording
+        appModel.dictation = switch state {
+        case .idle: .ready
+        case .recording: controller.isHandsFree ? .handsFree : .listening
+        case .transcribing, .inserting: .transcribing
+        }
         switch state {
         case .idle: statusLine.title = hotkeyRunning ? readyLine : "Needs Accessibility access"
         case .recording:
@@ -164,22 +192,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     // MARK: Settings window
 
-    @objc private func openSettings() {
+    @objc private func openSettings() { openWindow(at: .general) }
+
+    private func openWindow(at pane: SettingsPane) {
+        appModel.pane = pane
         binder?.refreshAll()
         SettingsWindowController.shared.show(model: appModel)
     }
 
     private static let settingsShownKey = "SettingsShownOnFirstLaunch"
 
-    /// Open Settings once, the first time the app runs, so the user sees the hotkey and permissions.
+    /// Open the window once, the first time the app runs, so the user sees the hotkey and what is missing.
     private func showSettingsOnFirstLaunch() {
         guard !UserDefaults.standard.bool(forKey: Self.settingsShownKey) else { return }
         UserDefaults.standard.set(true, forKey: Self.settingsShownKey)
-        openSettings()
+        openWindow(at: .today)
     }
 
     private func renderRadar() {
-        guard let radar, let menu = statusItem.menu else { return }
+        guard let radar else { return }
         radarLine.title = radar.statusLine
         if let old = alertItem { menu.removeItem(old) }
         alertItem = radar.alertItem()

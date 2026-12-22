@@ -117,7 +117,7 @@ enum SelfTest {
                     print("  candidate: \(c.transcripts[i])  [errors: \(c.perSample[i].errors)]")
                 }
             } else {
-                print("your voice: no recordings (Settings > Radar > Your Voice)")
+                print("your voice: no recordings (the Radar page > Your Voice)")
             }
             print("speed rule: \(r.verdict.speedOK ? "pass" : "fail")")
             print("verdict: \(r.verdict.passes ? "pass" : "fail")")

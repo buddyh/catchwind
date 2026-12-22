@@ -9,7 +9,9 @@ final class DictationController: NSObject {
     private let hotkey = HotkeyMonitor()
     private let recorder = AudioRecorder()
     private let inserter: TextInserter
-    private let pill = RecordingPill()
+    /// The microphone level, for every view that draws it.
+    let levels = VoiceLevels()
+    private lazy var pill = RecordingPill(levels: levels)
     private let settings: SettingsStore
     let vocabulary = VocabularyCache(file: ModelLocator.vocabularyFile)
     let engine: TranscriptionEngine
