@@ -178,6 +178,7 @@ class FasterAndSmallerTests(unittest.TestCase):
             ("half the size, too many mistakes", 6.16, engine(new=(GIB // 2, {})), []),
             ("a little smaller", 6.0, engine(new=(GIB * 8 // 10, {})), []),
             ("half the time", 6.0, engine(new=(GIB, quick), small=(GIB, slow)), ["faster"]),
+            ("half the time of an -hf copy", 6.0, engine(new=(GIB, quick), **{"small-hf": (GIB, slow)}), ["faster"]),
             ("half the time, much larger", 6.0, engine(new=(GIB * 2, quick), small=(GIB, slow)), []),
             ("half the time on another Mac", 6.0, engine(new=(GIB, quick), small=(GIB, {"Apple M1": 300.0})), []),
             ("saves too little time", 6.0, engine(new=(GIB, {"Apple M4": 10.0}), small=(GIB, {"Apple M4": 90.0})), []),
