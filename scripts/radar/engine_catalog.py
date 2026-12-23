@@ -138,6 +138,20 @@ def load(pinned: str, opener: Opener = open_url) -> dict:
     return {"pinned": pinned, "latest": latest, "models": models}
 
 
+def name_key(repository: str) -> str:
+    """The same for a model and its "-hf" copy, which its makers publish for another toolkit."""
+    return repository.casefold().removesuffix("-hf")
+
+
+def find_file(models: dict[str, dict], repository: str) -> tuple[str, dict] | None:
+    """The engine's file for a repository, and the repository it was made from. An exact name comes first."""
+    key = name_key(repository)
+    for name in (repository.casefold(), key, key + "-hf"):
+        if name in models:
+            return name, models[name]
+    return None
+
+
 def catalog_entry(leaderboard_id: str, model: dict, opener: Opener = open_url) -> dict:
     """A ready-to-review entry, pinned to the current revision and its hash."""
     _, body = opener("https://huggingface.co/api/models/" + urllib.parse.quote(model["repo"]) + "?blobs=true")

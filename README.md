@@ -365,7 +365,10 @@ For the report, the importer also downloads `catalog.db` from the transcribe.cpp
 releases: the one for the engine this app uses, and the latest if it is newer. It
 lists every model the engine runs, with file sizes and times on some Macs. When
 a promising model is in it, the report includes a ready-made entry for
-`data/runtime-catalog.json`, with the revision and hash from Hugging Face. Only
+`data/runtime-catalog.json`, with the revision and hash from Hugging Face. A
+trailing `-hf` in a name is ignored here, because makers publish such copies of
+their own models. When the names differ, the issue says so. A model and its copy
+are proposed once, and a copy of a catalog model is not proposed. Only
 models in this catalog can count as faster or smaller. If the download fails,
 the report uses accuracy alone.
 

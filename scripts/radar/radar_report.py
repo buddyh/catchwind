@@ -101,19 +101,20 @@ def promising_models(manifest: dict, catalog: dict, baseline: dict, engine: dict
     """Models worth adding. Without the engine's catalog only accuracy counts."""
     files = engine["models"] if engine else {}
     # Hugging Face ids ignore case, so a recased id is still the same model.
-    seen = {entry["leaderboardId"].casefold() for entry in catalog["models"]}
+    seen = {engine_catalog.name_key(entry["leaderboardId"]) for entry in catalog["models"]}
     found = []
     for model in manifest["models"]:
-        key = model["leaderboardId"].casefold()
+        key = engine_catalog.name_key(model["leaderboardId"])
         if (key in seen or model["kind"] != "open"
                 or (model["license"] or "").casefold() not in ALLOWED_LICENSES
                 or model["parameters"] is None or model["parameters"] > MAX_PROMISING_PARAMETERS):
             continue
         win = accuracy_win(model, baseline, manifest["datasets"], manifest["guardSets"])
-        file = files.get(key)
+        made_from, file = engine_catalog.find_file(files, model["leaderboardId"]) or (None, None)
         reason = "more accurate" if win else None
         if reason is None and file and about_as_accurate(model, baseline, manifest["guardSets"]):
-            times = shared_times(file, files.get(baseline["leaderboardId"].casefold()))
+            _, old_file = engine_catalog.find_file(files, baseline["leaderboardId"]) or (None, None)
+            times = shared_times(file, old_file)
             reason = cost_win(file["bytes"], baseline["runtime"]["bytes"], times)
         if reason is None:
             continue
@@ -124,7 +125,10 @@ def promising_models(manifest: dict, catalog: dict, baseline: dict, engine: dict
             "gain": round3(baseline["averageWER"] - model["averageWER"]),
             "setWins": sum(model["scores"][s] < baseline["scores"][s] for s in manifest["datasets"]),
             "setCount": len(manifest["datasets"]),
-            "engineFile": file and {k: file[k] for k in ("repo", "file", "bytes", "minEngine", "speeds")},
+            "engineFile": file and {
+                **{k: file[k] for k in ("repo", "file", "bytes", "minEngine", "speeds")},
+                "madeFrom": made_from if made_from != model["leaderboardId"].casefold() else None,
+            },
         })
     return found
 
@@ -136,7 +140,7 @@ def add_entries(promising: list[dict], engine: dict | None, opener=engine_catalo
         if not model["engineFile"]:
             continue
         try:
-            file = engine["models"][model["leaderboardId"].casefold()]
+            _, file = engine_catalog.find_file(engine["models"], model["leaderboardId"])
             model["entry"] = engine_catalog.catalog_entry(model["leaderboardId"], file, opener)
         except Exception as exc:  # the issue is still useful without it
             log.warning("no catalog entry for %s: %s", model["leaderboardId"], exc)

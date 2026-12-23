@@ -83,6 +83,11 @@ class IssueTests(unittest.TestCase):
         self.run_report([promising(), promising("new/other")])
         self.assertEqual(len(self.gh.issues), 2)
 
+    def test_a_model_and_its_hf_copy_share_one_issue(self):
+        keys = [ri.report_issues(report([promising(name)]))[0].key for name in ("new/model", "New/Model-hf", "new/model-pro")]
+        self.assertEqual(keys[0], keys[1])
+        self.assertNotEqual(keys[0], keys[2])
+
     def test_missing_model_has_one_open_issue(self):
         self.run_report([], [missing(), missing("other")])
         self.run_report([], [missing(), missing("other")])

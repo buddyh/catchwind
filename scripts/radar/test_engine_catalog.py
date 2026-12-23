@@ -126,6 +126,9 @@ class EngineCatalogTests(unittest.TestCase):
         text = radar_issues.how_to_add(model)
         self.assertEqual(json.loads(text.split("```json\n")[1].split("\n```")[0]), model["entry"])
         self.assertIn("`Apple M4` `140.0` ms", text)
+        self.assertNotIn("different name", text)
+        model["engineFile"]["madeFrom"] = "org/one"
+        self.assertIn("made from `org/one`", radar_issues.how_to_add(model))
         self.assertNotIn("```", radar_issues.how_to_add({"engineFile": None}))
 
 
