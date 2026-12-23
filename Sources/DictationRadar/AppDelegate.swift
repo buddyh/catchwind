@@ -93,6 +93,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         updater?.terminateReply() ?? .terminateNow
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        controller.engine.unload()
+    }
+
     /// Apply a change made in the Settings window to the running parts.
     private func settingsChanged() {
         controller.applySettings()

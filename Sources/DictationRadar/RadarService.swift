@@ -12,6 +12,8 @@ final class RadarService: NSObject {
     private let settings: SettingsStore
     private var pacer: AlertPacer
     private var manifest: RadarManifest?
+    /// The manifest with every file in the catalog, for scoring.
+    private var scored: RadarManifest?
     private(set) var lastChecked: Date?
     private(set) var lastRefreshOK = false
     /// True while a refresh is in flight.
@@ -39,12 +41,12 @@ final class RadarService: NSObject {
 
     /// Leaderboard average WER for a runtime model ID, when the manifest has it.
     func averageWER(forRuntimeID id: String) -> Double? {
-        manifest?.entry(runtimeID: id)?.averageWER
+        scored?.entry(runtimeID: id)?.averageWER
     }
 
     /// The manifest's name for a runtime model ID, for models the catalog doesn't list.
     func displayName(forRuntimeID id: String) -> String? {
-        manifest?.entry(runtimeID: id)?.runtime?.displayName
+        scored?.entry(runtimeID: id)?.runtime?.displayName
     }
 
     /// Called when the menu should be redrawn.
@@ -97,6 +99,7 @@ final class RadarService: NSObject {
         let bundled = Bundle.main.url(forResource: "radar-v1", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
             ?? (try? Data(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("radar/v1.json")))
         manifest = ManifestSource.choose(bundled: bundled, fetched: try? Data(contentsOf: Self.cacheURL))
+        scored = manifest?.addingVariants(from: models.catalog)
         evaluate()
     }
 
@@ -148,20 +151,20 @@ final class RadarService: NSObject {
         policy.language = settings.language // a model must have the language the user speaks
         guard !models.isBusy else {
             // Still honor turning alerts off or lowering the limit right away; the full evaluation follows.
-            if let shown, !settings.upgradeAlerts || shown.model.bytes > policy.maxBytes {
+            if let shown, !settings.upgradeAlerts || (shown.model.bytes > policy.maxBytes && shown.bytesSaved <= 0) {
                 self.shown = nil
                 onChange?()
             }
             return
         }
         activeModelUnscored = false
-        guard let manifest, let active = models.activeModel else {
+        guard let scored, let active = models.activeModel else {
             shown = nil
             overSizeLimit = []
             onChange?()
             return
         }
-        guard RadarScorer.canCompare(manifest: manifest, activeRuntimeID: active.id) else {
+        guard RadarScorer.canCompare(manifest: scored, activeRuntimeID: active.id) else {
             // Leave the pacer alone, so holds, snoozes and the alert return with the scores.
             activeModelUnscored = true
             shown = nil
@@ -170,7 +173,8 @@ final class RadarService: NSObject {
             onChange?()
             return
         }
-        let result = RadarScorer.evaluate(manifest: manifest, activeRuntimeID: active.id, policy: policy)
+        let result = RadarScorer.evaluate(manifest: scored, activeRuntimeID: active.id,
+                                          speeds: models.catalog.macSpeeds ?? .init(), policy: policy)
         // Only suggest files this build's catalog knows exactly; others wait for an app update.
         let inCatalog = { (c: RadarCandidate) in self.models.catalog.model(id: c.model.id) == c.model }
         let runnable = result.upgrades.filter(inCatalog)
@@ -183,7 +187,7 @@ final class RadarService: NSObject {
         let before = pacer.state
         let next = pacer.candidateToShow(from: runnable, heldBack: tooLarge, now: Date(), demo: Self.demo)
         if let next, pacer.state.shownKey != AlertPacer.key(next) {
-            NSLog("DictationRadar radar: suggesting %@ (%.2f points better)", next.model.id, next.gain)
+            NSLog("DictationRadar radar: suggesting %@ (%@, WER gain %.2f)", next.model.id, next.kindOfModel, next.gain)
         }
         // With alerts off, keep tracking candidates but put nothing on screen,
         // so no cooldown is spent on an alert the user never saw.
@@ -210,12 +214,11 @@ final class RadarService: NSObject {
     func alertItem() -> NSMenuItem? {
         guard let c = shown, let active = models.activeModel else { return nil }
         let size = ByteCountFormatter.string(fromByteCount: c.model.bytes, countStyle: .file)
-        let item = NSMenuItem(title: "Better model available: \(c.model.displayName)", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: "\(c.kindOfModel) model available: \(c.model.displayName)", action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "arrow.up.circle", accessibilityDescription: nil)
         let sub = NSMenu()
         sub.autoenablesItems = false
-        let detail = String(format: "%.2f points lower average WER than %@ (%d of %d test sets better). %@ download.",
-                            c.gain, active.displayName, c.setWins, c.setCount, size)
+        let detail = "\(c.comparison(with: active.displayName)) \(size) download."
         let info = NSMenuItem(title: detail, action: nil, keyEquivalent: "")
         info.isEnabled = false
         sub.addItem(info)

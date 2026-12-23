@@ -66,6 +66,7 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/radar -p test_radar_report.py
           python3 -m unittest discover -s scripts/radar -p test_radar_issues.py
+          python3 -m unittest discover -s scripts/radar -p test_engine_catalog.py
           python3 scripts/radar/radar_issues.py report "${RUNNER_TEMP}/radar-report.json"
 
   # A separate job with no checkout, so it works however early refresh failed.

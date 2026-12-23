@@ -55,7 +55,7 @@ extension AppModelBinder {
                 released: entry.released.flatMap(releaseDate(from:)),
                 license: entry.license,
                 parameters: entry.parameters,
-                downloadBytes: entry.runtime?.bytes,
+                downloadBytes: file(for: entry, active: active, catalog: catalog)?.bytes,
                 publishedBytes: entry.runtime == nil ? entry.weightsBytes : nil,
                 link: leaderboardLink(for: entry.leaderboardId),
                 availability: availability(of: entry, active: active, catalog: catalog)
@@ -70,10 +70,18 @@ extension AppModelBinder {
         return n == 0 ? base : "\(base)#\(n + 1)"
     }
 
+    /// The file to show for a row: the active one when it is a version of this model.
+    private static func file(for entry: RadarManifest.Entry, active: CatalogModel?,
+                             catalog: RuntimeCatalog) -> CatalogModel? {
+        guard entry.runtime != nil else { return nil }
+        if let active, active.leaderboardId == entry.leaderboardId, catalog.model(id: active.id) == active { return active }
+        return entry.runtime
+    }
+
     private static func availability(of entry: RadarManifest.Entry, active: CatalogModel?,
                                      catalog: RuntimeCatalog) -> AppModel.LeaderboardRow.Availability {
         // In use only for the exact file that is active, not another revision.
-        if let active, entry.runtime == active { return .inUse }
+        if let active, file(for: entry, active: active, catalog: catalog) == active { return .inUse }
         if let runtime = entry.runtime {
             // Only a file this build knows exactly can run; anything else waits for an update.
             return catalog.model(id: runtime.id) == runtime ? .runsHere(modelID: runtime.id) : .needsAppUpdate

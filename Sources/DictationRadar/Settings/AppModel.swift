@@ -34,10 +34,16 @@ final class AppModel {
     struct Suggestion: Equatable {
         let modelID: String
         let displayName: String
-        let gain: Double       // WER points better than the active model
-        let setWins: Int
-        let setCount: Int
+        let kind: String       // "More accurate", "Faster" or "Smaller"
+        let figures: [Figure]  // what it does better, most important first
+        let summary: String    // one line on how it compares with the active model
         let sizeText: String
+    }
+
+    struct Figure: Equatable, Hashable {
+        let value: String
+        let unit: String?
+        let caption: String
     }
 
     struct DismissedSuggestion: Identifiable, Equatable {
@@ -123,7 +129,7 @@ final class AppModel {
             }
         }
         if let waitingUpdate { result.append(.update(waitingUpdate)) }
-        if let suggestion { result.append(.betterModel(suggestion.displayName)) }
+        if let suggestion { result.append(.betterModel("\(suggestion.displayName): \(suggestion.summary)")) }
         return result
     }
 

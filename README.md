@@ -285,12 +285,13 @@ one GGUF file by Hugging Face revision and SHA-256. A download is checked for
 size and SHA-256 first. A file that does not match is not installed, so a bad
 or partial download cannot become the active model.
 
-All four files are Q8_0 conversions made by handy-computer for transcribe.cpp.
+All files are Q8_0 conversions, except the 4-bit one (Q4_K_M), made by handy-computer for transcribe.cpp.
 
 | Model | Publisher | License | Languages in catalog | Download |
 | --- | --- | --- | --- | --- |
 | Cohere Transcribe 2 Nano | Cohere Labs | Apache-2.0 | 14 | 528 MB |
 | Cohere Transcribe 2 | Cohere Labs | Apache-2.0 | 14 | 2.35 GB |
+| Cohere Transcribe 2 (4-bit) | Cohere Labs | Apache-2.0 | 14 | 1.4 GB |
 | Parakeet TDT 0.6B v3 | NVIDIA | CC-BY-4.0 | en | 740 MB |
 | Parakeet Ultra | Moondream | CC-BY-4.0 | en | 740 MB |
 
@@ -356,9 +357,17 @@ With `--report <path>` the importer also writes a JSON report, even when the
 manifest is unchanged. It lists catalog models that did not match, and promising
 models that are not in the catalog. A model is promising when it has open
 weights, an allowed license (Apache-2.0, MIT or CC-BY-4.0), a known size of at
-most 3 billion parameters, and passes the accuracy rules below against the most
-accurate catalog model of at most 1 GiB. If a catalog model of at most 1 GiB is
+most 3 billion parameters, and is more accurate, faster or smaller by the rules
+below than the most accurate catalog model of at most 1 GiB. If a catalog model of at most 1 GiB is
 missing, that baseline is unknown, so no promising models are listed.
+
+For the report, the importer also downloads `catalog.db` from the transcribe.cpp
+releases: the one for the engine this app uses, and the latest if it is newer. It
+lists every model the engine runs, with file sizes and times on some Macs. When
+a promising model is in it, the report includes a ready-made entry for
+`data/runtime-catalog.json`, with the revision and hash from Hugging Face. Only
+models in this catalog can count as faster or smaller. If the download fails,
+the report uses accuracy alone.
 
 ### Issues from the daily job
 
@@ -368,7 +377,9 @@ The workflow opens GitHub issues with `scripts/radar/radar_issues.py`:
 - When a catalog model stops matching the leaderboard. At most one issue per
   model is open at a time.
 - For each promising model in the report, once. If you close the issue, it is
-  not opened again.
+  not opened again. The issue holds the ready-made entry when there is one. A
+  person reviews and adds it. Nothing is added by the job.
+- When a newer transcribe.cpp is released, once per version.
 
 The script recognizes its own issues by a hidden marker line in the body, so keep
 that line when you edit one. Issues are opened after the manifest is committed,
@@ -404,28 +415,49 @@ entry exactly. If not, it is not suggested until the app is updated.
 ### How the scorer decides an upgrade
 
 `RadarScorer` compares the active model with every other entry in one manifest.
-A candidate counts as an upgrade only if all of these hold:
+A model is suggested for one of three reasons, checked in this order:
+
+- **More accurate:** average WER is at least 0.50 points lower, and at least 8
+  percent lower than the active model's average, and it is better on at least 6
+  of the 9 sets.
+- **Faster:** average WER is at most 0.15 points higher, and on a Mac that ran
+  both models it takes at most 67 percent of the time and saves at least 100 ms
+  on an 11 second clip. The file is at most 1.25 times the size.
+- **Smaller:** average WER is at most 0.15 points higher, the file is at most 67
+  percent of the size and at least 200 MB smaller, and it takes at most 1.25
+  times as long where a Mac ran both.
+
+All of these must hold too:
 
 - It has a score on all nine sets, and so does the active model.
-- Average WER is at least 0.50 points lower, and at least 8 percent lower than
-  the active model's average.
-- It is better on at least 6 of the 9 sets.
 - On the two guard sets (URGENT24 and Voice Arena Monsoon, the noisy and accented
   ones), it is not worse than the active model by more than 0.50 points.
 - It has a runnable file in the catalog.
 - That file supports your language in Settings (English at first), is within the size limit, uses an allowed license
   (Apache-2.0, MIT or CC-BY-4.0), and needs no newer engine than 0.6.0.
 
-If several candidates pass, the app keeps only those that no other candidate
-beats on both average WER and download size, best WER first.
+If several candidates pass, the app keeps the Pareto frontier: those that no
+other candidate beats on average WER, size and speed on a Mac together, best WER
+first. Times within 10 percent count as the same.
+
+The Mac times are in `macSpeeds` in `data/runtime-catalog.json`. Times are
+compared only when one machine ran both models. If none did, speed is left out.
+`scripts/measure-models.sh` measures models on your Mac. The leaderboard's own
+speed is never used here, because it comes from a datacenter GPU.
+
+A model can have several files, such as an 8-bit and a 4-bit version. The
+leaderboard scores the original model, so all its files share that score. The
+engine's makers measured the 4-bit Cohere Transcribe 2 at 1.38 percent WER on
+LibriSpeech test-clean, against 1.37 percent for the 8-bit file.
 
 The size limit is 1 GB unless you change "Largest download to suggest" on
 the Radar page to 2 GB, 3 GB or no limit (1 GB here is 1 GiB, 1,073,741,824
 bytes). A change applies at once. A model that a higher limit lets in still
 follows the 48-hour hold and the 14-day cooldown (see Alert rules). Time spent
 over the limit counts toward the hold, and lowering the limit does not discard
-an alert or a snooze: they return when you raise it again. With the 1 GB and 2 GB limits,
-Cohere Transcribe 2 (2.35 GB) is not suggested. When size is the only thing that
+an alert or a snooze: they return when you raise it again. With the 1 GB limit,
+neither Cohere Transcribe 2 file (1.4 GB and 2.35 GB) is suggested. The limit does not hold back a
+file smaller than the one you use now. When size is the only thing that
 rules out a better model, the Radar page says so. You can always pick any model
 under Models.
 

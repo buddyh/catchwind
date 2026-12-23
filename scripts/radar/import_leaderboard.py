@@ -30,6 +30,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import engine_catalog
 from radar_report import build_report
 
 CONFIG_URL = "https://hf-audio-open-asr-leaderboard.hf.space/config"
@@ -200,6 +201,8 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
     models = []
     seen = set()
     for entry in catalog["models"]:
+        if entry["leaderboardId"] in seen:
+            continue  # another file of the same model; the app adds it from its own catalog
         matches = by_id.get(entry["leaderboardId"], [])
         if len(matches) != 1:
             # One renamed or duplicated row must not stop the refresh. Its rows
@@ -414,7 +417,8 @@ def publish(out: Path, manifest: dict, previous: dict | None, now: dt.datetime) 
              out, len(manifest["models"]), manifest["source"]["leaderboardVersion"])
 
 
-def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata) -> int:
+def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_metadata,
+         engine_loader=engine_catalog.load) -> int:
     root = Path(__file__).resolve().parents[2]
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -447,8 +451,14 @@ def main(argv: list[str] | None = None, *, fetcher: MetadataFetcher = fetch_meta
     publish(args.out, manifest, previous, now)
     # Last, so a report problem can never hold back the manifest.
     if args.report:
+        engine = None
+        if not args.no_metadata:
+            try:
+                engine = engine_loader(catalog["engineVersion"])
+            except Exception as exc:  # the report still works on accuracy alone
+                log.warning("engine catalog unavailable: %s", exc)
         try:
-            write_atomic(args.report, build_report(manifest, catalog, now.strftime(TIME_FORMAT)))
+            write_atomic(args.report, build_report(manifest, catalog, now.strftime(TIME_FORMAT), engine))
         except (KeyError, TypeError, ValueError, OSError) as exc:
             log.error("could not write the report %s: %s", args.report, exc)
             return 1

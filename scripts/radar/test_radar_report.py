@@ -62,6 +62,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(value("minRelativeGain"), rep.MIN_RELATIVE_GAIN)
         self.assertEqual(value("minSetWins"), rep.MIN_SET_WINS)
         self.assertEqual(value("maxGuardRegression"), rep.MAX_GUARD_REGRESSION)
+        self.assertEqual(value("maxAccuracyLoss"), rep.MAX_ACCURACY_LOSS)
+        self.assertEqual(value("maxTimeRatio"), rep.MAX_TIME_RATIO)
+        self.assertEqual(value("minTimeSavedMs"), rep.MIN_TIME_SAVED_MS)
+        self.assertEqual(value("maxGrowthRatio"), rep.MAX_GROWTH_RATIO)
+        self.assertEqual(value("maxSizeRatio"), rep.MAX_SIZE_RATIO)
+        self.assertEqual(value("minBytesSaved"), rep.MIN_BYTES_SAVED)
+        self.assertEqual(value("maxSlowdownRatio"), rep.MAX_SLOWDOWN_RATIO)
         licenses = re.search(r"allowedLicenses: Set<String> = \[(.*?)\]", swift).group(1)
         self.assertEqual({x.lower() for x in re.findall(r'"([^"]+)"', licenses)}, rep.ALLOWED_LICENSES)
 
@@ -70,7 +77,9 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result["baseline"], {"id": "small", "displayName": "Small", "averageWER": 6.0})
         self.assertEqual(result["promisingModels"], [{
             "leaderboardId": "new/model", "name": "new/model", "averageWER": 5.0, "license": "apache-2.0",
-            "parameters": 600_000_000, "gain": 1.0, "setWins": 9, "setCount": 9}])
+            "parameters": 600_000_000, "reason": "more accurate", "gain": 1.0, "setWins": 9, "setCount": 9,
+            "engineFile": None, "entry": None}])
+        self.assertIsNone(result["engineUpdate"])
         self.assertEqual(result["missingCatalogModels"], [])
 
     def test_no_baseline_means_no_promising_models(self):
@@ -143,6 +152,49 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result["promisingModels"], [])
 
 
+def offline(version):
+    raise OSError("no network in tests")
+
+
+def engine(**files):
+    """An engine catalog with a file for each repository, org/<name>."""
+    base = {"id": "m", "displayName": "M", "license": "mit", "languages": ["en"], "quant": "Q8_0",
+            "repo": "handy-computer/m-gguf", "file": "m-Q8_0.gguf", "minEngine": "0.6.0"}
+    return {"pinned": "0.6.0", "latest": "0.6.0",
+            "models": {f"org/{name}": {**base, "bytes": size, "speeds": speeds}
+                       for name, (size, speeds) in files.items()}}
+
+
+class FasterAndSmallerTests(unittest.TestCase):
+    def reasons(self, wer, files, **changes):
+        manifest = {"source": {"leaderboardVersion": "1"}, "datasets": SETS, "guardSets": ["guard1", "guard2"],
+                    "models": [model("org/new", wer, **changes), *BOARD]}
+        return [m["reason"] for m in rep.promising_models(manifest, CATALOG, rep.baseline_model(manifest, CATALOG), files)]
+
+    def test_rules(self):
+        slow, quick = {"Apple M4": 300.0}, {"Apple M4": 150.0}
+        for name, wer, files, expected in [
+            ("half the size", 6.1, engine(new=(GIB // 2, {})), ["smaller"]),
+            ("half the size, too many mistakes", 6.16, engine(new=(GIB // 2, {})), []),
+            ("a little smaller", 6.0, engine(new=(GIB * 8 // 10, {})), []),
+            ("half the time", 6.0, engine(new=(GIB, quick), small=(GIB, slow)), ["faster"]),
+            ("half the time, much larger", 6.0, engine(new=(GIB * 2, quick), small=(GIB, slow)), []),
+            ("half the time on another Mac", 6.0, engine(new=(GIB, quick), small=(GIB, {"Apple M1": 300.0})), []),
+            ("saves too little time", 6.0, engine(new=(GIB, {"Apple M4": 10.0}), small=(GIB, {"Apple M4": 90.0})), []),
+            ("small but slow", 6.0, engine(new=(GIB // 2, slow), small=(GIB, quick)), []),
+            ("no file", 6.0, engine(), []),
+            ("no engine catalog", 6.0, None, []),
+            ("accuracy comes first", 5.0, engine(new=(GIB // 2, {})), ["more accurate"]),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(self.reasons(wer, files), expected)
+
+    def test_a_second_file_of_one_model_is_not_missing(self):
+        both = {"models": [*CATALOG["models"], {**runtime("small-q4", 5), "leaderboardId": "org/small"}]}
+        self.assertEqual(report(catalog=both)["missingCatalogModels"], [])
+        self.assertEqual(report(catalog=both)["baseline"]["id"], "small")
+
+
 class ImporterReportTests(unittest.TestCase):
     def test_report_is_written_even_when_the_manifest_is_unchanged(self):
         with tempfile.TemporaryDirectory() as d:
@@ -150,13 +202,13 @@ class ImporterReportTests(unittest.TestCase):
             args = ["--catalog", str(CATALOG_FILE), "--config-file", str(HERE / "fixtures/space-config.json"), "--out", str(out),
                     "--report", str(report)]
             fetch = Mock(return_value={"cardData": {"license": "MIT"}, "safetensors": {"total": 10**9}})
-            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            self.assertEqual(imp.main(args, fetcher=fetch, engine_loader=offline), 0)
             published, first = out.read_bytes(), json.loads(report.read_text())
             self.assertEqual(first["baseline"]["id"], "cohere-transcribe-2.0-nano")
             self.assertEqual(first["missingCatalogModels"], [])
             self.assertTrue(first["promisingModels"])
             report.unlink()
-            self.assertEqual(imp.main(args, fetcher=fetch), 0)
+            self.assertEqual(imp.main(args, fetcher=fetch, engine_loader=offline), 0)
             self.assertEqual(out.read_bytes(), published)
             self.assertEqual(json.loads(report.read_text())["promisingModels"], first["promisingModels"])
 

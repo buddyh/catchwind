@@ -6,7 +6,10 @@ not in the catalog but look good enough to add. Standard library only.
 
 from __future__ import annotations
 
+import logging
 import math
+
+import engine_catalog
 
 # These mirror RadarPolicy in Sources/DictationCore/RadarScorer.swift.
 # A test compares them with the Swift file.
@@ -16,9 +19,18 @@ MIN_ABSOLUTE_GAIN = 0.50
 MIN_RELATIVE_GAIN = 0.08
 MIN_SET_WINS = 6
 MAX_GUARD_REGRESSION = 0.50
+MAX_ACCURACY_LOSS = 0.15
+MAX_TIME_RATIO = 0.67
+MIN_TIME_SAVED_MS = 100.0
+MAX_GROWTH_RATIO = 1.25
+MAX_SIZE_RATIO = 0.67
+MIN_BYTES_SAVED = 200_000_000
+MAX_SLOWDOWN_RATIO = 1.25
 
 # Only for the report: bigger models are unlikely to run well on a laptop.
 MAX_PROMISING_PARAMETERS = 3_000_000_000
+
+log = logging.getLogger("radar")
 
 
 def round3(value: float) -> float:
@@ -39,14 +51,37 @@ def accuracy_win(new: dict, old: dict, datasets: list[str], guard_sets: list[str
     return gain, wins
 
 
+def about_as_accurate(new: dict, old: dict, guard_sets: list[str]) -> bool:
+    return (round3(new["averageWER"] - old["averageWER"]) <= MAX_ACCURACY_LOSS
+            and all(round3(new["scores"][s] - old["scores"][s]) <= MAX_GUARD_REGRESSION for s in guard_sets))
+
+
+def shared_times(new: dict, old: dict | None) -> tuple[float, float] | None:
+    """Times of two engine files on one Mac that ran both."""
+    for machine in sorted(new["speeds"]):
+        if old and machine in old["speeds"]:
+            return new["speeds"][machine], old["speeds"][machine]
+    return None
+
+
+def cost_win(new_bytes: int, old_bytes: int, times: tuple[float, float] | None) -> str | None:
+    """The faster and smaller rules in RadarScorer.swift."""
+    if (times and times[0] <= MAX_TIME_RATIO * times[1] and times[1] - times[0] >= MIN_TIME_SAVED_MS
+            and new_bytes <= MAX_GROWTH_RATIO * old_bytes):
+        return "faster"
+    if new_bytes > MAX_SIZE_RATIO * old_bytes or old_bytes - new_bytes < MIN_BYTES_SAVED:
+        return None
+    return None if times and times[0] > MAX_SLOWDOWN_RATIO * times[1] else "smaller"
+
+
 def missing_models(manifest: dict, catalog: dict) -> list[dict]:
-    runnable = {m["runtime"]["id"] for m in manifest["models"] if m["runtime"]}
+    runnable = {m["leaderboardId"] for m in manifest["models"] if m["runtime"]}
     return [{
         "id": entry["id"],
         "displayName": entry["displayName"],
         "leaderboardId": entry["leaderboardId"],
         "matchingRows": sum(m["leaderboardId"] == entry["leaderboardId"] for m in manifest["models"]),
-    } for entry in catalog["models"] if entry["id"] not in runnable]
+    } for entry in catalog["models"] if entry["leaderboardId"] not in runnable]
 
 
 def baseline_model(manifest: dict, catalog: dict) -> dict | None:
@@ -62,7 +97,9 @@ def baseline_model(manifest: dict, catalog: dict) -> dict | None:
     return min(small, key=lambda m: m["averageWER"], default=None)
 
 
-def promising_models(manifest: dict, catalog: dict, baseline: dict) -> list[dict]:
+def promising_models(manifest: dict, catalog: dict, baseline: dict, engine: dict | None = None) -> list[dict]:
+    """Models worth adding. Without the engine's catalog only accuracy counts."""
+    files = engine["models"] if engine else {}
     # Hugging Face ids ignore case, so a recased id is still the same model.
     seen = {entry["leaderboardId"].casefold() for entry in catalog["models"]}
     found = []
@@ -73,20 +110,43 @@ def promising_models(manifest: dict, catalog: dict, baseline: dict) -> list[dict
                 or model["parameters"] is None or model["parameters"] > MAX_PROMISING_PARAMETERS):
             continue
         win = accuracy_win(model, baseline, manifest["datasets"], manifest["guardSets"])
-        if win is None:
+        file = files.get(key)
+        reason = "more accurate" if win else None
+        if reason is None and file and about_as_accurate(model, baseline, manifest["guardSets"]):
+            times = shared_times(file, files.get(baseline["leaderboardId"].casefold()))
+            reason = cost_win(file["bytes"], baseline["runtime"]["bytes"], times)
+        if reason is None:
             continue
         seen.add(key)  # several rows can share one repository
         found.append({
             **{k: model[k] for k in ("leaderboardId", "name", "averageWER", "license", "parameters")},
-            "gain": win[0],
-            "setWins": win[1],
+            "reason": reason,
+            "gain": round3(baseline["averageWER"] - model["averageWER"]),
+            "setWins": sum(model["scores"][s] < baseline["scores"][s] for s in manifest["datasets"]),
             "setCount": len(manifest["datasets"]),
+            "engineFile": file and {k: file[k] for k in ("repo", "file", "bytes", "minEngine", "speeds")},
         })
     return found
 
 
-def build_report(manifest: dict, catalog: dict, checked_at: str) -> dict:
+def add_entries(promising: list[dict], engine: dict | None, opener=engine_catalog.open_url) -> None:
+    """Attach a ready-to-review catalog entry where the engine has a file."""
+    for model in promising:
+        model["entry"] = None
+        if not model["engineFile"]:
+            continue
+        try:
+            file = engine["models"][model["leaderboardId"].casefold()]
+            model["entry"] = engine_catalog.catalog_entry(model["leaderboardId"], file, opener)
+        except Exception as exc:  # the issue is still useful without it
+            log.warning("no catalog entry for %s: %s", model["leaderboardId"], exc)
+
+
+def build_report(manifest: dict, catalog: dict, checked_at: str, engine: dict | None = None,
+                 opener=engine_catalog.open_url) -> dict:
     baseline = baseline_model(manifest, catalog)
+    promising = promising_models(manifest, catalog, baseline, engine) if baseline else []
+    add_entries(promising, engine, opener)
     return {
         "checkedAt": checked_at,
         "leaderboardVersion": manifest["source"]["leaderboardVersion"],
@@ -96,5 +156,7 @@ def build_report(manifest: dict, catalog: dict, checked_at: str) -> dict:
             "averageWER": baseline["averageWER"],
         },
         "missingCatalogModels": missing_models(manifest, catalog),
-        "promisingModels": promising_models(manifest, catalog, baseline) if baseline else [],
+        "promisingModels": promising,
+        "engineUpdate": {"current": engine["pinned"], "latest": engine["latest"]}
+        if engine and engine["latest"] != engine["pinned"] else None,
     }

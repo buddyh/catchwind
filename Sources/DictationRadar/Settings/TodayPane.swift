@@ -211,7 +211,7 @@ struct NoticeRow: View {
         case .catalogMissing: "This copy of the app is damaged. Install it again."
         case .update: "Install it when it suits you."
         case .modelNotLoaded: "Try it again, or choose another one."
-        case let .betterModel(name): "\(name) scores better on the leaderboard than the one you use."
+        case let .betterModel(summary): summary
         }
     }
 
