@@ -105,7 +105,8 @@ def report_issues(report: dict) -> list[Issue]:
     baseline = report["baseline"]
     for model in report["promisingModels"]:
         issues.append(Issue(
-            key=f"promising:{model['leaderboardId'].casefold()}",
+            # Without "-hf", like name_key in engine_catalog.py: a model and its copy get one issue.
+            key=f"promising:{model['leaderboardId'].casefold().removesuffix('-hf')}",
             title=f"Radar: consider adding {title_text(model['leaderboardId'])}",
             text=f"A model that is not in the catalog looks worth adding, because it is {code(model['reason'])}.\n\n"
                  f"- Model: {code(model['leaderboardId'])}\n"
