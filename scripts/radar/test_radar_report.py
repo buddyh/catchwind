@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import import_leaderboard as imp  # noqa: E402
@@ -188,6 +188,36 @@ class FasterAndSmallerTests(unittest.TestCase):
         ]:
             with self.subTest(name):
                 self.assertEqual(self.reasons(wer, files), expected)
+
+    def test_an_hf_copy_uses_the_file_of_the_original(self):
+        half = GIB // 2, {}
+        for name, row, files, made_from in [
+            ("same name", "Org/New", engine(new=half), None),
+            ("copy on the leaderboard", "Org/New-hf", engine(new=half), "org/new"),
+            ("copy in the engine", "org/new", engine(**{"new-hf": half}), "org/new-hf"),
+            ("exact name first", "org/new-HF", engine(**{"new": (GIB, {}), "new-hf": half}), None),
+        ]:
+            with self.subTest(name):
+                manifest = {"datasets": SETS, "guardSets": ["guard1", "guard2"], "models": [model(row, 6.0), *BOARD]}
+                found = rep.promising_models(manifest, CATALOG, BOARD[1], files)
+                self.assertEqual([(m["leaderboardId"], m["reason"]) for m in found], [(row, "smaller")])
+                self.assertEqual(found[0]["engineFile"]["madeFrom"], made_from)
+                self.assertEqual(found[0]["engineFile"]["bytes"], GIB // 2)
+
+    def test_similar_names_are_not_the_same_model(self):
+        for row in ("other/new", "org/new-hf-v2", "org/newhf", "org/new-pro", "org/new-hf-hf"):
+            with self.subTest(row):
+                self.assertEqual(self.reasons(6.0, engine(new=(GIB // 2, {})), leaderboardId=row), [])
+
+    def test_an_hf_copy_gets_an_entry(self):
+        found = [{"leaderboardId": "Org/New-hf", "engineFile": {"madeFrom": "org/new"}}]
+        with patch.object(rep.engine_catalog, "catalog_entry", lambda repo, file, opener: (repo, file["bytes"])):
+            rep.add_entries(found, engine(new=(5, {})))
+        self.assertEqual(found[0]["entry"], ("Org/New-hf", 5))
+
+    def test_a_copy_of_a_listed_model_is_not_listed_again(self):
+        self.assertEqual(promising(model("org/small-hf", 4.5)), [])
+        self.assertEqual(promising(model("new/model-hf", 4.5), model("new/model", 4.6)), ["new/model-hf"])
 
     def test_a_second_file_of_one_model_is_not_missing(self):
         both = {"models": [*CATALOG["models"], {**runtime("small-q4", 5), "leaderboardId": "org/small"}]}

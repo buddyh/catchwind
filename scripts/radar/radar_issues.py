@@ -75,6 +75,9 @@ def how_to_add(model: dict) -> str:
                 "and a reviewed entry in `data/runtime-catalog.json`.")
     lines = [f"The engine's makers publish a file for it: {code(file['file'])}, {code(file['bytes'])} bytes. "
              f"It needs engine {code(file['minEngine'])} or later."]
+    if file.get("madeFrom"):
+        lines.append(f"The file was made from {code(file['madeFrom'])}, which has a slightly different name. "
+                     "Check that it is the same model.")
     if file["speeds"]:
         lines.append("Their times for an 11 second clip: "
                      + ", ".join(f"{code(name)} {code(ms)} ms" for name, ms in sorted(file["speeds"].items())) + ".")
