@@ -24,6 +24,13 @@ if args.count > 1, args[1] == "--render-settings" {
     exit(SettingsSnapshot.run(arguments: Array(args.dropFirst(2))))
 }
 
+// A mistyped command must not start a second copy of the app.
+// macOS itself can pass settings such as `-NSName value` or `-psn_0_1`.
+if args.count > 1, args[1].range(of: "^-([A-Z]|psn_)", options: .regularExpression) == nil {
+    FileHandle.standardError.write(Data("unknown command \(args[1])\n".utf8))
+    exit(2)
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
