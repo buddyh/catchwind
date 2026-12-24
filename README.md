@@ -130,7 +130,7 @@ misheard forms with your spelling. It matches whole words in any case, treats a
 space and a hyphen as the same, and tries the longest form first.
 
 The list is a plain text file,
-`~/Library/Application Support/Dictation Radar/vocabulary.txt`:
+`~/Library/Application Support/Catchwind/vocabulary.txt`:
 
 ```
 # Names
@@ -233,6 +233,11 @@ updates. It lacks the public key that updates are verified with. Only
 The app does not ask for Input Monitoring in code or in its Info.plist. It runs
 as a menu bar app without a Dock icon (`LSUIElement`).
 
+If you used a version with the bundle ID `com.buddyh.dictation-radar`, quit it before you
+open a newer one. macOS sees the new bundle ID as another app, so allow Microphone and
+Accessibility again, and turn Launch at Login back on if you used it. You can
+remove the old entries in System Settings.
+
 ## Privacy
 
 Audio and transcripts stay on your Mac. The app has no upload code, no
@@ -269,14 +274,18 @@ As with any HTTPS request, the servers can see your IP address.
 Building from source also fetches the engine (`scripts/fetch-engine.sh`) and
 Sparkle (Swift Package Manager) from GitHub. That happens in the build, not in the running app.
 
-Files the app keeps, under `~/Library/Application Support/Dictation Radar/`:
+Files the app keeps, under `~/Library/Application Support/Catchwind/`:
 downloaded models and the model selection (`Models/`), the cached radar
 manifest, its ETag and the alert state (`Radar/`), your voice samples and
 the sentences they read (`Voice/`, only after you record one), your vocabulary
 (`vocabulary.txt` and an empty lock file, once you add a word), a link to the app
 (`catchwind`, so an agent can find the `vocab` command), and the transcript history
-(`history.json`, only while Keep history is on). The folder keeps the old name for
-now so existing installs keep their models.
+(`history.json`, only while Keep history is on).
+
+Versions with the bundle ID `com.buddyh.dictation-radar` kept these files in
+`Dictation Radar`. The first launch of a newer version renames that folder to `Catchwind` and
+copies the old settings. If both folders exist, the app uses `Catchwind` and leaves
+the other alone.
 
 ## Models
 

@@ -51,6 +51,7 @@ final class AppModelBinder {
                 MainActor.assumeIsolated { self?.updateMicrophones() }
             })
         }
+        model.cameFromLegacyApp = LegacyMigration.cameFromLegacyApp(.standard)
         refreshAll()
     }
 

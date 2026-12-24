@@ -21,7 +21,12 @@ struct PermissionsPane: View {
                     ask: nil,
                     openSettings: model.openAccessibilitySettings)
             } footer: {
-                FormFooter("After you change a permission in System Settings, come back here. This page updates when you return.")
+                VStack(alignment: .leading, spacing: 8) {
+                    if model.cameFromLegacyApp, model.microphone != .granted || model.accessibility != .granted {
+                        FormFooter("This version has a new app ID, so macOS needs both permissions again. Turn Launch at Login back on if you used it. You can remove the old Catchwind or Dictation Radar entries in System Settings.")
+                    }
+                    FormFooter("After you change a permission in System Settings, come back here. This page updates when you return.")
+                }
             }
         }
         .settingsForm()
