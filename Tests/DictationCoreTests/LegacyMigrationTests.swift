@@ -216,4 +216,12 @@ import Testing
             #expect(defaults.persistentDomain(forName: domain)?.keys.sorted() == [LegacyMigration.doneKey])
         }
     }
+
+    /// The move only runs in an app with this ID, so the two must not drift apart.
+    @Test func infoPlistHasTheNewBundleID() throws {
+        let plist = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Resources/Info.plist")
+        let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as? [String: Any]
+        #expect(info?["CFBundleIdentifier"] as? String == LegacyMigration.bundleID)
+    }
 }

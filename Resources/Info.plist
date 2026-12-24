@@ -5,7 +5,7 @@
     <key>CFBundleDisplayName</key><string>Catchwind</string>
     <key>CFBundleName</key><string>Catchwind</string>
     <key>CFBundleExecutable</key><string>DictationRadar</string>
-    <key>CFBundleIdentifier</key><string>com.buddyh.dictation-radar</string>
+    <key>CFBundleIdentifier</key><string>com.buddyh.catchwind</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
