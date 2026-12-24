@@ -7,11 +7,11 @@ typealias DictationCoreState = DictationStateMachine.State
 enum ModelLocator {
     static let defaultModelID = "cohere-transcribe-2.0-nano"
 
-    static var supportDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            // The folder keeps its old name until a migration moves it (see the rename plan).
-            .appendingPathComponent("Dictation Radar", isDirectory: true)
+    static var supportFolder: SupportFolder {
+        SupportFolder(parent: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
     }
+
+    static var supportDirectory: URL { supportFolder.inUse }
 
     static var modelsDirectory: URL { supportDirectory.appendingPathComponent("Models", isDirectory: true) }
 
