@@ -193,6 +193,8 @@ final class AppModel {
 
     var microphone: Permission = .notAsked
     var accessibility: Permission = .notAsked
+    /// The app ran under its old bundle ID before, so macOS asks for the permissions again.
+    var cameFromLegacyApp = false
     var launchAtLogin = false
     /// True when Launch at Login waits for approval in System Settings.
     var launchAtLoginNeedsApproval = false

@@ -44,7 +44,7 @@ enum SettingsSnapshot {
 
     // MARK: Shots
 
-    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited, unscored, updates }
+    enum Variant { case standard, quiet, custom, recordingShortcut, oldData, sizeLimited, unscored, updates, upgraded }
 
     private struct Shot {
         let name: String
@@ -79,6 +79,7 @@ enum SettingsSnapshot {
         Shot(name: "radar-unscored", pane: .radar, variant: .unscored),
         Shot(name: "permissions", pane: .permissions, variant: .standard),
         Shot(name: "permissions-quiet", pane: .permissions, variant: .quiet),
+        Shot(name: "permissions-upgraded", pane: .permissions, variant: .upgraded),
         Shot(name: "about", pane: .about, variant: .standard),
         Shot(name: "about-updates", pane: .about, variant: .updates),
     ]
@@ -163,6 +164,8 @@ enum SettingsSnapshot {
         case .updates:
             model.updatesSupported = true
             model.automaticUpdateChecks = true
+        case .upgraded:
+            model.cameFromLegacyApp = true
         case .recordingShortcut:
             model.shortcutRecording.showSample(held: [.control, .option], problem: .needsMoreModifiers)
         case .quiet:
