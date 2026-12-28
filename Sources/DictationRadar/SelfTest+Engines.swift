@@ -11,17 +11,17 @@ extension SelfTest {
                 throw URLError(.notConnectedToInternet)
             }
         }
-        guard paths.count == 3, let catalog = ModelLocator.loadCatalog(), let clip = ABTester.clipURLs()?.long else {
-            print("Expected a GGUF file, a Phonon folder, a Sherpa folder and the bundled catalog and clip.")
+        guard (3...4).contains(paths.count), let catalog = ModelLocator.loadCatalog(), let clip = ABTester.clipURLs()?.long else {
+            print("Expected the GGUF, Phonon and SpeedASR paths, an optional MLX path, and the bundled catalog and clip.")
             return 2
         }
         let sources = paths.map { URL(fileURLWithPath: $0) }
-        let kinds: [SpeechBackend] = [.transcribe, .phonon, .sherpa]
+        let kinds: [SpeechBackend] = [.transcribe, .phonon, .sherpa, .mlx]
         let rows = zip(sources, kinds).compactMap { source, kind in
             catalog.models.first { $0.file == source.lastPathComponent && $0.backend == kind }
         }
-        guard rows.count == 3, let tokens = rows[2].assets?.first(where: { $0.path == "tokens.txt" }) else {
-            print("Expected catalog filenames in GGUF, Phonon and SpeedASR order on a supported Mac.")
+        guard rows.count == paths.count, let tokens = rows[2].assets?.first(where: { $0.path == "tokens.txt" }) else {
+            print("Expected catalog filenames in GGUF, Phonon, SpeedASR and optional MLX order.")
             return 2
         }
         let (gguf, phonon, sherpa) = (rows[0], rows[1], rows[2])
@@ -153,7 +153,17 @@ extension SelfTest {
             try await check(phonon, on: reopened, using: fresh)
             await reopened.revert()
             try await check(sherpa, on: reopened, using: fresh)
-            print("Passed three engines, dictation guards, missing and changed files, load rollback, revert and reopen.")
+            if let mlx = rows.dropFirst(3).first {
+                stage = "switching into and out of MLX"
+                guard await reopened.select(mlx, allowDownload: false) == nil else { throw failed }
+                try await check(mlx, on: reopened, using: fresh)
+                try await check(mlx, on: reopened, using: fresh)
+                guard fresh.languages == mlx.languages else { throw failed }
+                await reopened.revert()
+                try await check(sherpa, on: reopened, using: fresh)
+            }
+            await fresh.unloadAndWait()
+            print("Passed \(rows.count) engines, dictation guards, missing and changed files, load rollback, revert and reopen.")
             return 0
         } catch {
             print("Engine check failed while \(stage).")
