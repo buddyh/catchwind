@@ -2,7 +2,7 @@
 
 Catchwind is a Mac dictation app that watches the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard) for better speech models. When a compatible model qualifies, you get a menu bar alert. Open the leaderboard to see what improved and switch there. Your next dictation uses the model you picked.
 
-Hold your dictation shortcut, speak, then release to paste. You can also transcribe a voice memo or a video. Speech recognition runs on your Mac with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). No account is required.
+Hold your dictation shortcut, speak, then release to paste. You can also transcribe a voice memo or a video. Speech recognition runs on your Mac. No account is required.
 
 <img src=".github/images/leaderboard.png" width="760" alt="Catchwind recommends Cohere Transcribe 2 Nano over Parakeet. The Leaderboard tab shows English word error rates, file sizes and a Use button for installed models.">
 
@@ -10,9 +10,11 @@ This example uses two installed models and a simulated wait for the alert. Open 
 
 ## Install
 
-Requires an Apple silicon Mac running macOS 14 or later. The first model download needs an internet connection and 0.5 to 2.4 GB of disk space.
+Requires an Apple silicon Mac running macOS 14 or later. The first model download needs an internet connection. The default model takes 528 MB.
 
 [Download Catchwind 0.2.1 for Mac](https://github.com/buddyh/catchwind/releases/download/v0.2.1/Catchwind-0.2.1.zip)
+
+The 0.2.1 download runs Cohere and Parakeet through transcribe.cpp. The additional engines in [Models](#models) are in the 0.3.0 source build.
 
 Quit any other copy of Catchwind. Open the ZIP, move **Catchwind** to **Applications** and open it there before granting permissions. You can also [build from source](#build-from-source).
 
@@ -261,13 +263,12 @@ The app makes these network requests, and no others:
 | Request | When | What is sent |
 | --- | --- | --- |
 | App updates from GitHub in the downloaded app | When you check for updates or allow automatic checks | Sparkle requests the signed update feed and, for an update, the ZIP. These requests contain no recordings or transcripts. |
-| Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | A plain GET for one pinned file. No audio, no text. |
+| Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | One GET per pinned file. No recordings or transcripts are sent. |
 | Radar refresh from `https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch, every 6 hours, on wake if overdue, 15 minutes after a failed check and when you choose Check Now | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
 
 As with any HTTPS request, the servers can see your IP address.
 
-Building from source also fetches the engine (`scripts/fetch-engine.sh`) and
-Sparkle (Swift Package Manager) from GitHub. That happens in the build, not in the running app.
+Building from source also fetches speech libraries and Swift dependencies from GitHub and Hugging Face. The installed app only downloads model data when you choose a model.
 
 Files the app keeps, under `~/Library/Application Support/Catchwind/`:
 downloaded and imported models and the model selection (`Models/`), the cached radar
@@ -283,30 +284,33 @@ the other alone.
 
 ## Models
 
-For one-click downloads, `data/runtime-catalog.json` lists the models. Each entry pins
-one GGUF file by Hugging Face revision and SHA-256. A download is checked for
-size and SHA-256 first. A file that does not match is not installed, so a bad
-or partial download cannot become the active model.
+Open **Leaderboard** to see ranked models for your Mac and language. Choose **Download and Use** or **Use**. Catchwind picks the engine, checks every file and prepares the new model before switching. Keep using the same shortcut. File transcription uses your selected model too.
 
-The catalog files are Q8_0 conversions, except the 4-bit one (Q4_K_M), made by handy-computer for transcribe.cpp.
+**Models** also lets you download without switching, compare two installed models and switch back. If you start a dictation while a new package loads, Catchwind keeps the current model. Choose **Use** when you finish.
 
-| Model | Publisher | License | Languages in catalog | Download |
-| --- | --- | --- | --- | --- |
-| Cohere Transcribe 2 Nano | Cohere Labs | Apache-2.0 | 14 | 528 MB |
-| Cohere Transcribe 2 | Cohere Labs | Apache-2.0 | 14 | 2.35 GB |
-| Cohere Transcribe 2 (4-bit) | Cohere Labs | Apache-2.0 | 14 | 1.4 GB |
-| Parakeet TDT 0.6B v3 | NVIDIA | CC-BY-4.0 | en | 740 MB |
-| Parakeet Ultra | Moondream | CC-BY-4.0 | en | 740 MB |
+The 0.2.1 download includes the five transcribe.cpp options. The full 0.3.0 source build adds six downloads across three more engines. No model weights are included in the app.
 
-The 14 languages are English, French, German, Italian, Spanish, Portuguese,
-Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. The
-catalog lists Parakeet as English only, because the radar compares English
-results. For dictation, the app offers every language the loaded model has. If Cohere Transcribe 2 Nano is installed and no model is active, the
-app activates it at launch. Nothing is downloaded without your action.
+| Speech model | Local engine | Languages in catalog | Download |
+| --- | --- | --- | ---: |
+| Cohere Transcribe 2 Nano (default) | transcribe.cpp | 14 | 528 MB |
+| Cohere Transcribe 2 | transcribe.cpp | 14 | 2.35 GB |
+| Cohere Transcribe 2 (4-bit) | transcribe.cpp | 14 | 1.40 GB |
+| Parakeet TDT 0.6B v3 | transcribe.cpp | English | 740 MB |
+| Parakeet Ultra | transcribe.cpp | English | 740 MB |
+| Phonon 2.5 English | Fermion Core ML | English | 345 MB |
+| Phonon 2.5 Multilingual | Fermion Core ML | 25, detected from speech | 346 MB |
+| SpeedASR v1 65M | sherpa-onnx | English | 266 MB |
+| Rumble 2 Flash (8-bit) | sherpa-onnx | 30 | 651 MB |
+| Qwen3 ASR 0.6B (4-bit) | MLX | 29 | 713 MB |
+| AISpeech ASR 1206 | MLX | English | 4.09 GB |
 
-The converted files are modified from the originals. See
-`THIRD_PARTY_NOTICES.md` for attribution, the conversion sources and license
-texts.
+Phonon requires macOS 15 or later. Its first setup can take a minute or two while macOS prepares the model. Catchwind only offers AISpeech on Macs with at least 16 GB of memory to leave room for other apps. MLX starts a local helper when you select or test an MLX model. It exits when the model is unloaded.
+
+Open ASR measures the published models on English speech. Local file formats and decoding settings can change the results. For example, [AISpeech’s benchmark](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf) uses beam search. Catchwind uses greedy decoding. Your recordings may give different results.
+
+The [catalog](data/runtime-catalog.json) pins the download revision, size and SHA-256 of every file. Incomplete or damaged downloads cannot become active. If a check fails, keep using your current model and retry. If a folder is in the way, **Models → Show in Finder** lets you inspect it.
+
+Cohere supports English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. The catalog compares the English results for Parakeet. For dictation, the app offers the languages the loaded model reports. See the [license notices](THIRD_PARTY_NOTICES.md) for publishers and terms.
 
 ### Try a local GGUF
 
@@ -399,9 +403,7 @@ most 3 billion parameters, and is more accurate, faster or smaller by the rules
 below than the most accurate catalog model of at most 1 GiB. If a catalog model of at most 1 GiB is
 missing, that baseline is unknown, so no promising models are listed.
 
-For the report, the importer also downloads `catalog.db` from the transcribe.cpp
-releases: the one for the engine this app uses, and the latest if it is newer. It
-lists every model the engine runs, with file sizes and times on some Macs. When
+For GGUF discovery, the importer downloads `catalog.db` for the bundled transcribe.cpp version and the latest version if newer. It lists known conversions, their file sizes and timings on some Macs. Other engines use the reviewed packages in the app catalog. When
 a promising model is in it, the report includes a ready-made entry for
 `data/runtime-catalog.json`, with the revision and hash from Hugging Face. A
 trailing `-hf` in a name is ignored here, because makers publish such copies of
@@ -438,10 +440,10 @@ one with the later `checkedAt`.
 ### Joining rows to the catalog
 
 Each catalog entry has a `leaderboardId`, the Hugging Face repo in the row's
-model link. The importer joins on it. A matched row carries the pinned file
-(`runtime`). Other entries stay in the downloaded data for comparison and discovery. Catchwind lists only models this build can run for your selected language. Each model family appears once, even if the catalog has several file sizes. The catalog is reviewed by hand. Hashes come from Hugging Face LFS metadata at the pinned revision.
+model link. The importer joins on it. A matched row carries its pinned file or package
+(`runtime`). Other entries stay in the downloaded data for comparison and discovery. Catchwind lists only models this build can run for your selected language. Each model family appears once, even if the catalog has several file sizes. The catalog is reviewed by hand. The app verifies files against their pinned hashes.
 
-Each suggested download must match an entry in the app’s bundled catalog exactly. An unsupported model needs a compatible file and a reviewed catalog update before Catchwind can offer it.
+The app can pair a newly supported package with an older snapshot only when exactly one open row has the same ID and no conflicting runtime. Each suggested download must match an entry in the app’s bundled catalog exactly. An unsupported model needs a compatible file and a reviewed catalog update before Catchwind can offer it.
 
 ### How the scorer decides an upgrade
 
@@ -465,7 +467,7 @@ All of these must hold too:
   ones), it is not worse than the active model by more than 0.50 points.
 - It has a runnable file in the catalog.
 - That file supports your language in Settings (English at first), is within the size limit, uses an allowed license
-  (Apache-2.0, MIT or CC-BY-4.0), and needs no newer engine than 0.6.0.
+  (Apache-2.0, MIT or CC-BY-4.0), and works with the engine and memory available on this Mac.
 
 If several candidates pass, the app keeps the Pareto frontier: those that no
 other candidate beats on average WER, size and speed on a Mac together, best WER
@@ -569,32 +571,26 @@ scorer would suggest for a given active model, with the 1 GB size limit.
 
 ## Build from source
 
-Requires Xcode 16 or later with Swift 6. Run these commands from the repository root.
+Use an Apple silicon Mac, Xcode with Swift 6.4 and Python 3 for the full build. The MLX helper uses prebuilt Metal libraries. Python is only used during the build. With an earlier Swift 6 toolchain, run `./scripts/bundle.sh --without-mlx` to build the other three engines. Run these commands from the repository root.
 
 ```sh
 ./scripts/bundle.sh
 open build/Catchwind.app
 ```
 
-`scripts/bundle.sh` does this:
-
-1. Runs `scripts/fetch-engine.sh`. It downloads the pinned transcribe.cpp
-   v0.6.0 xcframework from the transcribe.cpp GitHub release and checks its
-   SHA-256 before use. The result goes in `vendor/`.
-2. Builds the release binary for arm64 with `swift build`, which also downloads
-   the pinned Sparkle framework. The updater stays inactive in local builds.
-3. Assembles `build/Catchwind.app` with the model catalog, the bundled
-   radar manifest, the two test clips, the license notices and the engine and
-   Sparkle frameworks.
-4. Applies an ad hoc signature for local use. After rebuilding, macOS may ask you to grant Microphone or Accessibility access again.
+The build verifies pinned speech libraries, builds the [MLX helper](Engines/CatchwindMLX/README.md) and the arm64 app, and includes the catalog, scores, test clips, notices and Sparkle. Local builds use an ad hoc signature and manual updates. macOS may ask for Microphone or Accessibility access again after a rebuild.
 
 ## Development
 
 ```sh
-./scripts/fetch-engine.sh   # once, to get vendor/TranscribeCpp.xcframework
+./scripts/fetch-engine.sh   # get the pinned native speech libraries
 swift build
 swift test
+python3 -m unittest discover -s scripts/radar
+python3 -m unittest discover -s Engines/CatchwindMLX/tests
 ```
+
+A plain SwiftPM build omits the standalone MLX helper. Use the app bundle to test the complete picker.
 
 Don't name the checkout folder `sparkle`. Swift Package Manager would confuse it
 with the Sparkle package and stop with "product 'Sparkle' not found".
