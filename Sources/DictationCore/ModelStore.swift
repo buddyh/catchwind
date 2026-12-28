@@ -17,6 +17,7 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
     case changedOnDisk(String)
     case invalidPackage
     case packageConflict
+    case unverifiedPackage(String)
 
     public var errorDescription: String? {
         switch self {
@@ -28,6 +29,8 @@ public enum ModelStoreError: Error, Equatable, LocalizedError {
         case let .changedOnDisk(id): "The file for \(id) changed since it was checked, so it was not deleted. Use Show in Finder to remove it."
         case .invalidPackage: "This model’s download list is invalid. Check for a Catchwind update."
         case .packageConflict: "A different file or folder is in the way. Check the Models folder in Finder before trying again."
+        case let .unverifiedPackage(name):
+            "Catchwind couldn’t verify the local copy. Choose Models → Show in Finder, move “\(name)” out of the Models folder, then click Download again."
         }
     }
 }
@@ -141,7 +144,10 @@ public final class ModelStore: @unchecked Sendable {
     /// True when a file sits under the model's name but isn't verified: copied
     /// in by hand, or changed after install. `adoptExisting` re-hashes it.
     public func hasUnverifiedFile(_ model: CatalogModel) -> Bool {
-        if model.assets != nil, !ModelPackage.isDirectory(directory) || (try? ModelPackage(model)) == nil { return false }
+        if model.assets != nil {
+            guard ModelPackage.isDirectory(directory), (try? ModelPackage(model)) != nil else { return false }
+            return !isInstalled(model) && ModelPackage.occupied(at: fileURL(for: model))
+        }
         return !isInstalled(model) && FileManager.default.fileExists(atPath: fileURL(for: model).path)
     }
 
@@ -220,9 +226,14 @@ public final class ModelStore: @unchecked Sendable {
         if model.assets != nil {
             let package = try ModelPackage(model)
             guard ModelPackage.isDirectory(directory) else { throw ModelStoreError.packageConflict }
-            let receipt = try package.verify(at: url)
+            guard ModelPackage.occupied(at: url) else { throw ModelStoreError.notInstalled(model.id) }
+            // A local copy may contain unrelated files. Keep it intact and distinguish
+            // its verification failure from the integrity check on a new download.
+            let receipt: VerifiedPackage
+            do { receipt = try package.verify(at: url) }
+            catch { throw ModelStoreError.unverifiedPackage(model.file) }
             try update { state in
-                guard package.matches(receipt, at: url) else { throw ModelStoreError.changedOnDisk(model.id) }
+                guard package.matches(receipt, at: url) else { throw ModelStoreError.unverifiedPackage(model.file) }
                 state.verifiedPackages[model.id] = receipt
             }
             return

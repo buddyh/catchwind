@@ -60,6 +60,12 @@ struct ModelPackage {
         return attrs?[.type] as? FileAttributeType == .typeDirectory
     }
 
+    /// A dangling link still occupies the destination. Only a missing name is safe to use.
+    static func occupied(at url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 || errno != ENOENT
+    }
+
     func createSubdirectories(in stage: inout ModelDownloadStage) throws {
         for path in children.keys.sorted() where !path.isEmpty {
             try stage.createDirectory(stage.root.appendingPathComponent(path))
@@ -192,7 +198,7 @@ extension ModelStore {
         let package = try ModelPackage(model)
         guard ModelPackage.isDirectory(directory) else { throw ModelStoreError.packageConflict }
         let final = fileURL(for: model)
-        if FileManager.default.fileExists(atPath: final.path) {
+        if ModelPackage.occupied(at: final) {
             // A copied package can be adopted, but never replace an unrecognized folder.
             try adoptExisting(model)
             progress(1)
@@ -223,8 +229,11 @@ extension ModelStore {
         let receipt = VerifiedPackage(sha256: model.sha256, files: files)
         try Task.checkCancellation()
         try update { state in
-            guard ModelPackage.isDirectory(directory), package.matches(receipt, at: staging),
-                  renamex_np(staging.path, final.path, UInt32(RENAME_EXCL)) == 0 else {
+            guard ModelPackage.isDirectory(directory), package.matches(receipt, at: staging) else {
+                throw ModelStoreError.packageConflict
+            }
+            guard renamex_np(staging.path, final.path, UInt32(RENAME_EXCL)) == 0 else {
+                if ModelPackage.occupied(at: final) { throw ModelStoreError.unverifiedPackage(model.file) }
                 throw ModelStoreError.packageConflict
             }
             published = true
