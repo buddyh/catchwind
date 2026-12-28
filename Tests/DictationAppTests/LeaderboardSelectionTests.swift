@@ -13,6 +13,34 @@ import Testing
         try RuntimeCatalog.decode(Data(contentsOf: root.appendingPathComponent("data/runtime-catalog.json")))
     }
 
+    @Test func damagedPackageReportsHowToRecoverWithoutChangingTheSelection() async throws {
+        struct NoDownload: ModelDownloading {
+            func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+                Issue.record("A local conflict must be resolved before downloading")
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let catalog = try catalog()
+        let candidate = try #require(catalog.model(id: "speedasr-v1-65m"))
+        let manager = ModelManager(catalog: catalog, engine: TranscriptionEngine(), directory: folder,
+                                   downloader: NoDownload())
+        let package = manager.store.fileURL(for: candidate)
+        try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
+        let otherFile = package.appendingPathComponent("keep")
+        try Data([42]).write(to: otherFile)
+        try manager.store.restoreSelection(activeID: ModelLocator.defaultModelID, previousID: candidate.id)
+        let before = manager.store.selection
+        let message = try #require(await manager.download(candidate))
+        #expect(message.contains(candidate.file) && message.contains("Show in Finder"))
+        #expect(await manager.select(candidate) == message)
+        #expect(await manager.select(candidate, allowDownload: false) == message)
+        #expect(await manager.revert() == message)
+        #expect(!manager.isBusy && manager.store.selection == before)
+        #expect(try Data(contentsOf: otherFile) == Data([42]))
+    }
+
     @Test func failedLoadLeavesAFileToRetryButMissingDownloadsDoNot() {
         #expect(AppModel.ModelStatus.activeNotLoaded.onDiskForLeaderboard)
         #expect(AppModel.ModelStatus.active.onDiskForLeaderboard)
