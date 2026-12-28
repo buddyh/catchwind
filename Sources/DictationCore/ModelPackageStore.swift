@@ -60,10 +60,9 @@ struct ModelPackage {
         return attrs?[.type] as? FileAttributeType == .typeDirectory
     }
 
-    func createSubdirectories(at root: URL) throws {
+    func createSubdirectories(in stage: inout ModelDownloadStage) throws {
         for path in children.keys.sorted() where !path.isEmpty {
-            try FileManager.default.createDirectory(at: root.appendingPathComponent(path),
-                                                    withIntermediateDirectories: false)
+            try stage.createDirectory(stage.root.appendingPathComponent(path))
         }
     }
 
@@ -176,12 +175,11 @@ extension ModelStore {
             progress(1)
             return
         }
-        let staging = directory.appendingPathComponent(".\(UUID().uuidString).partial", isDirectory: true)
-        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false,
-                                                attributes: [.posixPermissions: 0o700])
+        var stage = try ModelDownloadStage(for: directory)
+        let staging = stage.root
         var published = false
-        defer { if !published { try? package.removeKnownFiles(at: staging) } }
-        try package.createSubdirectories(at: staging)
+        defer { if !published { stage.cleanup() } }
+        try package.createSubdirectories(in: &stage)
         var files: [String: VerifiedFile] = [:]
         var completed: Int64 = 0
         for asset in package.assets {
@@ -193,6 +191,7 @@ extension ModelStore {
                 guard fraction.isFinite, fraction >= 0, fraction < 1 else { return }
                 progress((Double(completed) + Double(asset.bytes) * fraction) / Double(model.bytes))
             }
+            try stage.didDownload(to: destination)
             try Task.checkCancellation()
             files[asset.path] = try package.verify(asset, at: staging)
             completed += asset.bytes

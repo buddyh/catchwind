@@ -260,10 +260,13 @@ public final class ModelStore: @unchecked Sendable {
         if before == nil, (try? FileManager.default.attributesOfItem(atPath: final.path)) != nil {
             throw ModelStoreError.packageConflict
         }
-        // Never delete an existing .partial path or recursively remove a folder.
-        let partial = directory.appendingPathComponent(".\(UUID().uuidString).partial")
-        defer { _ = unlink(partial.path) }
+        var stage = try ModelDownloadStage(for: directory)
+        defer { stage.cleanup() }
+        let partial = stage.root.appendingPathComponent("download.gguf")
+        var info = stat()
+        guard lstat(partial.path, &info) == -1, errno == ENOENT else { throw ModelStoreError.packageConflict }
         try await downloader.download(model.url, to: partial, progress: progress)
+        try stage.didDownload(to: partial)
         try Task.checkCancellation()
         guard let checked = VerifiedFile.current(at: partial, sha256: model.sha256) else {
             throw ModelStoreError.packageConflict
