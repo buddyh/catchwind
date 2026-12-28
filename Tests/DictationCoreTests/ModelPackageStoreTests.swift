@@ -208,6 +208,52 @@ private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
         }
     }
 
+    @Test func regularFinderMetadataAtEveryDepthSurvivesVerificationAndAllowsRemoval() async throws {
+        defer { try? fm.removeItem(at: dir) }
+        let downloader = PackageDownloader()
+        let store = ModelStore(directory: dir, downloader: downloader)
+        try await store.install(model)
+        let root = store.fileURL(for: model)
+        var parent = root
+        for part in weightPath.components(separatedBy: "/") {
+            try weights.write(to: parent.appendingPathComponent(".DS_Store"))
+            #expect(try !ModelStore.packageContents(at: parent).contains(".DS_Store"))
+            parent = parent.appendingPathComponent(part)
+        }
+        #expect(store.isInstalled(model))
+        try ModelStore.verify(root, against: model)
+        try store.adoptExisting(model)
+        try await store.install(model)
+        #expect(downloader.downloads == ["weight.bin", "decoder.bin"])
+        try store.remove(model)
+        #expect(!fm.fileExists(atPath: root.path))
+    }
+
+    @Test func metadataNameCannotHideALinkOrDirectory() async throws {
+        defer { try? fm.removeItem(at: dir) }
+        let store = ModelStore(directory: dir, downloader: PackageDownloader())
+        try await store.install(model)
+        let root = store.fileURL(for: model)
+        let parent = root.appendingPathComponent("voice.mlpackage/Data")
+        let hidden = parent.appendingPathComponent(".DS_Store")
+        let original = dir.appendingPathComponent("personal")
+        try decoder.write(to: original)
+        for link in [true, false] {
+            if link {
+                try fm.createSymbolicLink(at: hidden, withDestinationURL: original)
+            } else {
+                try fm.createDirectory(at: hidden, withIntermediateDirectories: false)
+            }
+            #expect(throws: ModelStoreError.packageConflict) { try ModelStore.packageContents(at: parent) }
+            #expect(!store.isInstalled(model))
+            #expect(throws: ModelStoreError.packageConflict) { try store.adoptExisting(model) }
+            #expect(throws: ModelStoreError.changedOnDisk(model.id)) { try store.remove(model) }
+            #expect(try Data(contentsOf: original) == decoder)
+            #expect(try Data(contentsOf: root.appendingPathComponent(weightPath)) == weights)
+            try fm.removeItem(at: hidden)
+        }
+    }
+
     @Test func installDoesNotReplaceAFolderThatArrivesDuringDownload() async throws {
         defer { try? fm.removeItem(at: dir) }
         let final = dir.appendingPathComponent(model.file)

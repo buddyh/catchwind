@@ -17,6 +17,14 @@ import Testing
         #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
         try add("tokenizer/tokenizer_config.json")
         #expect(try SherpaRecognizer.Layout(at: root) == .rumble)
+        try add(".DS_Store")
+        try add("tokenizer/.DS_Store")
+        #expect(try SherpaRecognizer.Layout(at: root) == .rumble)
+        let metadata = tokenizer.appendingPathComponent(".DS_Store")
+        try manager.removeItem(at: metadata)
+        try manager.createSymbolicLink(at: metadata, withDestinationURL: root.appendingPathComponent(".DS_Store"))
+        #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
+        try manager.removeItem(at: metadata)
         try add("tokens.txt")
         #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
     }
@@ -31,6 +39,8 @@ import Testing
             try Data([1]).write(to: root.appendingPathComponent(file))
         }
         #expect(try SherpaRecognizer.Layout(at: root) == .speedASR)
+        try manager.createDirectory(at: root.appendingPathComponent(".DS_Store"), withIntermediateDirectories: false)
+        #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
     }
 
     @Test func languagePromptsUseCheckpointNames() {
