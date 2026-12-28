@@ -23,8 +23,10 @@ private func package(_ assets: [ModelAsset] = [asset(weightPath), asset("decoder
 private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
     private let lock = NSLock()
     private var requests: [String] = []
+    private var paths: [URL] = []
     private var values: [Double] = []
     var downloads: [String] { lock.withLock { requests } }
+    var destinations: [URL] { lock.withLock { paths } }
     var progress: [Double] { lock.withLock { values } }
     func record(_ value: Double) { lock.withLock { values.append(value) } }
 
@@ -37,7 +39,10 @@ private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
     }
 
     func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
-        lock.withLock { requests.append(url.lastPathComponent) }
+        lock.withLock {
+            requests.append(url.lastPathComponent)
+            paths.append(destination)
+        }
         progress(.nan)
         progress(0.5)
         try (url.lastPathComponent == "weight.bin" ? weights : second).write(to: destination)
@@ -169,6 +174,38 @@ private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
         await #expect(throws: ModelStoreError.packageConflict) { try await store.install(model) }
         #expect(try Data(contentsOf: keep) == weights)
         #expect(try Data(contentsOf: root.appendingPathComponent(weightPath)) == weights)
+    }
+
+    @Test func failedInstallPreservesBothFutureCollisionsAndReplacedDownloads() async throws {
+        defer { try? fm.removeItem(at: dir) }
+        let flat = package([asset("weight.bin"), asset("decoder.bin", data: decoder)])
+        let unrelated = Data("xyz".utf8)
+        for replaceEarlier in [false, true] {
+            let downloader = PackageDownloader { destination in
+                let root = destination.deletingLastPathComponent()
+                if replaceEarlier, destination.lastPathComponent == "decoder.bin" {
+                    try unrelated.write(to: root.appendingPathComponent("weight.bin"), options: .atomic)
+                } else if !replaceEarlier, destination.lastPathComponent == "weight.bin" {
+                    try unrelated.write(to: root.appendingPathComponent("decoder.bin"), options: .withoutOverwriting)
+                }
+            }
+            let store = ModelStore(directory: dir, downloader: downloader)
+            await #expect(throws: ModelStoreError.packageConflict) { try await store.install(flat) }
+            let stage = try #require(downloader.destinations.first).deletingLastPathComponent()
+            let name = replaceEarlier ? "weight.bin" : "decoder.bin"
+            let keep = stage.appendingPathComponent(name)
+            defer {
+                try? fm.removeItem(at: keep)
+                _ = rmdir(stage.path)
+            }
+            var relationship: FileManager.URLRelationship = .same
+            try fm.getRelationship(&relationship, ofDirectoryAt: dir, toItemAt: stage)
+            #expect(relationship == .other)
+            #expect(try fm.contentsOfDirectory(atPath: dir.path).isEmpty)
+            #expect(try fm.contentsOfDirectory(atPath: stage.path) == [name])
+            #expect(try Data(contentsOf: keep) == unrelated)
+            #expect(downloader.downloads.count == (replaceEarlier ? 2 : 1))
+        }
     }
 
     @Test func installDoesNotReplaceAFolderThatArrivesDuringDownload() async throws {

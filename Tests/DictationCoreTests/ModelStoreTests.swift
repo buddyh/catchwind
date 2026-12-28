@@ -76,6 +76,39 @@ private func tempDir() -> URL {
         #expect(leftovers.isEmpty)
     }
 
+    @Test func ggufCollisionInDisposableSameVolumeStorageIsLeftAlone() async throws {
+        actor Collision: ModelDownloading {
+            var attempted: URL?
+            func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+                attempted = destination
+                // A different writer got here before the network transfer could move its file.
+                try Data("keep me".utf8).write(to: destination, options: .withoutOverwriting)
+                throw URLError(.cannotCreateFile)
+            }
+        }
+        let dir = tempDir()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: dir) }
+        let downloader = Collision()
+        let store = ModelStore(directory: dir, downloader: downloader)
+        let row = model("collision", payload: good)
+        await #expect(throws: URLError.self) { try await store.install(row) }
+        let attempted = await downloader.attempted
+        let file = try #require(attempted)
+        defer {
+            try? fm.removeItem(at: file)
+            _ = rmdir(file.deletingLastPathComponent().path)
+        }
+        var relationship: FileManager.URLRelationship = .same
+        try fm.getRelationship(&relationship, ofDirectoryAt: dir, toItemAt: file)
+        #expect(relationship == .other)
+        let attributes = try fm.attributesOfItem(atPath: dir.path)
+        let volume = try #require(attributes[.systemNumber] as? NSNumber)
+        #expect(try fm.attributesOfItem(atPath: file.path)[.systemNumber] as? NSNumber == volume)
+        #expect(try Data(contentsOf: file) == Data("keep me".utf8))
+        #expect(try fm.contentsOfDirectory(atPath: dir.path).isEmpty)
+    }
+
     @Test func activateRecordsPreviousForRevert() async throws {
         let dir = tempDir()
         let a = model("a", payload: good)
