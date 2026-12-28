@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 /// Fetches a URL to a local file. The app uses URLSession; tests use a fake.
@@ -252,22 +253,34 @@ public final class ModelStore: @unchecked Sendable {
             try await installPackage(model, downloader: downloader, progress: progress)
             return
         }
-        let partial = directory.appendingPathComponent(model.file + ".partial")
-        try? FileManager.default.removeItem(at: partial)
-        do {
-            try await downloader.download(model.url, to: partial, progress: progress)
-            try Self.verify(partial, against: model)
-            let final = fileURL(for: model)
-            if FileManager.default.fileExists(atPath: final.path) {
-                _ = try FileManager.default.replaceItemAt(final, withItemAt: partial)
-            } else {
-                try FileManager.default.moveItem(at: partial, to: final)
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: partial)
-            throw error
+        guard model.backend == .transcribe, (model.file as NSString).lastPathComponent == model.file,
+              ModelPackage.isDirectory(directory) else { throw ModelStoreError.invalidPackage }
+        let final = fileURL(for: model)
+        let before = VerifiedFile.current(at: final, sha256: model.sha256)
+        if before == nil, (try? FileManager.default.attributesOfItem(atPath: final.path)) != nil {
+            throw ModelStoreError.packageConflict
         }
-        try record(model)
+        // Never delete an existing .partial path or recursively remove a folder.
+        let partial = directory.appendingPathComponent(".\(UUID().uuidString).partial")
+        defer { _ = unlink(partial.path) }
+        try await downloader.download(model.url, to: partial, progress: progress)
+        try Task.checkCancellation()
+        guard let checked = VerifiedFile.current(at: partial, sha256: model.sha256) else {
+            throw ModelStoreError.packageConflict
+        }
+        try Self.verify(partial, against: model)
+        guard ModelPackage.isDirectory(directory),
+              VerifiedFile.current(at: partial, sha256: model.sha256) == checked else {
+            throw ModelStoreError.packageConflict
+        }
+        if let before {
+            // Repair an incomplete download only if the same regular file is still there.
+            guard VerifiedFile.current(at: final, sha256: model.sha256) == before,
+                  rename(partial.path, final.path) == 0 else { throw ModelStoreError.packageConflict }
+        } else if renamex_np(partial.path, final.path, UInt32(RENAME_EXCL)) != 0 {
+            throw ModelStoreError.packageConflict
+        }
+        try record(model, expected: checked)
     }
 
     /// Check size first (cheap), then stream the SHA-256.
