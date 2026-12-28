@@ -2,11 +2,23 @@
 # Build a local Apple silicon app without accessing any signing identity.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+include_mlx=true
+case "${1-}" in
+  --without-mlx) include_mlx=false ;;
+  "") ;;
+  *) echo "Usage: $0 [--without-mlx]" >&2; exit 64 ;;
+esac
 ./scripts/fetch-engine.sh
+if "$include_mlx"; then
+  zsh Engines/CatchwindMLX/compile.sh "$PWD/.build/LocalMLX"
+fi
 swift build -c release --arch arm64
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
 APP="build/Catchwind.app"
 rm -rf "$APP"
+if "$include_mlx"; then
+  zsh Engines/CatchwindMLX/stage.sh "$PWD/.build/LocalMLX" "$PWD/$APP"
+fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/DictationRadar" "$APP/Contents/MacOS/DictationRadar"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
@@ -42,6 +54,16 @@ for lib in "${speech_libraries[@]}"; do
   sign "$APP/Contents/Frameworks/$lib"
   codesign --verify --strict "$APP/Contents/Frameworks/$lib"
 done
+if "$include_mlx"; then
+  for item in "$APP/Contents/Frameworks/"{Cmlx,MLX,MLXNN}.framework \
+    "$APP/Contents/Frameworks/"libswift*.dylib "$APP/Contents/Helpers/CatchwindMLX"; do
+    [[ -e "$item" ]] || continue
+    sign "$item"
+    codesign --verify --strict "$item"
+  done
+fi
+# Keep the finished app readable outside the build account even under a private umask.
+chmod -R a+rX "$APP"
 sign --entitlements Resources/DictationRadar.entitlements "$APP"
 for item in "$SPARKLE"/Versions/B/{XPCServices/Installer.xpc,XPCServices/Downloader.xpc,Autoupdate,Updater.app} \
   "$SPARKLE" "$APP/Contents/Frameworks/CTranscribe.framework" "$APP"; do
