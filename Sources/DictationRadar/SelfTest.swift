@@ -2,13 +2,13 @@ import AVFoundation
 import DictationCore
 import Foundation
 
-/// `DictationRadar --selftest <model.gguf> <clip.wav> [runs]` loads a model,
+/// `DictationRadar --selftest <model-path> <clip.wav> [runs]` loads a model,
 /// transcribes the clip several times and prints the text and median latency.
 /// It exercises the same engine path the app uses, without the GUI.
 enum SelfTest {
     static func run(arguments: [String]) async -> Int32 {
         guard arguments.count >= 2 else {
-            print("usage: DictationRadar --selftest <model.gguf> <clip.wav> [runs]")
+            print("usage: DictationRadar --selftest <model-path> <clip.wav> [runs]")
             return 2
         }
         let runs = arguments.count > 2 ? max(1, Int(arguments[2]) ?? 5) : 5
@@ -92,13 +92,13 @@ enum SelfTest {
         return 0
     }
 
-    /// `DictationRadar --ab-test <active.gguf> <candidate.gguf>` runs the same
+    /// `DictationRadar --ab-test <active-path> <candidate-path>` runs the same
     /// local check the app runs before offering a switch: timing on the
     /// bundled clips and, when there are recordings, word errors on the
     /// user's voice. `DICTATION_RADAR_VOICE_DIR` points it at another folder.
     static func abTest(arguments: [String]) async -> Int32 {
         guard arguments.count == 2 else {
-            print("usage: DictationRadar --ab-test <active.gguf> <candidate.gguf>")
+            print("usage: DictationRadar --ab-test <active-path> <candidate-path>")
             return 2
         }
         do {
