@@ -15,6 +15,7 @@ enum SelfTest {
         do {
             let pcm = try loadWav16kMono(URL(fileURLWithPath: arguments[1]))
             let engine = TranscriptionEngine()
+            defer { engine.unload() }
             let loadStart = ContinuousClock.now
             try await engine.load(path: arguments[0])
             let loadMs = (ContinuousClock.now - loadStart) / .milliseconds(1)
