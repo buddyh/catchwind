@@ -98,7 +98,8 @@ enum SettingsSnapshot {
         Shot(name: "first-run", pane: .today, variant: .firstRun),
         Shot(name: "first-model", pane: .models, variant: .firstRun),
         Shot(name: "today-ready", pane: .today, variant: .ready),
-        Shot(name: "radar-ready", pane: .radar, variant: .ready, height: 770),
+        Shot(name: "radar-ready", pane: .radar, variant: .ready, height: 860),
+        Shot(name: "models-ready", pane: .models, variant: .ready, height: 940),
         Shot(name: "vocabulary-ready", pane: .vocabulary, variant: .ready),
         Shot(name: "today-new", pane: .today, variant: .quiet),
         Shot(name: "general", pane: .general, variant: .standard),
@@ -143,29 +144,12 @@ enum SettingsSnapshot {
         let settings = SettingsStore(defaults: defaults)
         let model = AppModel(settings: settings)
 
-        model.models = [
-            .init(id: "cohere-transcribe-2.0-nano", displayName: "Cohere Transcribe 2 Nano",
-                  detail: "Q8_0 · Apache-2.0 · 14 languages", sizeText: "528 MB",
-                  status: .active, isDefault: true, averageWER: 5.77),
-            .init(id: "parakeet-ultra", displayName: "Parakeet Ultra",
-                  detail: "Q8_0 · CC-BY-4.0 · English", sizeText: "740 MB",
-                  status: .downloading(0.42), isDefault: false, averageWER: 6.56),
-            .init(id: "parakeet-tdt-0.6b-v3", displayName: "Parakeet TDT 0.6B v3",
-                  detail: "Q8_0 · CC-BY-4.0 · English", sizeText: "740 MB",
-                  status: .installed, isDefault: false, averageWER: 7.04),
-            .init(id: "cohere-transcribe-2.0", displayName: "Cohere Transcribe 2",
-                  detail: "Q8_0 · Apache-2.0 · 14 languages", sizeText: "2.35 GB",
-                  status: .notInstalled, isDefault: false, averageWER: 4.97),
-        ]
         model.previousModelName = "Parakeet TDT 0.6B v3"
         model.lastTiming = "3.2 s of audio in 41 ms"
-        model.leaderboardVersion = "1.19.1"
         model.radarDataAge = .init(verifiedAt: Date() - 10800, now: Date())
         model.microphone = .granted
         model.microphones = [.init(id: "built-in", name: "MacBook Pro Microphone"), .init(id: "usb", name: "Studio Microphone")]
-        model.languages = ["en", "fr", "de"]
         model.accessibility = .denied
-        model.leaderboardUpdated = "15 December 2026"
         model.history = sampleHistory
 
         switch variant {
@@ -174,18 +158,9 @@ enum SettingsSnapshot {
             model.history = []
             model.previousModelName = nil
             model.lastTiming = nil
-            model.models = model.models.map { row in
-                .init(id: row.id, displayName: row.displayName, detail: row.detail, sizeText: row.sizeText,
-                      status: .notInstalled, isDefault: row.isDefault, averageWER: row.averageWER)
-            }
         case .ready:
             // A working setup and synthetic transcripts. Never consult the person's history here.
             model.accessibility = .granted
-            model.models = model.models.map { row in
-                .init(id: row.id, displayName: row.displayName, detail: row.detail, sizeText: row.sizeText,
-                      status: row.id == "parakeet-tdt-0.6b-v3" ? .active : .notInstalled,
-                      isDefault: row.isDefault, averageWER: row.averageWER)
-            }
             model.previousModelName = nil
             model.lastTiming = nil
             model.history = [
@@ -197,28 +172,11 @@ enum SettingsSnapshot {
             ]
             model.radarLastChecked = Date().addingTimeInterval(-720)
             model.radarLastCheckOK = true
-            model.leaderboardVersion = "1.21.0"
-            model.leaderboardUpdated = "23 December 2026"
-            model.radarDataAge = .init(verifiedAt: Date() - 3600, now: Date())
-            model.waitingOnRuntimeCount = 21
-            model.suggestion = .init(modelID: "cohere-transcribe-2.0-nano", displayName: "Cohere Transcribe 2 Nano",
-                                     kind: "More accurate",
-                                     figures: [.init(value: "1.27", unit: "points", caption: "lower word error rate"),
-                                               .init(value: "9 of 9", unit: nil, caption: "test sets won")],
-                                     summary: "fewer word errors on 9 of 9 benchmarks.",
-                                     sizeText: "528 MB")
             model.vocabulary = Vocabulary(parsing: "Catchwind: catch wind\nHyprland: hyper land\nQuickTime: quick time, quicktyme\nOmarchy: oh marchy")
         case .standard:
-            settings.radarSizeLimit = .threeGB // the suggestion below is 2.35 GB
+            settings.radarSizeLimit = .threeGB
             model.radarLastChecked = Date().addingTimeInterval(-2 * 3600)
             model.radarLastCheckOK = true
-            model.suggestion = .init(modelID: "cohere-transcribe-2.0", displayName: "Cohere Transcribe 2",
-                                     kind: "More accurate",
-                                     figures: [.init(value: "0.80", unit: "points", caption: "lower word error rate"),
-                                               .init(value: "9 of 9", unit: nil, caption: "test sets won")],
-                                     summary: "fewer word errors on 9 of 9 benchmarks.",
-                                     sizeText: "2.35 GB")
-            model.waitingOnRuntimeCount = 2
             model.vocabulary = Vocabulary(parsing: "Catchwind: catch wind\nQuickTime: quick time, quicktyme\nKubernetes\nPriya: pria, preeya\nPreeya: preeya")
             model.dismissed = [.init(id: "parakeet-ultra@a1539be", displayName: "Parakeet Ultra")]
             model.voiceRecorded = [0, 1, 2]
@@ -267,31 +225,67 @@ enum SettingsSnapshot {
             model.canChangeModel = false
             model.previousModelName = nil
             model.lastTiming = nil
-            model.leaderboardVersion = nil
-            model.leaderboard = []
-            model.leaderboardUpdated = nil
             model.history = []
-            let first = model.models[0]
-            model.models[0] = .init(id: first.id, displayName: first.displayName, detail: first.detail,
-                                    sizeText: first.sizeText, status: .activeNotLoaded,
-                                    isDefault: first.isDefault, averageWER: first.averageWER)
         }
-        // SwiftPM runs from the project root without the app bundle's resources.
+        populateModels(model, variant: variant)
+        return model
+    }
+
+    /// Only the local install states are staged. Use the same catalog, scores and
+    /// language checks as the app, without reading anyone's files or cached feed.
+    private static func populateModels(_ model: AppModel, variant: Variant) {
+        guard let catalog = ModelLocator.loadCatalog() else {
+            model.catalogMissing = true
+            return
+        }
         let scoresURL = Bundle.main.url(forResource: "radar-v1", withExtension: "json")
             ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("radar/v1.json")
-        if model.leaderboardVersion != nil, let catalog = ModelLocator.loadCatalog(),
-           let data = try? Data(contentsOf: scoresURL), let scores = try? RadarManifest.decode(data) {
-            let active = model.models.first { $0.status == .active || $0.status == .activeNotLoaded }
-                .flatMap { catalog.model(id: $0.id) }
-            let installed = model.models.filter { $0.status.onDiskForLeaderboard }
-            model.leaderboard = AppModelBinder.leaderboardRows(entries: scores.models, active: active,
-                catalog: catalog, installedIDs: Set(installed.map(\.id)),
-                datasets: scores.datasets)
-            if variant == .ready { model.radarDataAge = RadarDataAge(manifest: scores, now: Date()) }
-            model.leaderboardUpdated = variant == .oldData ? "1 December 2026" : scores.source.lastUpdated
-            model.leaderboardVersion = scores.source.leaderboardVersion
+        let scores = ManifestSource.choose(bundled: try? Data(contentsOf: scoresURL), fetched: nil)
+        let scored = scores?.addingVariants(from: catalog)
+        func status(for id: String) -> AppModel.ModelStatus {
+            if variant == .firstRun { return .notInstalled }
+            if variant == .ready {
+                if id == "parakeet-tdt-0.6b-v3" { return .active }
+                return ["phonon-2.5-english", "rumble-2-flash"].contains(id) ? .installed : .notInstalled
+            }
+            if id == ModelLocator.defaultModelID { return variant == .quiet ? .activeNotLoaded : .active }
+            if id == "parakeet-ultra" { return .downloading(0.42) }
+            return id == "parakeet-tdt-0.6b-v3" ? .installed : .notInstalled
         }
-        return model
+        model.models = catalog.models.map { file in
+            .init(id: file.id, displayName: file.displayName, detail: file.detailLine(),
+                  sizeText: ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file),
+                  status: status(for: file.id), isDefault: file.id == ModelLocator.defaultModelID,
+                  averageWER: scored?.entry(runtimeID: file.id)?.averageWER, isLocal: file.isLocal)
+        }
+        model.languages = Set(catalog.models.flatMap(\.languages)).sorted {
+            DictationLanguage.name($0) < DictationLanguage.name($1)
+        }
+        guard variant != .quiet, let scores, let scored else { return }
+        let active = model.models.first { $0.status == .active }.flatMap { catalog.model(id: $0.id) }
+        let installed = model.models.filter { $0.status.onDiskForLeaderboard }
+        model.leaderboard = AppModelBinder.leaderboardRows(
+            entries: scores.linkingPackages(from: catalog).models, active: active, catalog: catalog,
+            language: model.settings.language, installedIDs: Set(installed.map(\.id)), datasets: scores.datasets)
+        if variant == .ready { model.radarDataAge = RadarDataAge(manifest: scores, now: Date()) }
+        model.leaderboardUpdated = variant == .oldData ? "1 December 2026" : scores.source.lastUpdated
+        model.leaderboardVersion = scores.source.leaderboardVersion
+
+        guard variant == .ready || variant == .standard, let active else { return }
+        var policy = RadarPolicy(sizeLimit: model.settings.radarSizeLimit)
+        policy.language = model.settings.language
+        policy.engineVersion = catalog.engineVersion
+        let result = RadarScorer.evaluate(manifest: scored, activeRuntimeID: active.id,
+                                          speeds: catalog.macSpeeds ?? .init(), policy: policy)
+        model.waitingOnRuntimeCount = result.waitingOnRuntime.count
+        guard let candidate = result.upgrades.first, catalog.model(id: candidate.model.id) == candidate.model else { return }
+        model.suggestion = .init(
+            modelID: candidate.model.id, displayName: candidate.model.displayName, kind: candidate.kindOfModel,
+            figures: AppModelBinder.figures(for: candidate),
+            summary: candidate.reason == .moreAccurate
+                ? "fewer word errors on \(candidate.setWins) of \(candidate.setCount) benchmarks."
+                : candidate.comparison(with: active.displayName),
+            sizeText: ByteCountFormatter.string(fromByteCount: candidate.model.bytes, countStyle: .file))
     }
 
     private static var sampleHistory: [AppModel.HistoryItem] {
