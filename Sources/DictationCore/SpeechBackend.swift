@@ -46,6 +46,8 @@ public enum SpeechBackend: String, Sendable {
 }
 
 extension CatalogModel {
+    public var detectsLanguage: Bool { backend == .phonon && languages.count > 1 }
+
     public var backend: SpeechBackend? {
         guard let kind = SpeechBackend(rawValue: (file as NSString).pathExtension.lowercased()),
               (kind == .transcribe) == (assets == nil) else { return nil }

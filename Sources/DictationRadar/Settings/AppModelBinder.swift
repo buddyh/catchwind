@@ -97,6 +97,7 @@ final class AppModelBinder {
         codes.formUnion(controller.engine.languages)
         codes.insert(model.settings.language)
         setIfChanged(\.languages, codes.sorted { DictationLanguage.name($0) < DictationLanguage.name($1) })
+        setIfChanged(\.detectsLanguage, models.activeModel?.detectsLanguage == true)
         let used = DictationLanguage.resolve(model.settings.language, modelLanguages: controller.engine.languages)
         setIfChanged(\.languageFallback, used == model.settings.language ? nil : used)
     }
@@ -223,7 +224,8 @@ final class AppModelBinder {
                 return
             }
             let language = DictationLanguage.resolve(model.settings.language, modelLanguages: controller.engine.languages)
-            let job = FileTranscript(url: url, modelName: active.displayName, language: language)
+            let job = FileTranscript(url: url, modelName: active.displayName, language: language,
+                                     detectsLanguage: active.detectsLanguage)
             models.transcribingFile = true
             model.fileTranscript = job
             job.start(engine: controller.engine, vocabulary: controller.vocabulary.current(),

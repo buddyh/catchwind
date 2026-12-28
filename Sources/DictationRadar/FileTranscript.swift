@@ -11,6 +11,7 @@ final class FileTranscript: Identifiable {
     let url: URL
     let modelName: String
     let language: String
+    let detectsLanguage: Bool
     private(set) var state: State = .running
     private(set) var elapsed = 0.0
     private(set) var duration: Double?
@@ -20,10 +21,11 @@ final class FileTranscript: Identifiable {
     var showTimes = false
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    init(url: URL, modelName: String, language: String) {
+    init(url: URL, modelName: String, language: String, detectsLanguage: Bool = false) {
         self.url = url
         self.modelName = modelName
         self.language = language
+        self.detectsLanguage = detectsLanguage
     }
 
     var running: Bool { state == .running || state == .stopping }

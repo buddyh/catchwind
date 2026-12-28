@@ -205,6 +205,7 @@ final class AppModel {
     var languages: [String] = []
     /// Set when the active model doesn't have the chosen language.
     var languageFallback: String?
+    var detectsLanguage = false
 
     var vocabulary = Vocabulary()
     /// Why the vocabulary file can't be read or changed right now.
