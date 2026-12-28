@@ -58,10 +58,23 @@ extension SelfTest {
                 try models.store.adoptExisting(row)
             }
 
+            let reference = "And so my fellow Americans ask not what your country can do for you ask what you can do for your country"
+            func checkFile(_ row: CatalogModel, using recognizer: TranscriptionEngine) async throws {
+                stage = "transcribing a file with \(row.displayName)"
+                let job = FileTranscript(url: clip, modelName: row.displayName, language: "en", detectsLanguage: row.detectsLanguage)
+                await withCheckedContinuation { done in
+                    job.start(engine: recognizer, vocabulary: Vocabulary(parsing: ""), wordForWord: false) { done.resume() }
+                }
+                guard job.state == .complete,
+                      WordErrorRate.errors(reference: reference, hypothesis: job.text).percent <= 25 else { throw failed }
+                job.showTimes = true
+                guard job.text.hasPrefix("[0:00]") else { throw failed }
+                print("File and time marks passed: \(row.displayName)")
+            }
+
             func check(_ row: CatalogModel, on manager: ModelManager, using recognizer: TranscriptionEngine) async throws {
                 guard manager.activeModel == row, manager.isLoaded(row), !manager.isBusy else { throw failed }
                 let result = try await recognizer.transcribeNamingModel(pcm)
-                let reference = "And so my fellow Americans ask not what your country can do for you ask what you can do for your country"
                 guard result.modelPath == manager.store.fileURL(for: row).path,
                       WordErrorRate.errors(reference: reference, hypothesis: result.text).percent <= 25 else { throw failed }
             }
@@ -73,6 +86,7 @@ extension SelfTest {
                 try await check(row, on: models, using: engine)
                 print(String(format: "%@ switch_ms=%.0f clip_ms=%.0f", row.backend?.name ?? "model",
                              (loaded - start) / .milliseconds(1), (ContinuousClock.now - loaded) / .milliseconds(1)))
+                try await checkFile(row, using: engine)
             }
 
             try await select(gguf)
@@ -158,6 +172,7 @@ extension SelfTest {
                 guard await reopened.select(mlx, allowDownload: false) == nil else { throw failed }
                 try await check(mlx, on: reopened, using: fresh)
                 try await check(mlx, on: reopened, using: fresh)
+                try await checkFile(mlx, using: fresh)
                 guard fresh.languages == mlx.languages else { throw failed }
                 await reopened.revert()
                 try await check(sherpa, on: reopened, using: fresh)
