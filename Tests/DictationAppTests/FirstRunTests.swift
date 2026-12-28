@@ -1,8 +1,24 @@
 import Foundation
 import Testing
+import DictationCore
 @testable import DictationRadar
 
 @MainActor @Suite struct FirstRunTests {
+    @Test func todayShowsAutomaticDetectionOnlyForAnAutomaticModel() {
+        let name = "Catchwind.Language.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let model = AppModel(settings: SettingsStore(defaults: defaults))
+        model.settings.language = "ja"
+        model.languageFallback = "en"
+        model.detectsLanguage = true
+        #expect(model.languageLabel == "Auto-detect")
+        model.detectsLanguage = false
+        #expect(model.languageLabel == DictationLanguage.name("en"))
+        model.languageFallback = nil
+        #expect(model.languageLabel == DictationLanguage.name("ja"))
+    }
+
     @Test func aComparisonCannotCoverActiveRecordingControls() {
         let name = "Catchwind.Compare.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
