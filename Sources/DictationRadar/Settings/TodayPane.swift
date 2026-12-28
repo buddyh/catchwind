@@ -246,7 +246,7 @@ struct NoticeRow: View {
         case .setup: "Allow the microphone and keyboard shortcut to dictate. Files need neither."
         case .accessibility: model.settings.copyOnly ? "It watches for your dictation key." : "It watches for your dictation key and pastes the text."
         case .microphone: "Allow it in System Settings to dictate."
-        case .noModel: "Compare models for this Mac. Catchwind lets you know when a better one qualifies."
+        case .noModel: model.modelAvailabilityMessage ?? "Compare models for this Mac. Catchwind lets you know when a better one qualifies."
         case .catalogMissing: "This copy of the app is damaged. Install it again."
         case .update: "Install it when it suits you."
         case .modelNotLoaded: "Try it again, or choose another one."
@@ -258,7 +258,7 @@ struct NoticeRow: View {
         switch notice {
         case .setup: "Permissions"
         case .accessibility, .microphone: "Open Settings"
-        case .noModel: model.leaderboard.isEmpty ? "Models" : "Leaderboard"
+        case .noModel: model.modelAvailabilityMessage != nil || model.leaderboard.isEmpty ? "Models" : "Leaderboard"
         case .modelNotLoaded: "Models"
         case .betterModel: "View Leaderboard"
         case .catalogMissing: nil
@@ -271,7 +271,7 @@ struct NoticeRow: View {
         case .setup: model.open(.permissions)
         case .accessibility: model.openAccessibilitySettings()
         case .microphone: model.openMicrophoneSettings()
-        case .noModel: model.open(model.leaderboard.isEmpty ? .models : .radar)
+        case .noModel: model.open(model.modelAvailabilityMessage != nil || model.leaderboard.isEmpty ? .models : .radar)
         case .modelNotLoaded: model.open(.models)
         case .betterModel: model.open(.radar)
         case .catalogMissing: break

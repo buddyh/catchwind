@@ -317,9 +317,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guard let models else { return }
         modelsItem.submenu = models.buildMenu()
         if let active = models.activeModel, models.isLoaded(active) {
-            modelLine.title = "Model: \(active.displayName)"
+            let temporary = models.temporaryModel == nil ? "" : " (temporary)"
+            modelLine.title = "Model: \(active.displayName)" + temporary
         } else if let active = models.activeModel {
             modelLine.title = "Model: \(active.displayName) not loaded. Pick it under Models to retry."
+        } else if models.savedModelUnavailable {
+            modelLine.title = "Saved model unavailable. Pick another in Models."
         } else {
             modelLine.title = "Model: not installed. Pick one under Models."
         }

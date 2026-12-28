@@ -146,6 +146,7 @@ final class AppModel {
     /// False while a download, switch or test runs. Disable model buttons then.
     var canChangeModel = true
     var preparationMessage: String?
+    var modelAvailabilityMessage: String?
     var modelSwitchError: String?
     var switchingModelID: String?
     var chooseLeaderboardModel: (_ id: String, _ allowDownload: Bool) -> Void = { _, _ in }

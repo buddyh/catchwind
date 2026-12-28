@@ -103,15 +103,15 @@ final class AppModelBinder {
     }
 
     private func updateModels() {
-        let store = models.store
-        let selection = store.selection
+        let activeID = models.activeModel?.id
+        setIfChanged(\.modelAvailabilityMessage, models.availabilityMessage)
         let rows = models.catalog.models.map { m -> AppModel.ModelRow in
             AppModel.ModelRow(
                 id: m.id,
                 displayName: m.displayName,
                 detail: m.detailLine(),
                 sizeText: ByteCountFormatter.string(fromByteCount: m.bytes, countStyle: .file),
-                status: status(of: m, activeID: selection.activeID),
+                status: status(of: m, activeID: activeID),
                 isDefault: m.id == ModelLocator.defaultModelID,
                 averageWER: radar.averageWER(forRuntimeID: m.id),
                 isLocal: m.isLocal
@@ -338,7 +338,7 @@ final class AppModelBinder {
     private func selectModel(_ id: String, allowDownload: Bool) {
         guard let m = models.catalog.model(id: id) else { return }
         model.importNote = nil
-        // Already active and running: nothing to do. Active but not loaded: retry.
+        // An explicit choice can make a temporary fallback permanent.
         if m.id == models.store.selection.activeID, models.isLoaded(m) { return }
         model.modelSwitchError = nil
         Task { model.modelSwitchError = await models.select(m, allowDownload: allowDownload) }

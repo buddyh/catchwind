@@ -26,6 +26,15 @@ struct ModelsPane: View {
                     Spacer(minLength: 4)
                     Button("Open Leaderboard") { model.pane = .radar }
                 }
+                if let message = model.modelAvailabilityMessage {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(message).fixedSize(horizontal: false, vertical: true)
+                        if let active = rows.first(where: { $0.status == .active }) {
+                            Button("Keep \(active.displayName)") { model.selectModel(active.id, false) }
+                                .disabled(!model.canSwitchFromLeaderboard)
+                        }
+                    }
+                }
                 ModelSwitchProblem(model: model)
                 if model.importInProgress || !model.canChangeModel {
                     HStack(spacing: 8) {
