@@ -171,9 +171,79 @@ private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
         let keep = root.appendingPathComponent("voice.mlpackage/keep.txt")
         try weights.write(to: keep)
         #expect(throws: ModelStoreError.changedOnDisk(model.id)) { try store.remove(model) }
-        await #expect(throws: ModelStoreError.packageConflict) { try await store.install(model) }
+        await #expect(throws: ModelStoreError.unverifiedPackage(model.file)) { try await store.install(model) }
         #expect(try Data(contentsOf: keep) == weights)
         #expect(try Data(contentsOf: root.appendingPathComponent(weightPath)) == weights)
+    }
+
+    @Test func damagedLocalPackageExplainsHowToRetryWithoutChangingIt() async throws {
+        defer { try? fm.removeItem(at: dir) }
+        let downloader = PackageDownloader()
+        let store = ModelStore(directory: dir, downloader: downloader)
+        try await store.install(model)
+        try store.restoreSelection(activeID: "working", previousID: model.id)
+        let before = store.selection
+        let root = store.fileURL(for: model)
+        let weight = root.appendingPathComponent(weightPath)
+        let conflict = ModelStoreError.unverifiedPackage(model.file)
+        let message = try #require(conflict.errorDescription)
+        #expect(message.contains(model.file))
+        #expect(message.contains("Models → Show in Finder"))
+        #expect(message.contains("Download again"))
+
+        for bytes in [Data("x".utf8), Data("xyz".utf8)] {
+            // Truncation and same-size corruption must both point to the existing copy.
+            try bytes.write(to: weight, options: .atomic)
+            #expect(throws: conflict) { try store.adoptExisting(model) }
+            await #expect(throws: conflict) { try await store.install(model) }
+            #expect(store.selection == before)
+            #expect(try Data(contentsOf: weight) == bytes)
+        }
+        try fm.removeItem(at: weight)
+        await #expect(throws: conflict) { try await store.install(model) }
+        #expect(downloader.downloads == ["weight.bin", "decoder.bin"])
+        #expect(!fm.fileExists(atPath: weight.path))
+        let moved = dir.appendingPathComponent("set-aside")
+        try fm.moveItem(at: root, to: moved)
+        try await store.install(model)
+        #expect(store.isInstalled(model))
+        #expect(store.selection.activeID == "working")
+        #expect(try Data(contentsOf: moved.appendingPathComponent("decoder.bin")) == decoder)
+        #expect(downloader.downloads == ["weight.bin", "decoder.bin", "weight.bin", "decoder.bin"])
+    }
+
+    @Test func validCopiedPackageIsAdoptedWithoutADownload() async throws {
+        defer { try? fm.removeItem(at: dir) }
+        let downloader = PackageDownloader()
+        let store = ModelStore(directory: dir, downloader: downloader)
+        let root = store.fileURL(for: model)
+        let weight = root.appendingPathComponent(weightPath)
+        try fm.createDirectory(at: weight.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try weights.write(to: weight)
+        try decoder.write(to: root.appendingPathComponent("decoder.bin"))
+        let before = try #require(VerifiedFile.current(at: weight, sha256: ""))
+        try await store.install(model)
+        #expect(store.isInstalled(model))
+        #expect(VerifiedFile.current(at: weight, sha256: "") == before)
+        #expect(downloader.downloads.isEmpty)
+    }
+
+    @Test func localFileOrDanglingLinkBlocksTransferWithoutReplacement() async throws {
+        defer { try? fm.removeItem(at: dir) }
+        let downloader = PackageDownloader()
+        let store = ModelStore(directory: dir, downloader: downloader)
+        let path = store.fileURL(for: model)
+        let conflict = ModelStoreError.unverifiedPackage(model.file)
+        try weights.write(to: path)
+        await #expect(throws: conflict) { try await store.install(model) }
+        #expect(try Data(contentsOf: path) == weights)
+        try fm.removeItem(at: path)
+        let missing = dir.appendingPathComponent("absent")
+        try fm.createSymbolicLink(at: path, withDestinationURL: missing)
+        #expect(store.hasUnverifiedFile(model))
+        await #expect(throws: conflict) { try await store.install(model) }
+        #expect(try fm.destinationOfSymbolicLink(atPath: path.path) == missing.path)
+        #expect(downloader.downloads.isEmpty)
     }
 
     @Test func failedInstallPreservesBothFutureCollisionsAndReplacedDownloads() async throws {
@@ -246,7 +316,7 @@ private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
             }
             #expect(throws: ModelStoreError.packageConflict) { try ModelStore.packageContents(at: parent) }
             #expect(!store.isInstalled(model))
-            #expect(throws: ModelStoreError.packageConflict) { try store.adoptExisting(model) }
+            #expect(throws: ModelStoreError.unverifiedPackage(model.file)) { try store.adoptExisting(model) }
             #expect(throws: ModelStoreError.changedOnDisk(model.id)) { try store.remove(model) }
             #expect(try Data(contentsOf: original) == decoder)
             #expect(try Data(contentsOf: root.appendingPathComponent(weightPath)) == weights)
@@ -265,7 +335,7 @@ private final class PackageDownloader: ModelDownloading, @unchecked Sendable {
             }
         }
         let store = ModelStore(directory: dir, downloader: downloader)
-        await #expect(throws: ModelStoreError.packageConflict) { try await store.install(model) }
+        await #expect(throws: ModelStoreError.unverifiedPackage(model.file)) { try await store.install(model) }
         #expect(try Data(contentsOf: marker) == weights)
         #expect(try fm.contentsOfDirectory(atPath: dir.path) == [model.file])
         #expect(store.selection == ModelSelection())
