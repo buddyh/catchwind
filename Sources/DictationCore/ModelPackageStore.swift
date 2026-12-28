@@ -83,9 +83,8 @@ struct ModelPackage {
     private func hasExpectedLayout(at root: URL) -> Bool {
         for path in children.keys.sorted() {
             let url = path.isEmpty ? root : root.appendingPathComponent(path)
-            guard Self.isDirectory(url),
-                  let entries = try? FileManager.default.contentsOfDirectory(atPath: url.path),
-                  Set(entries) == children[path] else { return false }
+            guard let entries = try? ModelStore.packageContents(at: url),
+                  entries == children[path] else { return false }
         }
         return true
     }
@@ -124,12 +123,12 @@ struct ModelPackage {
         var info = stat()
         if lstat(root.path, &info) == -1, errno == ENOENT { return }
         guard let receipt, matches(receipt, at: root) else { throw ModelStoreError.changedOnDisk(model.id) }
-        try removeKnownFiles(at: root)
+        try removeKnownFiles(at: root, receipt: receipt)
     }
 
     /// Use only names from the validated catalog, anchored to open directories. Even a
     /// directory swapped in during cleanup cannot redirect deletion through a symlink.
-    func removeKnownFiles(at root: URL) throws {
+    private func removeKnownFiles(at root: URL, receipt: VerifiedPackage) throws {
         let failure = ModelStoreError.changedOnDisk(model.id)
         func removeChild(_ name: String, path: String, in parent: Int32) throws {
             let entries = children[path]
@@ -138,10 +137,23 @@ struct ModelPackage {
                 if fd == -1, errno == ENOENT { return }
                 guard fd != -1 else { throw failure }
                 defer { close(fd) }
+                var metadata = stat()
+                if fstatat(fd, ".DS_Store", &metadata, AT_SYMLINK_NOFOLLOW) == 0 {
+                    guard metadata.st_mode & S_IFMT == S_IFREG,
+                          unlinkat(fd, ".DS_Store", 0) == 0 || errno == ENOENT else { throw failure }
+                } else if errno != ENOENT {
+                    throw failure
+                }
                 for entry in entries {
                     let next = path.isEmpty ? entry : "\(path)/\(entry)"
                     try removeChild(entry, path: next, in: fd)
                 }
+            } else {
+                var file = stat()
+                guard let saved = receipt.files[path],
+                      fstatat(parent, name, &file, AT_SYMLINK_NOFOLLOW) == 0,
+                      file.st_mode & S_IFMT == S_IFREG,
+                      file.st_ino == saved.inode, file.st_size == saved.size else { throw failure }
             }
             guard unlinkat(parent, name, entries == nil ? 0 : AT_REMOVEDIR) == 0 || errno == ENOENT else {
                 throw failure
@@ -155,6 +167,17 @@ struct ModelPackage {
 }
 
 extension ModelStore {
+    /// Names for an exact layout check. Only Finder's regular metadata file is optional.
+    public static func packageContents(at directory: URL) throws -> Set<String> {
+        guard ModelPackage.isDirectory(directory) else { throw ModelStoreError.packageConflict }
+        var names = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
+        if names.remove(".DS_Store") != nil {
+            let metadata = directory.appendingPathComponent(".DS_Store")
+            guard VerifiedFile.current(at: metadata, sha256: "") != nil else { throw ModelStoreError.packageConflict }
+        }
+        return names
+    }
+
     /// SHA-256 of the sorted checksum list. Paths and content, independent of download order or mirror.
     public static func packageDigest(_ assets: [ModelAsset]) -> String {
         var hash = SHA256()

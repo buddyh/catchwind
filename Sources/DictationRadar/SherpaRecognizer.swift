@@ -1,4 +1,5 @@
 import CSherpa
+import DictationCore
 import Foundation
 
 /// The engine queue owns the recognizer and creates one stream per utterance.
@@ -52,12 +53,8 @@ final class SherpaRecognizer: LocalRecognizer {
 
         init(at root: URL) throws {
             func contents(_ directory: URL) throws -> Set<String> {
-                guard let attributes = try? FileManager.default.attributesOfItem(atPath: directory.path),
-                      attributes[.type] as? FileAttributeType == .typeDirectory,
-                      let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
-                    throw Failure.incomplete
-                }
-                return Set(files)
+                guard let files = try? ModelStore.packageContents(at: directory) else { throw Failure.incomplete }
+                return files
             }
             let files = try contents(root)
             if files == ["encoder-epoch-99-avg-1.onnx", "decoder-epoch-99-avg-1.onnx",
