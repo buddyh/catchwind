@@ -78,6 +78,7 @@ final class TranscriptionEngine: @unchecked Sendable {
         case .transcribe: try GGUFRecognizer(path: path)
         case .phonon: try PhononRecognizer(path: path)
         case .sherpa: try SherpaRecognizer(path: path)
+        case .mlx: try MLXRecognizer(path: path)
         case nil: throw ModelImportError.failedProbe
         }
     }

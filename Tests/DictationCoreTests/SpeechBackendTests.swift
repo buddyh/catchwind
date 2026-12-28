@@ -17,7 +17,7 @@ import Testing
         #expect(on14.model(id: "cohere-transcribe-2.0-nano")?.backend == .transcribe)
         #expect(on14.model(id: "speedasr-v1-65m")?.backend == .sherpa)
         #expect(on15.model(id: "phonon-2.5-english")?.backend == .phonon)
-        #expect(on15.models.count == source.models.count)
+        #expect(on15.models == source.models.filter { $0.backend != .mlx || SpeechBackend.mlxHelper != nil })
     }
 
     @Test func eachEngineHasItsOwnVersionAndLayout() throws {

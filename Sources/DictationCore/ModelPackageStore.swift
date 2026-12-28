@@ -14,7 +14,7 @@ struct ModelPackage {
     private let children: [String: Set<String>]
 
     static func validName(_ name: String) -> Bool {
-        validComponent(name) && (name.hasSuffix(".phonon") || name.hasSuffix(".sherpa"))
+        validComponent(name) && (name.hasSuffix(".phonon") || name.hasSuffix(".sherpa") || name.hasSuffix(".mlx"))
     }
 
     private static func validComponent(_ name: String) -> Bool {
