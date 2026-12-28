@@ -1,5 +1,7 @@
+import CSherpa
 import Foundation
 import Testing
+import TranscribeCpp
 @testable import DictationRadar
 
 @Suite struct SherpaRecognizerTests {
@@ -50,6 +52,20 @@ import Testing
         #expect(names["es"] == "Spanish")
         #expect(names["yue"] == "Cantonese")
         #expect(names["fil"] == "Filipino")
+    }
+
+    @Test func onlyRumbleRejectsResultsThatExhaustItsTokenBudget() throws {
+        let limit = CWRumbleMaxNewTokens
+        try SherpaRecognizer.Layout.rumble.validateTokenCount(limit - 1)
+        try SherpaRecognizer.Layout.speedASR.validateTokenCount(limit)
+        for count in [limit, limit + 1] {
+            do {
+                try SherpaRecognizer.Layout.rumble.validateTokenCount(count)
+                Issue.record("Rumble returned an unconfirmed prefix")
+            } catch TranscribeError.outputTruncated(_, nil) {
+                // The host retries the whole window, so no partial text can escape.
+            }
+        }
     }
 
     @Test func punctuationAndCasingFollowTheWord() {
