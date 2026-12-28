@@ -174,8 +174,25 @@ extension SelfTest {
                 try await check(mlx, on: reopened, using: fresh)
                 try await checkFile(mlx, using: fresh)
                 guard fresh.languages == mlx.languages else { throw failed }
-                await reopened.revert()
-                try await check(sherpa, on: reopened, using: fresh)
+
+                stage = "using an installed fallback without changing an unavailable selection"
+                let prior = reopened.store.selection
+                await fresh.unloadAndWait()
+                var limited = catalog
+                limited.models.removeAll { $0.backend == .mlx }
+                let reduced = ModelManager(catalog: limited, engine: fresh, directory: folder, downloader: Offline())
+                await reduced.loadActiveAtLaunch()
+                guard reduced.savedModelUnavailable, reduced.temporaryModel == gguf,
+                      reduced.store.selection == prior, !reduced.canRevert else { throw failed }
+                try await check(gguf, on: reduced, using: fresh)
+                await fresh.unloadAndWait()
+                let restored = ModelManager(catalog: catalog, engine: fresh, directory: folder, downloader: Offline())
+                await restored.loadActiveAtLaunch()
+                guard restored.store.selection == prior, restored.revertTarget == sherpa else { throw failed }
+                try await check(mlx, on: restored, using: fresh)
+                print("Temporary fallback preserved the saved MLX model and its revert target.")
+                await restored.revert()
+                try await check(sherpa, on: restored, using: fresh)
             }
             await fresh.unloadAndWait()
             print("Passed \(rows.count) engines, dictation guards, missing and changed files, load rollback, revert and reopen.")

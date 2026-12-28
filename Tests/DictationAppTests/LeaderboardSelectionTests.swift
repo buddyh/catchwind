@@ -21,6 +21,23 @@ import Testing
         #expect(!AppModel.ModelStatus.downloading(0.5).onDiskForLeaderboard)
     }
 
+    @Test func unavailableModelWithNoInstalledFallbackKeepsTheSavedSelection() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var limited = try catalog()
+        let saved = try #require(limited.models.first { $0.backend == .mlx })
+        limited.models.removeAll { $0.backend == .mlx }
+        let manager = ModelManager(catalog: limited, engine: TranscriptionEngine(), directory: folder)
+        try manager.store.restoreSelection(activeID: saved.id, previousID: ModelLocator.defaultModelID)
+        let before = manager.store.selection
+        await manager.loadActiveAtLaunch()
+        #expect(manager.savedModelUnavailable && manager.availabilityMessage != nil)
+        #expect(manager.activeModel == nil && manager.previousModel == nil)
+        #expect(!manager.isBusy && !manager.canRevert)
+        #expect(manager.store.selection == before)
+    }
+
     @Test func missingSavedFileDoesNotHideAnInstalledVariant() throws {
         let catalog = try catalog()
         let board = try RadarManifest.decode(Data(contentsOf:
