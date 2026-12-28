@@ -12,7 +12,9 @@ This example uses two installed models and a simulated wait for the alert. Open 
 
 Requires an Apple silicon Mac running macOS 14 or later. The first model download needs an internet connection and 0.5 to 2.4 GB of disk space.
 
-[Build Catchwind from source](#build-from-source). Quit any other copy before opening the app so only one listens for the shortcut. For daily use, move `build/Catchwind.app` to Applications before granting permissions.
+[Download Catchwind 0.2.1 for Mac](https://github.com/buddyh/catchwind/releases/download/v0.2.1/Catchwind-0.2.1.zip)
+
+Quit any other copy of Catchwind. Open the ZIP, move **Catchwind** to **Applications** and open it there before granting permissions. You can also [build from source](#build-from-source).
 
 The app includes a snapshot of the leaderboard. Live scores require the [data file](radar/v1.json) to be accessible at the configured address. If it is unavailable, the Leaderboard tab shows the last available results. You can still download compatible models and switch between them.
 
@@ -205,7 +207,9 @@ If the frontmost app has no focused field, the app still pastes.
 
 ## Updates
 
-Local builds do not check for new versions of the app. Rebuild from the latest source to update. Leaderboard refreshes and model downloads run independently.
+In the downloaded app, choose **Catchwind → Check for App Updates…**. You can turn automatic checks on or off in **Settings → About**. Updates require access to the release files without signing in. If they are unavailable, download the latest ZIP you have access to and replace the app in Applications after quitting it.
+
+For a source build, rebuild from the latest source to update. Leaderboard refreshes and model downloads run independently.
 
 ## Permissions
 
@@ -248,6 +252,7 @@ The app makes these network requests, and no others:
 
 | Request | When | What is sent |
 | --- | --- | --- |
+| App updates from GitHub in the downloaded app | When you check for updates or allow automatic checks | Sparkle requests the signed update feed and, for an update, the ZIP. These requests contain no recordings or transcripts. |
 | Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | A plain GET for one pinned file. No audio, no text. |
 | Radar refresh from `https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch, every 6 hours, on wake if overdue, 15 minutes after a failed check and when you choose Check Now | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
 
