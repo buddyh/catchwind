@@ -74,13 +74,34 @@ struct LocalModel {
         Memory.clearCache()
     }
 
-    func transcribe(_ request: Request) -> String {
+    func transcribe(_ request: Request) throws -> String {
         // Silent PCM can produce plausible text from an autoregressive model.
         guard request.samples.contains(where: { abs($0) > 0.00005 }) else { return "" }
-        let result = model.generate(
-            audio: MLXArray(request.samples), maxTokens: 384, temperature: 0,
-            language: request.language, chunkDuration: 15
+        let windows = splitAudioIntoChunks(
+            MLXArray(request.samples), sampleRate: model.sampleRate, chunkDuration: 15
+        ).map(\.0)
+        return try completeTranscript(windows, language: request.language, split: subdivide) { audio, limit in
+            // The wire accepts at most 30 seconds. Keep the decoder's own splitter inactive
+            // so its generation count applies to exactly one segment.
+            let result = model.generate(
+                audio: audio, maxTokens: limit, temperature: 0, language: request.language, chunkDuration: 31
+            )
+            guard result.segments?.count == 1 else { throw TranscriptError.unexpectedSegmentCount }
+            return (result.text, result.generationTokens)
+        }
+    }
+
+    /// Cut once near the quietest midpoint. Both children must retain at least one second.
+    private func subdivide(_ audio: MLXArray) -> (MLXArray, MLXArray)? {
+        let count = audio.dim(0)
+        let rate = model.sampleRate
+        guard count >= 2 * rate else { return nil }
+        let half = Float(count) / Float(2 * rate)
+        let cuts = splitAudioIntoChunks(
+            audio, sampleRate: rate, chunkDuration: half, minChunkDuration: 0,
+            searchExpandSec: min(half / 4, half - 1)
         )
-        return joinedTranscript(segments: result.segments, fallback: result.text, language: request.language)
+        guard let cut = cuts.first?.0.dim(0), cut >= rate, count - cut >= rate else { return nil }
+        return (audio[0..<cut], audio[cut..<count])
     }
 }
