@@ -13,6 +13,9 @@ final class ModelManager: NSObject {
     /// A download can finish after the user has started a new dictation.
     var isDictating: () -> Bool = { false }
     private(set) var isSwitching = false
+    private(set) var preparingModel: CatalogModel? {
+        didSet { onChange?() }
+    }
     private var busy = false {
         didSet { if busy != oldValue { onChange?() } }
     }
@@ -87,6 +90,8 @@ final class ModelManager: NSObject {
         guard let model = activeModel else { return }
         await reverifyIfNeeded(model)
         if store.isInstalled(model) {
+            if model.assets != nil { preparingModel = model }
+            defer { preparingModel = nil }
             do {
                 try await engine.load(path: store.fileURL(for: model).path)
             } catch {
@@ -149,6 +154,8 @@ final class ModelManager: NSObject {
                 downloading[model.id] = nil
             }
             guard canSwitchNow() else { return "Finish dictating, then choose Use." }
+            let prepared = try await preparePackage(model)
+            guard canSwitchNow() else { return "Finish dictating, then choose Use." }
             // The user can change languages while the file downloads or is
             // verified. Keep the file, but don't replace their working model.
             if let language = requiredLanguage?(), !model.languages.contains(language) {
@@ -156,7 +163,7 @@ final class ModelManager: NSObject {
                 onMessage?(message)
                 return message
             }
-            try await switchTo(model) { try self.store.activate(model) }
+            try await switchTo(model, prepared: prepared) { try self.store.activate(model) }
             onMessage?("Switched to \(model.displayName)")
             return nil
         } catch {
@@ -225,7 +232,9 @@ final class ModelManager: NSObject {
         await reverifyIfNeeded(previous)
         guard canSwitchNow() else { return }
         do {
-            try await switchTo(previous) { try self.store.revert() }
+            let prepared = try await preparePackage(previous)
+            guard canSwitchNow() else { return }
+            try await switchTo(previous, prepared: prepared) { try self.store.revert() }
             onMessage?("Back to \(previous.displayName)")
         } catch {
             onMessage?("Couldn't go back to \(previous.displayName)")
@@ -240,14 +249,27 @@ final class ModelManager: NSObject {
         return true
     }
 
+    private func preparePackage(_ model: CatalogModel) async throws -> TranscriptionEngine.Prepared? {
+        guard model.assets != nil else { return nil }
+        guard store.isInstalled(model) else { throw ModelStoreError.notInstalled(model.displayName) }
+        preparingModel = model
+        defer { preparingModel = nil }
+        return try await TranscriptionEngine.prepare(path: store.fileURL(for: model).path)
+    }
+
     /// Record the new selection first, then load. A failed load restores the
     /// old selection, so the menu never names a model the engine isn't running.
-    private func switchTo(_ model: CatalogModel, select: () throws -> Void) async throws {
+    private func switchTo(_ model: CatalogModel, prepared: TranscriptionEngine.Prepared?,
+                          select: () throws -> Void) async throws {
         guard store.isInstalled(model) else { throw ModelStoreError.notInstalled(model.id) }
         isSwitching = true
         defer { isSwitching = false }
         let before = store.selection
         try select()
+        if let prepared {
+            await engine.activate(prepared)
+            return
+        }
         do {
             try await engine.load(path: store.fileURL(for: model).path)
         } catch {
