@@ -84,9 +84,20 @@ public struct RadarManifest: Codable, Equatable, Sendable {
     public func linkingPackages(from catalog: RuntimeCatalog) -> RadarManifest {
         var result = self
         let byID = Dictionary(grouping: models.indices, by: { models[$0].leaderboardId })
+        // Reject incompatible and future packages before comparing scores. An
+        // unknown file must not push a real upgrade off the Pareto frontier.
+        for (index, row) in models.enumerated() {
+            guard let runtime = row.runtime else { continue }
+            guard !row.isCloudOnly, !runtime.isLocal, row.leaderboardId == runtime.leaderboardId,
+                  catalog.model(id: runtime.id) == runtime,
+                  runtime.canRun(ggufVersion: catalog.engineVersion) else {
+                result.models[index].runtime = nil
+                continue
+            }
+        }
         for model in catalog.models where model.assets != nil && !model.isLocal {
             guard let matches = byID[model.leaderboardId], matches.count == 1, let i = matches.first,
-                  result.models[i].kind == "open", result.models[i].runtime == nil,
+                  models[i].kind == "open", models[i].runtime == nil, result.models[i].runtime == nil,
                   model.canRun(ggufVersion: catalog.engineVersion) else { continue }
             result.models[i].runtime = model
         }
@@ -102,6 +113,7 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         for model in catalog.models where result.entry(runtimeID: model.id) == nil {
             guard var row = result.models.first(where: { $0.leaderboardId == model.leaderboardId }),
                   let original = row.runtime, !row.isCloudOnly, !model.isLocal,
+                  model.canRun(ggufVersion: catalog.engineVersion),
                   original.leaderboardId == row.leaderboardId, catalog.model(id: original.id) == original else { continue }
             row.runtime = model
             result.models.append(row)
