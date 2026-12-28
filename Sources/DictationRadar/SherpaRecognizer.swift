@@ -1,6 +1,7 @@
 import CSherpa
 import DictationCore
 import Foundation
+import TranscribeCpp
 
 /// The engine queue owns the recognizer and creates one stream per utterance.
 final class SherpaRecognizer: LocalRecognizer {
@@ -50,6 +51,13 @@ final class SherpaRecognizer: LocalRecognizer {
     /// layout, never by a display name or an arbitrary ONNX file.
     enum Layout {
         case speedASR, rumble
+
+        /// At the limit Sherpa returns a successful prefix without confirming
+        /// the end token. Discard it so the engine can retry shorter sections.
+        func validateTokenCount(_ count: Int32) throws {
+            guard self == .rumble, count >= CWRumbleMaxNewTokens else { return }
+            throw TranscribeError.outputTruncated(message: "Rumble reached its output limit.", partial: nil)
+        }
 
         init(at root: URL) throws {
             func contents(_ directory: URL) throws -> Set<String> {
@@ -119,13 +127,17 @@ final class SherpaRecognizer: LocalRecognizer {
         guard !samples.isEmpty else { return "" }
         guard let stream = createStream(recognizer) else { throw Failure.decode }
         defer { destroyStream(stream) }
-        if layout == .rumble, let (_, name) = Self.rumbleLanguages.first(where: { $0.0 == language }) {
+        if layout == .rumble {
+            // With auto-detection Sherpa strips the generated language prefix
+            // from the token count, hiding an exhausted output budget.
+            let name = Self.rumbleLanguages.first { $0.0 == language }?.1 ?? "English"
             setOption(stream, "language", name)
         }
         samples.withUnsafeBufferPointer { accept(stream, 16_000, $0.baseAddress, Int32($0.count)) }
         decode(recognizer, stream)
         guard let result = getResult(stream) else { throw Failure.decode }
         defer { destroyResult(result) }
+        try layout.validateTokenCount(result.pointee.count)
         guard let text = result.pointee.text, let raw = String(validatingCString: text) else { throw Failure.decode }
         // Only SpeedASR encodes punctuation as VoiceA markers. In Rumble
         // output a literal angle bracket can be part of the dictated text.

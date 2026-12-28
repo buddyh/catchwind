@@ -33,6 +33,8 @@ static inline const SherpaOnnxOfflineRecognizer *CWCreateSpeedASR(
 
 // Rumble uses the Qwen3-ASR decoder. The pinned runtime reads its control
 // tokens from the tokenizer and builds the system prompt for each stream.
+static const int32_t CWRumbleMaxNewTokens = 384;
+
 static inline const SherpaOnnxOfflineRecognizer *CWCreateRumble(
     CWCreateRecognizer create, const char *frontend, const char *encoder,
     const char *decoder, const char *tokenizer) {
@@ -44,7 +46,7 @@ static inline const SherpaOnnxOfflineRecognizer *CWCreateRumble(
     c.model_config.qwen3_asr.decoder = decoder;
     c.model_config.qwen3_asr.tokenizer = tokenizer;
     c.model_config.qwen3_asr.max_total_len = 1024;
-    c.model_config.qwen3_asr.max_new_tokens = 384;
+    c.model_config.qwen3_asr.max_new_tokens = CWRumbleMaxNewTokens;
     c.model_config.num_threads = 3;
     c.model_config.provider = "cpu";
     c.decoding_method = "greedy_search";
