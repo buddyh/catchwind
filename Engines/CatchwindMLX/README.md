@@ -24,11 +24,13 @@ Qwen3-ASR uses the five-file MLX conversion and assembles its tokenizer in memor
 
 The wire is binary and sequential. Every reply is a little-endian UInt32 byte length followed by UTF-8 bytes. The first reply contains `READY` after model warmup. Allow for cold shader preparation.
 
+The worker splits audio near quiet points around 15-second boundaries. It checks the 384-token limit separately for every segment. A segment that reaches the limit is decoded again in smaller parts. If a split cannot leave at least one second on both sides, the worker closes the channel with an error before returning any part of that request.
+
 Each request contains a little-endian UInt32 sample count from 1 through 480000, two lowercase ASCII language bytes such as `en`, and exactly that many finite Float32 samples, little-endian, mono, 16 kHz. The worker checks each code against the selected model. Filipino uses `tl` on the wire for the catalog code `fil`. Cantonese (`yue`) cannot fit in the two-byte field. One reply follows each request. A zero-byte reply means no transcript. A closed input between requests ends the process normally. Malformed packets, unsupported language codes and load failures close the channel with nonzero exit status. Discard the child on failure.
 
 ## Verify
 
-Test the transcript boundary rules without downloading a model.
+Test segment spacing, nested retries and failure at the minimum window size without downloading a model.
 
 ```sh
 swiftc Sources/Transcript.swift tests/TranscriptTests.swift -o "$work/test-transcript"
