@@ -36,8 +36,8 @@ def load(path):
         return array.array("f", (v / 32768.0 for v in pcm)).tobytes()
 
 
-def frame(pcm):
-    return struct.pack("<I2s", len(pcm) // 4, b"en") + pcm
+def frame(pcm, language=b"en"):
+    return struct.pack("<I2s", len(pcm) // 4, language) + pcm
 
 
 def take(stream, count):
@@ -108,11 +108,19 @@ for binary in [helper] + [contents/"Frameworks"/(name+".framework")/name for nam
     require(os.fsencode(Path.home()) + b"/" not in data, "personal build path in " + binary.name)
     require(b"HF_TOKEN" not in data, "unexpected Hub client in " + binary.name)
 initial = model_state()
-require(set(initial)==set(json.loads((Path(__file__).resolve().parents[1]/"model.json").read_bytes())["files"]),
-        "test model must contain exactly the five input files")
+root = Path(__file__).resolve().parents[1]
+layouts = json.loads((root / "model.json").read_bytes())
+matches = [name for name, spec in layouts.items() if set(spec["files"]) == set(initial)]
+require(len(matches)==1, "unknown test model layout")
+catalog = json.loads((root.parents[1] / "data/runtime-catalog.json").read_bytes())
+entry = next(m for m in catalog["models"] if m["file"] == matches[0])
+codes = ["tl" if code == "fil" else code for code in entry["languages"]]
 sample = load(args.wav)
 checks = [("short",frame(sample),args.expect),("one silent sample",frame(bytes(4)),""),
           ("maximum silent packet",frame(bytes(480000*4)),"")]
+for code in codes:
+    require(len(code) == 2, "catalog language cannot fit in a packet")
+    checks.append((f"silent {code}", frame(bytes(4), code.encode("ascii")), ""))
 if args.second_wav:
     require(args.second_expect, "supply expected words for the second WAV")
     second = load(args.second_wav)
@@ -133,6 +141,9 @@ with tempfile.TemporaryDirectory() as tmp:
     ]:
         run(tmp,bad=packet)
         print("Rejected",label,flush=True)
+    if codes == ["en"]:
+        run(tmp, bad=frame(bytes(4), b"fr"))
+        print("Rejected unsupported language", flush=True)
     broken = Path(tmp)/"broken"
     broken.mkdir()
     run(tmp,use_model=broken,invalid_model=True)
@@ -144,5 +155,10 @@ with tempfile.TemporaryDirectory() as tmp:
             os.link(model/name,broken/name)
     run(tmp,use_model=broken,invalid_model=True)
     print("Rejected altered configuration",flush=True)
+    (broken/"config.json").replace(Path(tmp)/"bad-config")
+    os.link(model/"config.json", broken/"config.json")
+    (broken/"extra.safetensors").write_bytes(b"unverified")
+    run(tmp,use_model=broken,invalid_model=True)
+    print("Rejected unverified weights", flush=True)
 require(model_state() == initial,"model files changed during inference")
 print("PASS. Network denied. Model directory unchanged. Clean binary channel and shutdown.")
