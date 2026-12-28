@@ -2,7 +2,7 @@
 
 Catchwind is a Mac dictation app that watches the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard) for better speech models. When a compatible model qualifies, you get a menu bar alert. Open the leaderboard to see what improved and switch there. Your next dictation uses the model you picked.
 
-Hold Right Option, speak and release to paste. You can also transcribe a voice memo or a video. Speech recognition runs on your Mac with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). No account is required.
+Hold your dictation shortcut, speak, then release to paste. You can also transcribe a voice memo or a video. Speech recognition runs on your Mac with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). No account is required.
 
 <img src=".github/images/leaderboard.png" width="760" alt="Catchwind recommends Cohere Transcribe 2 Nano over Parakeet. The Leaderboard tab shows English word error rates, file sizes and a Use button for installed models.">
 
@@ -26,16 +26,24 @@ keep working offline.
 For files, you can go straight to **Today** and drop in a recording.
 For live dictation, open **Settings → Permissions** and grant Microphone
 and Accessibility to the copy of Catchwind you plan to keep.
-Click in a new document, hold Right Option, say a sentence
-and release. If typing fails, check **Settings → Permissions**. Right-click the menu bar icon and choose **Copy Last Transcript** to recover text when history is on.
+In **Settings → General**, check **Dictation key**. Pick a preset or choose
+**Record Shortcut** to [set your own shortcut](#custom-shortcut).
+
+Click where you want the text to go. Hold your shortcut, say a sentence,
+then release to paste. If the text doesn’t appear, check **Settings → Permissions**.
+With history on, you can also right-click the menu bar icon and choose
+**Copy Last Transcript**.
 
 ## Use
 
-- Hold Right Option and speak. Release to transcribe and paste. While you
-  speak, lines in a small pill at the bottom of the screen move with your voice.
+- In **Hold to talk** mode, hold your dictation shortcut while you speak.
+  Release it to transcribe and paste. The lines at the bottom of the screen
+  move with your voice.
 - Holds shorter than 0.25 seconds are ignored as accidental taps.
-- Double-tap the dictation key to keep dictating hands-free. Press it again to
-  stop and paste. See Hands-free dictation.
+- In the same mode, double-tap your shortcut for [hands-free dictation](#hands-free-dictation).
+  Press it again to stop and paste.
+- If you prefer separate presses, choose **Press to start and stop** in
+  **Settings → General**.
 - Press Escape while dictating to cancel.
 - If you press another key while holding the dictation key, the hold is treated
   as a normal shortcut (such as an Option chord) and the recording is cancelled.
@@ -104,8 +112,8 @@ password field took over the keyboard, the app notices and ends the hold.
 
 ### Custom shortcut
 
-In Settings > General, choose Record Shortcut and press the keys you want. You
-can use:
+In **Settings → General**, choose **Record Shortcut** under **Dictation key**
+and press the keys you want. Catchwind accepts these combinations.
 
 - Two or more of Control, Option, Command and Fn with another key, such as
   Control-Option-D. Shift can be added.
