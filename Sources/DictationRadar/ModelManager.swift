@@ -10,6 +10,9 @@ final class ModelManager: NSObject {
     let store: ModelStore
     private let engine: TranscriptionEngine
     private var downloading: [String: Double] = [:]
+    /// Used only when the saved selection belongs to an unavailable backend.
+    /// Keep it out of selection.json so the full build can still restore the user's choice.
+    private(set) var temporaryModel: CatalogModel?
     /// A download can finish after the user has started a new dictation.
     var isDictating: () -> Bool = { false }
     private(set) var isSwitching = false
@@ -73,8 +76,42 @@ final class ModelManager: NSObject {
     /// True when "Revert" can run now.
     var canRevert: Bool { !isBusy && !isTesting && !isDictating() && revertTarget != nil }
 
-    var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) }
-    var previousModel: CatalogModel? { store.selection.previousID.flatMap(catalog.model(id:)) }
+    var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) ?? temporaryModel }
+
+    var previousModel: CatalogModel? {
+        guard !savedModelUnavailable else { return nil }
+        return store.selection.previousID.flatMap(catalog.model(id:))
+    }
+
+    var savedModelUnavailable: Bool {
+        guard let id = store.selection.activeID else { return false }
+        return catalog.model(id: id) == nil
+    }
+
+    var availabilityMessage: String? {
+        guard savedModelUnavailable else { return nil }
+        let explanation = "Your saved model can’t run in this copy of Catchwind."
+        guard let temporaryModel else { return explanation + " Pick a model below or choose Show in Finder to see your files." }
+        return explanation + " Using \(temporaryModel.displayName) for now. Your saved choice hasn’t changed."
+    }
+
+    private func loadTemporaryModel() async {
+        let previous = store.selection.previousID.flatMap(catalog.model(id:))
+        let fallback = catalog.model(id: ModelLocator.defaultModelID)
+        let candidates = [fallback, previous?.id == fallback?.id ? nil : previous]
+        for model in candidates.compactMap({ $0 }) {
+            await reverifyIfNeeded(model)
+            guard store.isInstalled(model) else { continue }
+            if model.assets != nil { preparingModel = model }
+            defer { preparingModel = nil }
+            do {
+                try await engine.load(path: store.fileURL(for: model).path)
+                temporaryModel = model
+                onMessage?("Using \(model.displayName) for now. Your saved model is unavailable.")
+                return
+            } catch { continue }
+        }
+    }
 
     /// On launch: verify any file copied in by hand, pick a default if nothing
     /// is active yet, then load the active model.
@@ -83,6 +120,10 @@ final class ModelManager: NSObject {
         // verifies and loads, and launch can't load over a newer choice.
         busy = true
         defer { busy = false; onChange?() }
+        if savedModelUnavailable {
+            await loadTemporaryModel()
+            return
+        }
         if store.selection.activeID == nil, let fallback = catalog.model(id: ModelLocator.defaultModelID) {
             await reverifyIfNeeded(fallback)
             if store.isInstalled(fallback) { try? store.activate(fallback) }
@@ -265,13 +306,18 @@ final class ModelManager: NSObject {
         isSwitching = true
         defer { isSwitching = false }
         let before = store.selection
-        try select()
-        if let prepared {
-            await engine.activate(prepared)
-            return
+        if let temporaryModel {
+            try store.restoreSelection(activeID: model.id, previousID: model.id == temporaryModel.id ? nil : temporaryModel.id)
+        } else {
+            try select()
         }
         do {
-            try await engine.load(path: store.fileURL(for: model).path)
+            if let prepared {
+                await engine.activate(prepared)
+            } else {
+                try await engine.load(path: store.fileURL(for: model).path)
+            }
+            temporaryModel = nil
         } catch {
             try? store.restoreSelection(activeID: before.activeID, previousID: before.previousID)
             throw error
@@ -297,7 +343,7 @@ final class ModelManager: NSObject {
     func buildMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false // honor isEnabled while busy or testing
-        let activeID = store.selection.activeID
+        let activeID = activeModel?.id
         for model in catalog.models {
             let size = ByteCountFormatter.string(fromByteCount: model.bytes, countStyle: .file)
             let installed = store.isInstalled(model)
