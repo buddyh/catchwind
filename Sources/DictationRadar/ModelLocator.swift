@@ -40,7 +40,9 @@ enum ModelLocator {
             candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("data/runtime-catalog.json"))
         }
         for url in candidates {
-            if let data = try? Data(contentsOf: url), let catalog = try? RuntimeCatalog.decode(data) { return catalog }
+            if let data = try? Data(contentsOf: url), let catalog = try? RuntimeCatalog.decode(data) {
+                return catalog.availableOnThisMac()
+            }
         }
         return nil
     }
