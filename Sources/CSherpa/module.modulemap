@@ -1,0 +1,4 @@
+module CSherpa [system] {
+    header "SherpaBridge.h"
+    export *
+}
