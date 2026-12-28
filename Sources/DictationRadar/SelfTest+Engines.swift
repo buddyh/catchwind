@@ -182,9 +182,10 @@ extension SelfTest {
                 limited.models.removeAll { $0.backend == .mlx }
                 let reduced = ModelManager(catalog: limited, engine: fresh, directory: folder, downloader: Offline())
                 await reduced.loadActiveAtLaunch()
-                guard reduced.savedModelUnavailable, reduced.temporaryModel == gguf,
+                let expectedFallback = gguf.id == ModelLocator.defaultModelID ? gguf : sherpa
+                guard reduced.savedModelUnavailable, reduced.temporaryModel == expectedFallback,
                       reduced.store.selection == prior, !reduced.canRevert else { throw failed }
-                try await check(gguf, on: reduced, using: fresh)
+                try await check(expectedFallback, on: reduced, using: fresh)
                 await fresh.unloadAndWait()
                 let restored = ModelManager(catalog: catalog, engine: fresh, directory: folder, downloader: Offline())
                 await restored.loadActiveAtLaunch()
