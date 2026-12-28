@@ -1,0 +1,91 @@
+{
+  "sources": {
+    "mlx-swift": {
+      "repo": "ml-explore/mlx-swift",
+      "rev": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+      "include": [
+        "Source/MLXFast/"
+      ],
+      "sha256": "79aeee4e198e9538f9be7389c7563eff9b795ba4657517117e80c7356a4df947"
+    },
+    "swift-collections": {
+      "repo": "apple/swift-collections",
+      "rev": "88754449ab766a739610b660e117762115fabc9c",
+      "include": [
+        "Package.swift",
+        "Sources/",
+        "Tests/"
+      ],
+      "sha256": "dcef63bc26e29089d18089abbc4ffaa932d38b94d7d0bc807cdada2a038c64d1"
+    },
+    "swift-jinja": {
+      "repo": "huggingface/swift-jinja",
+      "rev": "3104efda56131c37dda52e9142f02cc2425c02e6",
+      "include": [
+        "Sources/Jinja/"
+      ],
+      "sha256": "5769f5ef9bc7a244b513dee243cd0cc09c5f09fd4668ab7d524f19b257bdf606"
+    },
+    "swift-numerics": {
+      "repo": "apple/swift-numerics",
+      "rev": "0c0290ff6b24942dadb83a929ffaaa1481df04a2",
+      "include": [
+        "Package.swift",
+        "Sources/",
+        "Tests/"
+      ],
+      "sha256": "d245f3fb06086ad0ea493b40d0a1058f17529344b5fd52ca4a7f4271240810c8"
+    },
+    "swift-transformers": {
+      "repo": "huggingface/swift-transformers",
+      "rev": "402a8a1105f52038b0949d9596981fc9e32bed17",
+      "include": [
+        "Sources/Hub/BinaryDistinct.swift",
+        "Sources/Hub/Config.swift",
+        "Sources/Hub/YYJSONParser.swift",
+        "Sources/Tokenizers/"
+      ],
+      "sha256": "53acafa0b2ec44a64cdd15d2efebae30db9eabadacfb1b4c30a45c4abfba05a5"
+    },
+    "yyjson": {
+      "repo": "ibireme/yyjson",
+      "rev": "6447536015f3d600f3d65323b10976103b337ca7",
+      "include": [
+        "src/"
+      ],
+      "sha256": "13d53411c9d818836a2dc0b3f4be40c34ee4e0fcd21ff903e0aebbfd52e9e08d"
+    },
+    "mlx-audio-swift": {
+      "repo": "Neywa-Labs/mlx-audio-swift",
+      "rev": "ea001a1087a813abd1d73d7267fb9f807bddb319",
+      "include": [
+        "Sources/MLXAudioCore/",
+        "Sources/MLXAudioSTT/Generation.swift",
+        "Sources/MLXAudioSTT/Models/GLMASR/STTOutput.swift",
+        "Sources/MLXAudioSTT/Models/Qwen3ASR/Qwen3ASR.swift",
+        "Sources/MLXAudioSTT/Models/Qwen3ASR/Qwen3ASRConfig.swift"
+      ],
+      "sha256": "96c4ca05131ef3a18602340c6da2fc43e878eb4a0318fb688d541f42c544363e",
+      "exclude": [
+        "Sources/MLXAudioCore/ModelUtils.swift"
+      ]
+    }
+  },
+  "frameworks": {
+    "Cmlx": {
+      "url": "https://github.com/ml-explore/mlx-swift/releases/download/0.33.0/Cmlx.xcframework.zip",
+      "sha256": "67da652fdfe7009d1b752956e3a53ade2483b10449e82acd10ffb78a810a6fea",
+      "size": 228419768
+    },
+    "MLX": {
+      "url": "https://github.com/ml-explore/mlx-swift/releases/download/0.33.0/MLX.xcframework.zip",
+      "sha256": "a50d4557fb5e1da74502dd7aa2d5e0355437ca70823547d8b6bd6fe893636547",
+      "size": 17594839
+    },
+    "MLXNN": {
+      "url": "https://github.com/ml-explore/mlx-swift/releases/download/0.33.0/MLXNN.xcframework.zip",
+      "sha256": "dd7577b32766ce6f4a425874148e01c86932e280e62b265593e29a59368a4b1b",
+      "size": 9493546
+    }
+  }
+}
