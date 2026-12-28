@@ -406,6 +406,7 @@
       "minEngine": "0.33.0",
       "quant": "MLX \u00b7 BF16",
       "file": "aispeech-asr-1206.mlx",
+      "minimumMemoryGiB": 16,
       "revision": "39b01beffffe49f1c86a214d0d05341d6fbb903a",
       "url": "https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a",
       "sha256": "11daa3076824ac512f18f1bb8c40c3c8f2e9ee53950aeefe0102056314a8a4f6",

@@ -54,7 +54,10 @@ extension CatalogModel {
         return kind
     }
 
-    public func canRun(ggufVersion: String, macOSMajor: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion) -> Bool {
+    public func canRun(ggufVersion: String,
+                       macOSMajor: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
+                       physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> Bool {
+        if let minimumMemoryGiB, minimumMemoryGiB > Int(physicalMemory >> 30) { return false }
         guard let version = backend?.availableVersion(gguf: ggufVersion, macOSMajor: macOSMajor) else { return false }
         return RadarScorer.versionAtLeast(version, minEngine)
     }

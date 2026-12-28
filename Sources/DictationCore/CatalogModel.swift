@@ -30,6 +30,8 @@ public struct CatalogModel: Codable, Equatable, Sendable, Identifiable {
     public var sha256: String
     public var bytes: Int64
     public var assets: [ModelAsset]?
+    /// Optional working-memory floor for a reviewed checkpoint, independent of its download size.
+    public var minimumMemoryGiB: Int?
 
     public init(id: String, leaderboardId: String, displayName: String, license: String,
                 languages: [String], minEngine: String, quant: String, file: String,
