@@ -2,7 +2,7 @@
   "schema": 1,
   "engine": "transcribe.cpp",
   "engineVersion": "0.6.0",
-  "note": "Reviewed model files linked by leaderboard ID. Each .gguf is a single file. Each .phonon or .sherpa package pins every asset by revision, size and SHA-256. The engine version above applies to GGUF.",
+  "note": "Reviewed model files linked by leaderboard ID. Each .gguf is a single file. Each .phonon, .sherpa or .mlx package pins every asset by revision, size and SHA-256. The engine version above applies to GGUF.",
   "models": [
     {
       "id": "cohere-transcribe-2.0-nano",
@@ -316,6 +316,82 @@
           "url": "https://huggingface.co/csukuangfj/sherpa-onnx-rumble-2-flash-int8-2026-12-04/resolve/aab9cec2de7fd216fe9e1ff3320b3ad6456cf345/tokenizer/tokenizer_config.json",
           "sha256": "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb",
           "bytes": 13640
+        }
+      ]
+    },
+    {
+      "id": "qwen3-asr-0.6b",
+      "leaderboardId": "Qwen/Qwen3-ASR-0.6B-hf",
+      "displayName": "Qwen3 ASR 0.6B",
+      "license": "Apache-2.0",
+      "languages": [
+        "en",
+        "zh",
+        "ar",
+        "de",
+        "fr",
+        "es",
+        "pt",
+        "id",
+        "it",
+        "ko",
+        "ru",
+        "th",
+        "vi",
+        "ja",
+        "tr",
+        "hi",
+        "ms",
+        "nl",
+        "sv",
+        "da",
+        "fi",
+        "pl",
+        "cs",
+        "fil",
+        "fa",
+        "el",
+        "ro",
+        "hu",
+        "mk"
+      ],
+      "minEngine": "0.33.0",
+      "quant": "MLX \u00b7 4-bit",
+      "file": "qwen3-asr-0.6b.mlx",
+      "revision": "313d850181767edf09f00a9c289becca70e58cd0",
+      "url": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/tree/313d850181767edf09f00a9c289becca70e58cd0",
+      "sha256": "db31b11f9304f97d4d5f8db0dd16aeb8726614a7c5b37921cae4de84691e71c5",
+      "bytes": 712705305,
+      "assets": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/resolve/313d850181767edf09f00a9c289becca70e58cd0/config.json",
+          "sha256": "923618cf5ca452fda0253a6be5c1a17f94a2e4851d3b98beb45848565587bd72",
+          "bytes": 7187
+        },
+        {
+          "path": "merges.txt",
+          "url": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/resolve/313d850181767edf09f00a9c289becca70e58cd0/merges.txt",
+          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+          "bytes": 1671853
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/resolve/313d850181767edf09f00a9c289becca70e58cd0/tokenizer_config.json",
+          "sha256": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
+          "bytes": 12487
+        },
+        {
+          "path": "vocab.json",
+          "url": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/resolve/313d850181767edf09f00a9c289becca70e58cd0/vocab.json",
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+          "bytes": 2776833
+        },
+        {
+          "path": "model.safetensors",
+          "url": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/resolve/313d850181767edf09f00a9c289becca70e58cd0/model.safetensors",
+          "sha256": "70c7e67e588062adce4f10796e47ad42ead51c6671eda61a0987eae38ca95ddf",
+          "bytes": 708236945
         }
       ]
     }
