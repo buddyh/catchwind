@@ -98,7 +98,7 @@ enum SettingsSnapshot {
         Shot(name: "first-run", pane: .today, variant: .firstRun),
         Shot(name: "first-model", pane: .models, variant: .firstRun),
         Shot(name: "today-ready", pane: .today, variant: .ready),
-        Shot(name: "radar-ready", pane: .radar, variant: .ready, height: 945),
+        Shot(name: "radar-ready", pane: .radar, variant: .ready, height: 904),
         Shot(name: "models-ready", pane: .models, variant: .ready, height: 1030),
         Shot(name: "vocabulary-ready", pane: .vocabulary, variant: .ready),
         Shot(name: "today-new", pane: .today, variant: .quiet),
