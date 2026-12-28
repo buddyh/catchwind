@@ -9,9 +9,9 @@ extension CatalogModel {
             .joined(separator: ", ")
     }
 
-    /// One line for the Settings model list, e.g. "Q8_0 · Apache-2.0 · English".
+    /// Show which runtime will handle the selected file, alongside its format and language.
     public func detailLine(locale: Locale = Locale(identifier: "en")) -> String {
-        [quant, license, languageSummary(locale: locale)]
+        [backend == .transcribe ? SpeechBackend.transcribe.name : "", quant, license, languageSummary(locale: locale)]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }

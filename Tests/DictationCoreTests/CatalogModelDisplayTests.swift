@@ -11,7 +11,7 @@ import Testing
     }
 
     @Test func englishOnly() {
-        #expect(model(languages: ["en"]).detailLine() == "Q8_0 · Apache-2.0 · English")
+        #expect(model(languages: ["en"]).detailLine() == "transcribe.cpp · Q8_0 · Apache-2.0 · English")
     }
 
     @Test func fewLanguagesAreNamed() {
@@ -23,6 +23,6 @@ import Testing
     }
 
     @Test func noLanguagesDropsTheSegment() {
-        #expect(model(languages: []).detailLine() == "Q8_0 · Apache-2.0")
+        #expect(model(languages: []).detailLine() == "transcribe.cpp · Q8_0 · Apache-2.0")
     }
 }
