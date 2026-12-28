@@ -10,14 +10,16 @@ case "${1-}" in
 esac
 ./scripts/fetch-engine.sh
 if "$include_mlx"; then
-  zsh Engines/CatchwindMLX/compile.sh "$PWD/.build/LocalMLX"
+  key="$(cat Engines/CatchwindMLX/{inputs.json,prepare.py} | shasum -a 256 | cut -c1-16)"
+  mlx_build="$PWD/.build/LocalMLX-$key"
+  zsh Engines/CatchwindMLX/compile.sh "$mlx_build"
 fi
 swift build -c release --arch arm64
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
 APP="build/Catchwind.app"
 rm -rf "$APP"
 if "$include_mlx"; then
-  zsh Engines/CatchwindMLX/stage.sh "$PWD/.build/LocalMLX" "$PWD/$APP"
+  zsh Engines/CatchwindMLX/stage.sh "$mlx_build" "$PWD/$APP"
 fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/DictationRadar" "$APP/Contents/MacOS/DictationRadar"
