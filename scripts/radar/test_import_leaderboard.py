@@ -129,12 +129,14 @@ class BuildManifestTests(unittest.TestCase):
         package = {**catalog["models"][0], "id": "phonon-2.5-english",
                    "leaderboardId": "FermionResearch/Phonon-2.5-English",
                    "file": "phonon-2.5-english.phonon", "minEngine": "1.0.0",
+                   "minimumMemoryGiB": 16,
                    "assets": [{"path": "decoder.bin", "bytes": 3, "sha256": "a" * 64,
                                "url": "https://example.invalid/decoder.bin"}]}
         catalog["models"].append(package)
         manifest = imp.build_manifest(FIXTURE, catalog, NOW)
         runtime = {m["runtime"]["id"]: m["runtime"] for m in manifest["models"] if m["runtime"]}
         self.assertEqual(runtime[package["id"]]["assets"], package["assets"])
+        self.assertEqual(runtime[package["id"]]["minimumMemoryGiB"], 16)
         self.assertNotIn("assets", runtime[catalog["models"][0]["id"]])
 
     def test_catalog_model_missing_from_board_is_left_out(self):

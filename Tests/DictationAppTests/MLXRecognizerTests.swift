@@ -43,6 +43,9 @@ import Testing
         #expect(catalog.model(id: "phonon-2.5-english")?.detectsLanguage == false)
         #expect(!qwen.detectsLanguage)
         #expect(!aispeech.canRun(ggufVersion: "9.0.0", macOSMajor: 13))
-        #expect(aispeech.canRun(ggufVersion: "0.1.0", macOSMajor: 14) == (SpeechBackend.mlxHelper != nil))
+        #expect(!aispeech.canRun(ggufVersion: "0.1.0", macOSMajor: 14, physicalMemory: 8 << 30))
+        let available = SpeechBackend.mlxHelper != nil
+        #expect(qwen.canRun(ggufVersion: "0.1.0", macOSMajor: 14, physicalMemory: 8 << 30) == available)
+        #expect(aispeech.canRun(ggufVersion: "0.1.0", macOSMajor: 14, physicalMemory: 16 << 30) == available)
     }
 }
