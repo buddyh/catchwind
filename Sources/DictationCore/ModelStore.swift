@@ -292,8 +292,15 @@ public final class ModelStore: @unchecked Sendable {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
-            hasher.update(data: chunk)
+        // FileHandle can keep autoreleased buffers until the surrounding task
+        // returns. Drain each one before reading the next multi-megabyte chunk.
+        while true {
+            let didRead = try autoreleasepool {
+                guard let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty else { return false }
+                hasher.update(data: chunk)
+                return true
+            }
+            if !didRead { break }
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
