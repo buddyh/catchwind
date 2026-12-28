@@ -1,0 +1,249 @@
+import CryptoKit
+import Foundation
+
+/// Fetches a URL to a local file. The app uses URLSession; tests use a fake.
+public protocol ModelDownloading: Sendable {
+    /// Download `url` to `destination`, reporting progress from 0 to 1.
+    func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws
+}
+
+public enum ModelStoreError: Error, Equatable, LocalizedError {
+    case checksumMismatch(expected: String, actual: String)
+    case sizeMismatch(expected: Int64, actual: Int64)
+    case notInstalled(String)
+    case nothingToRevert
+    case isActive(String)
+    case changedOnDisk(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .checksumMismatch: "The download didn't match its SHA-256. Nothing was installed."
+        case .sizeMismatch: "The download was the wrong size. Nothing was installed."
+        case let .notInstalled(id): "\(id) is not installed."
+        case .nothingToRevert: "There is no previous model to go back to."
+        case let .isActive(id): "\(id) is the active model. Switch to another model before deleting it."
+        case let .changedOnDisk(id): "The file for \(id) changed since it was checked, so it was not deleted. Use Show in Finder to remove it."
+        }
+    }
+}
+
+/// What a file looked like when its SHA-256 was checked. If any of these
+/// change, the file is treated as unverified until it is hashed again.
+public struct VerifiedFile: Codable, Equatable, Sendable {
+    public var sha256: String
+    public var size: Int64
+    public var modified: Double
+    public var inode: UInt64
+
+    public static func current(at url: URL, sha256: String) -> VerifiedFile? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attrs[.type] as? FileAttributeType == .typeRegular,
+              let size = (attrs[.size] as? NSNumber)?.int64Value,
+              let modified = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970,
+              let inode = (attrs[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }
+        return VerifiedFile(sha256: sha256, size: size, modified: modified, inode: inode)
+    }
+}
+
+/// Which model is active, and which one to go back to.
+public struct ModelSelection: Codable, Equatable, Sendable {
+    public var activeID: String?
+    public var previousID: String?
+    /// Model IDs whose file passed the SHA-256 check, with the file's fingerprint at that time.
+    public var verified: [String: VerifiedFile] = [:]
+    /// User-chosen files live alongside the selection. Paths are always derived from the digest.
+    public internal(set) var imports: [ImportedModel] = []
+
+    public init(activeID: String? = nil, previousID: String? = nil) {
+        self.activeID = activeID
+        self.previousID = previousID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        activeID = try c.decodeIfPresent(String.self, forKey: .activeID)
+        previousID = try c.decodeIfPresent(String.self, forKey: .previousID)
+        // Older or partial files lose only the verified list, which re-hashing restores.
+        verified = (try? c.decodeIfPresent([String: VerifiedFile].self, forKey: .verified)) ?? [:]
+        imports = (try? c.decodeIfPresent([ImportedModel].self, forKey: .imports)) ?? []
+    }
+}
+
+/// Stores verified model files in one directory and remembers the active and
+/// previous model. A model file only appears under its final name after its
+/// size and SHA-256 both match the catalog, so a bad or partial download can
+/// never become the active model.
+public final class ModelStore: @unchecked Sendable {
+    public let directory: URL
+    private let downloader: ModelDownloading
+    private let lock = NSLock()
+    private var stateURL: URL { directory.appendingPathComponent("selection.json") }
+
+    public init(directory: URL, downloader: ModelDownloading) {
+        self.directory = directory
+        self.downloader = downloader
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    // MARK: Selection
+
+    public var selection: ModelSelection { lock.withLock { readSelection() } }
+
+    /// Must be called with `lock` held.
+    private func readSelection() -> ModelSelection {
+        guard let data = try? Data(contentsOf: stateURL) else { return ModelSelection() }
+        if let s = try? JSONDecoder().decode(ModelSelection.self, from: data) { return s }
+        // Keep an unreadable file for inspection instead of silently overwriting it.
+        let backup = stateURL.appendingPathExtension("unreadable")
+        try? FileManager.default.removeItem(at: backup)
+        try? FileManager.default.moveItem(at: stateURL, to: backup)
+        return ModelSelection()
+    }
+
+    /// Read, change and write the selection as one step.
+    @discardableResult
+    func update<T>(_ change: (inout ModelSelection) throws -> T) throws -> T {
+        try lock.withLock {
+            var s = readSelection()
+            let result = try change(&s)
+            try JSONEncoder().encode(s).write(to: stateURL, options: .atomic)
+            return result
+        }
+    }
+
+    public func fileURL(for model: CatalogModel) -> URL { directory.appendingPathComponent(model.file) }
+
+    /// Installed means the file was verified against this exact hash and has
+    /// not changed since (same size, modification time and inode).
+    public func isInstalled(_ model: CatalogModel) -> Bool {
+        guard let recorded = selection.verified[model.id], recorded.sha256 == model.sha256 else { return false }
+        return VerifiedFile.current(at: fileURL(for: model), sha256: model.sha256) == recorded
+    }
+
+    /// True when a file sits under the model's name but isn't verified: copied
+    /// in by hand, or changed after install. `adoptExisting` re-hashes it.
+    public func hasUnverifiedFile(_ model: CatalogModel) -> Bool {
+        !isInstalled(model) && FileManager.default.fileExists(atPath: fileURL(for: model).path)
+    }
+
+    /// Make `model` active and remember the one it replaces.
+    public func activate(_ model: CatalogModel) throws {
+        guard isInstalled(model) else { throw ModelStoreError.notInstalled(model.id) }
+        try update { s in
+            if s.activeID != model.id {
+                s.previousID = s.activeID
+                s.activeID = model.id
+            }
+        }
+    }
+
+    /// Swap back to the previous model. Returns the ID that is now active.
+    @discardableResult
+    public func revert() throws -> String {
+        try update { s in
+            guard let previous = s.previousID else { throw ModelStoreError.nothingToRevert }
+            s.previousID = s.activeID
+            s.activeID = previous
+            return previous
+        }
+    }
+
+    /// Put back an earlier selection, keeping the verified list as it is now.
+    public func restoreSelection(activeID: String?, previousID: String?) throws {
+        try update { s in
+            s.activeID = activeID
+            s.previousID = previousID
+        }
+    }
+
+    /// Delete a model's file and forget its verified record, as one step under
+    /// the selection lock. The active model can't be removed. If it was the
+    /// previous model, there is nothing left to revert to.
+    public func remove(_ model: CatalogModel) throws {
+        try update { s in
+            guard s.activeID != model.id else { throw ModelStoreError.isActive(model.id) }
+            let url = fileURL(for: model)
+            if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) {
+                // Only delete the exact file that was verified: never a folder,
+                // a link or a file that was swapped in since.
+                guard attributes[.type] as? FileAttributeType == .typeRegular,
+                      let recorded = s.verified[model.id],
+                      VerifiedFile.current(at: url, sha256: model.sha256) == recorded else {
+                    throw ModelStoreError.changedOnDisk(model.id)
+                }
+                // unlink removes one file and fails on a folder, so a folder
+                // swapped in after the check is never deleted recursively.
+                guard unlink(url.path) == 0 || errno == ENOENT else {
+                    throw ModelStoreError.changedOnDisk(model.id)
+                }
+            }
+            s.verified[model.id] = nil
+            if model.isLocal { s.imports.removeAll { $0.sha256 == model.sha256 } }
+            if s.previousID == model.id { s.previousID = nil }
+        }
+    }
+
+    /// Register a file that is already in place, such as a model copied in by hand.
+    /// It is hashed and only recorded if it matches.
+    public func adoptExisting(_ model: CatalogModel) throws {
+        let url = fileURL(for: model)
+        // Fingerprint first: if the file changes while it is hashed, don't record it.
+        guard let before = VerifiedFile.current(at: url, sha256: model.sha256) else {
+            throw ModelStoreError.notInstalled(model.id)
+        }
+        try Self.verify(url, against: model)
+        try record(model, expected: before)
+    }
+
+    private func record(_ model: CatalogModel, expected: VerifiedFile? = nil) throws {
+        guard let fingerprint = VerifiedFile.current(at: fileURL(for: model), sha256: model.sha256),
+              expected == nil || expected == fingerprint else {
+            throw ModelStoreError.notInstalled(model.id)
+        }
+        try update { $0.verified[model.id] = fingerprint }
+    }
+
+    // MARK: Download and install
+
+    /// Download, verify and install `model`. Does not change the active model.
+    public func install(_ model: CatalogModel, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
+        if isInstalled(model) { return }
+        guard !model.isLocal else { throw ModelImportError.missing }
+        let partial = directory.appendingPathComponent(model.file + ".partial")
+        try? FileManager.default.removeItem(at: partial)
+        do {
+            try await downloader.download(model.url, to: partial, progress: progress)
+            try Self.verify(partial, against: model)
+            let final = fileURL(for: model)
+            if FileManager.default.fileExists(atPath: final.path) {
+                _ = try FileManager.default.replaceItemAt(final, withItemAt: partial)
+            } else {
+                try FileManager.default.moveItem(at: partial, to: final)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
+            throw error
+        }
+        try record(model)
+    }
+
+    /// Check size first (cheap), then stream the SHA-256.
+    public static func verify(_ url: URL, against model: CatalogModel) throws {
+        let size = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? -1
+        guard size == model.bytes else { throw ModelStoreError.sizeMismatch(expected: model.bytes, actual: size) }
+        let actual = try sha256Hex(of: url)
+        guard actual == model.sha256.lowercased() else {
+            throw ModelStoreError.checksumMismatch(expected: model.sha256, actual: actual)
+        }
+    }
+
+    public static func sha256Hex(of url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}

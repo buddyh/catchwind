@@ -1,0 +1,78 @@
+import SwiftUI
+
+struct AboutPane: View {
+    let model: AppModel
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            details
+            ScrollView { details }
+        }
+    }
+
+    private var details: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 12)
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable().interpolation(.high)
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
+            Text("Catchwind")
+                .font(.title2.weight(.semibold))
+                .padding(.top, 8)
+            Text(Self.versionLabel(version: model.appVersion,
+                                   build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .padding(.top, 2)
+            Text("Catchwind transcribes speech on your Mac and watches the Open ASR Leaderboard for better models you can use.")
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 360)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+
+            if model.updatesSupported {
+                Toggle("Check for app updates automatically",
+                       isOn: Binding(get: { model.automaticUpdateChecks }, set: { model.setAutomaticUpdateChecks($0) }))
+                    .padding(.top, 18)
+                if let check = model.checkForUpdates {
+                    Button("Check for App Updates…", action: check)
+                        .padding(.top, 8)
+                }
+            } else {
+                Text("Local build · App updates are manual")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 18)
+            }
+
+            VStack(spacing: 8) {
+                link("Source code", "https://github.com/buddyh/catchwind")
+                link("Speech engine: transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")
+                link("Scores: Open ASR Leaderboard", "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")
+                link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/main/THIRD_PARTY_NOTICES.md")
+            }
+            .font(.callout)
+            .padding(.top, 22)
+
+            Spacer(minLength: 18)
+            Text("MIT License. Models are covered by their own licenses.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 18)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    static func versionLabel(version: String, build: String?) -> String {
+        guard let build, !build.isEmpty else { return "Version \(version)" }
+        return "Version \(version) (build \(build))"
+    }
+
+    private func link(_ title: String, _ url: String) -> some View {
+        Link(title, destination: URL(string: url)!)
+    }
+}

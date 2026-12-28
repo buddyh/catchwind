@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Build a local Apple silicon app without accessing any signing identity.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./scripts/fetch-engine.sh
+swift build -c release --arch arm64
+BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
+APP="build/Catchwind.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN_DIR/DictationRadar" "$APP/Contents/MacOS/DictationRadar"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/Catchwind.icns "$APP/Contents/Resources/Catchwind.icns"
+cp data/runtime-catalog.json "$APP/Contents/Resources/runtime-catalog.json"
+cp radar/v1.json "$APP/Contents/Resources/radar-v1.json"
+ditto Resources/clips "$APP/Contents/Resources/clips"
+# The licenses ask for their notices to travel with the binaries.
+mkdir -p "$APP/Contents/Resources/Licenses"
+cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/Licenses/"
+cp Sources/TranscribeCpp/THIRD-PARTY-LICENSES.md "$APP/Contents/Resources/Licenses/transcribe.cpp-THIRD-PARTY-LICENSES.md"
+# The engine and Sparkle ship as dynamic frameworks: embed them and point the binary at them.
+mkdir -p "$APP/Contents/Frameworks"
+ditto vendor/TranscribeCpp.xcframework/macos-arm64_x86_64/CTranscribe.framework "$APP/Contents/Frameworks/CTranscribe.framework"
+ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/DictationRadar"
+# Remove local build paths from debug symbols before applying a local signature.
+xcrun strip -S "$APP/Contents/MacOS/DictationRadar"
+sign() { codesign --force --timestamp=none --sign - "$@"; }
+# Sign nested helpers first so each retains its own entitlements.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+sign "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
+sign "$SPARKLE/Versions/B/Autoupdate"
+sign "$SPARKLE/Versions/B/Updater.app"
+sign "$SPARKLE"
+sign "$APP/Contents/Frameworks/CTranscribe.framework"
+sign --entitlements Resources/DictationRadar.entitlements "$APP"
+for item in "$SPARKLE"/Versions/B/{XPCServices/Installer.xpc,XPCServices/Downloader.xpc,Autoupdate,Updater.app} \
+  "$SPARKLE" "$APP/Contents/Frameworks/CTranscribe.framework" "$APP"; do
+  codesign --verify --strict "$item"
+done
+# Prints the vocabulary path. It fails if the app can't load its frameworks.
+"$APP/Contents/MacOS/DictationRadar" vocab path >/dev/null
+echo "Built $APP for this Mac."

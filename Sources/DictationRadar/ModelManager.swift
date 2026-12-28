@@ -1,0 +1,321 @@
+import AppKit
+import DictationCore
+
+/// Owns the catalog and the model store, loads the active model into the
+/// engine, and builds the Models submenu.
+@MainActor
+final class ModelManager: NSObject {
+    private(set) var catalog: RuntimeCatalog
+    private let bundled: RuntimeCatalog
+    let store: ModelStore
+    private let engine: TranscriptionEngine
+    private var downloading: [String: Double] = [:]
+    /// A download can finish after the user has started a new dictation.
+    var isDictating: () -> Bool = { false }
+    private(set) var isSwitching = false
+    private var busy = false {
+        didSet { if busy != oldValue { onChange?() } }
+    }
+    /// True while "Download and Test" runs. Model switches wait until it ends,
+    /// so the timings and the alert describe the models actually in use.
+    var isTesting = false {
+        didSet { onChange?() }
+    }
+    var transcribingFile = false {
+        didSet { onChange?() }
+    }
+
+    /// Returns false, and tells the user why, when a model change can't start now.
+    private func canChangeModel() -> Bool {
+        if transcribingFile {
+            onMessage?("Finish or stop the file transcription first")
+            return false
+        }
+        if isTesting {
+            onMessage?("Finish the model test first")
+            return false
+        }
+        if busy {
+            onMessage?("A model change is already in progress")
+            return false
+        }
+        return true
+    }
+
+    /// Called whenever the menu or the loaded model should be redrawn.
+    var onChange: (() -> Void)?
+    /// Called with a short message for the user.
+    var onMessage: ((String) -> Void)?
+
+    init(catalog: RuntimeCatalog, engine: TranscriptionEngine, directory: URL = ModelLocator.modelsDirectory,
+         downloader: any ModelDownloading = URLSessionDownloader()) {
+        let store = ModelStore(directory: directory, downloader: downloader)
+        self.store = store
+        self.bundled = catalog
+        self.catalog = store.includingImports(catalog)
+        self.engine = engine
+    }
+
+    /// True while a download, switch or revert runs.
+    var isBusy: Bool { busy || transcribingFile }
+
+    /// Download progress from 0 to 1, or nil when the model isn't downloading.
+    func downloadFraction(for id: String) -> Double? { downloading[id] }
+
+    /// The previous model, when its file is still on disk to go back to.
+    var revertTarget: CatalogModel? {
+        previousModel.flatMap { store.isInstalled($0) || store.hasUnverifiedFile($0) ? $0 : nil }
+    }
+
+    /// True when "Revert" can run now.
+    var canRevert: Bool { !isBusy && !isTesting && !isDictating() && revertTarget != nil }
+
+    var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) }
+    var previousModel: CatalogModel? { store.selection.previousID.flatMap(catalog.model(id:)) }
+
+    /// On launch: verify any file copied in by hand, pick a default if nothing
+    /// is active yet, then load the active model.
+    func loadActiveAtLaunch() async {
+        // Hold the busy flag so a switch or delete can't run while launch
+        // verifies and loads, and launch can't load over a newer choice.
+        busy = true
+        defer { busy = false; onChange?() }
+        if store.selection.activeID == nil, let fallback = catalog.model(id: ModelLocator.defaultModelID) {
+            await reverifyIfNeeded(fallback)
+            if store.isInstalled(fallback) { try? store.activate(fallback) }
+        }
+        guard let model = activeModel else { return }
+        await reverifyIfNeeded(model)
+        if store.isInstalled(model) {
+            do {
+                try await engine.load(path: store.fileURL(for: model).path)
+            } catch {
+                onMessage?("\(model.displayName) failed to load")
+            }
+        }
+    }
+
+    /// Hash a file that exists but isn't verified (copied in, or changed since install).
+    private func reverifyIfNeeded(_ model: CatalogModel) async {
+        guard store.hasUnverifiedFile(model) else { return }
+        let store = self.store
+        try? await Task.detached { try store.adoptExisting(model) }.value
+    }
+
+    /// True when this model's verified file is what the engine has loaded.
+    func isLoaded(_ model: CatalogModel) -> Bool {
+        store.isInstalled(model) && engine.loadedPath == store.fileURL(for: model).path
+    }
+
+    // MARK: Actions
+
+    /// A successful test makes the model available. Switching is always a separate decision.
+    func addLocalModel(_ source: URL) async throws -> CatalogModel {
+        guard canChangeModel() else { throw CancellationError() }
+        busy = true
+        defer { busy = false }
+        let (store, catalog) = (self.store, self.catalog)
+        let imported = try await Task.detached(priority: .userInitiated) {
+            try store.importModel(from: source, catalog: catalog, probe: ModelProbe.check)
+        }.value
+        self.catalog = store.includingImports(bundled)
+        return imported
+    }
+
+    /// Download or re-verify if needed, make it active, then load it. If the
+    /// load fails, the store and the engine both go back to the old model.
+    /// Return a failure for windows that keep it visible after the brief menu bar message.
+    @discardableResult
+    func select(_ model: CatalogModel, allowDownload: Bool = true,
+                requiredLanguage: (@MainActor () -> String)? = nil) async -> String? {
+        guard canChangeModel() else { return "Finish the current task before switching models." }
+        guard !isDictating() else {
+            let message = "Finish dictating before switching models."
+            onMessage?(message)
+            return message
+        }
+        busy = true
+        defer { busy = false; onChange?() }
+        do {
+            await reverifyIfNeeded(model)
+            if !store.isInstalled(model) {
+                guard !model.isLocal else { throw ModelImportError.missing }
+                guard allowDownload else { throw ModelStoreError.notInstalled(model.displayName) }
+                downloading[model.id] = 0
+                onChange?()
+                try await store.install(model) { [weak self] fraction in
+                    Task { @MainActor in self?.downloadProgress(model.id, fraction) }
+                }
+                downloading[model.id] = nil
+            }
+            guard canSwitchNow() else { return "Finish dictating, then choose Use." }
+            // The user can change languages while the file downloads or is
+            // verified. Keep the file, but don't replace their working model.
+            if let language = requiredLanguage?(), !model.languages.contains(language) {
+                let message = "\(model.displayName) is saved on this Mac but doesn’t support \(DictationLanguage.name(language)). Your model hasn’t changed."
+                onMessage?(message)
+                return message
+            }
+            try await switchTo(model) { try self.store.activate(model) }
+            onMessage?("Switched to \(model.displayName)")
+            return nil
+        } catch {
+            downloading[model.id] = nil
+            let message: String
+            if error is URLError {
+                message = "Couldn't download \(model.displayName). Check your connection and try again."
+            } else {
+                message = (error as? LocalizedError)?.errorDescription ?? "Couldn't switch to \(model.displayName)."
+            }
+            onMessage?(message)
+            return message
+        }
+    }
+
+    /// Download (or re-verify) a model without switching to it, for the local test.
+    func prepare(_ model: CatalogModel, allowDownload: Bool) async throws {
+        guard !isBusy else { throw CancellationError() }
+        busy = true
+        defer { busy = false; onChange?() }
+        await reverifyIfNeeded(model)
+        if store.isInstalled(model) { return }
+        guard allowDownload else { throw ModelStoreError.notInstalled(model.displayName) }
+        downloading[model.id] = 0
+        onChange?()
+        defer { downloading[model.id] = nil }
+        try await store.install(model) { [weak self] fraction in
+            Task { @MainActor in self?.downloadProgress(model.id, fraction) }
+        }
+    }
+
+    /// Download a model without switching to it, telling the user how it went.
+    func download(_ model: CatalogModel) async {
+        guard canChangeModel() else { return }
+        if store.isInstalled(model) { return }
+        do {
+            try await prepare(model, allowDownload: true)
+            onMessage?("Downloaded \(model.displayName)")
+        } catch {
+            onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't download \(model.displayName)")
+        }
+    }
+
+    /// Delete a model's file. Refused for the active model and while another
+    /// model change or a test runs.
+    func delete(_ model: CatalogModel) {
+        guard canChangeModel() else { return }
+        if model.id == store.selection.activeID || engine.loadedPath == store.fileURL(for: model).path {
+            onMessage?("Switch to another model before deleting \(model.displayName)")
+            return
+        }
+        do {
+            try store.remove(model)
+            if model.isLocal { catalog = store.includingImports(bundled) }
+            onMessage?("Deleted \(model.displayName)")
+        } catch {
+            onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't delete \(model.displayName)")
+        }
+        onChange?()
+    }
+
+    func revert() async {
+        guard let previous = previousModel, canChangeModel() else { return }
+        busy = true
+        defer { busy = false; onChange?() }
+        await reverifyIfNeeded(previous)
+        guard canSwitchNow() else { return }
+        do {
+            try await switchTo(previous) { try self.store.revert() }
+            onMessage?("Back to \(previous.displayName)")
+        } catch {
+            onMessage?("Couldn't go back to \(previous.displayName)")
+        }
+    }
+
+    private func canSwitchNow() -> Bool {
+        guard !isDictating() else {
+            onMessage?("Finish dictating, then switch models in Catchwind")
+            return false
+        }
+        return true
+    }
+
+    /// Record the new selection first, then load. A failed load restores the
+    /// old selection, so the menu never names a model the engine isn't running.
+    private func switchTo(_ model: CatalogModel, select: () throws -> Void) async throws {
+        guard store.isInstalled(model) else { throw ModelStoreError.notInstalled(model.id) }
+        isSwitching = true
+        defer { isSwitching = false }
+        let before = store.selection
+        try select()
+        do {
+            try await engine.load(path: store.fileURL(for: model).path)
+        } catch {
+            try? store.restoreSelection(activeID: before.activeID, previousID: before.previousID)
+            throw error
+        }
+    }
+
+    /// Redraw only when the whole percent changes, and never after the download ended.
+    private func downloadProgress(_ id: String, _ fraction: Double) {
+        guard let old = downloading[id], Int(fraction * 100) != Int(old * 100) else { return }
+        downloading[id] = fraction
+        onChange?()
+    }
+
+    // MARK: Menu
+
+    /// A file can disappear between opening the menu and choosing a model.
+    /// Only an item that explicitly offered a download may start one.
+    struct MenuSelection {
+        let id: String
+        let allowDownload: Bool
+    }
+
+    func buildMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false // honor isEnabled while busy or testing
+        let activeID = store.selection.activeID
+        for model in catalog.models {
+            let size = ByteCountFormatter.string(fromByteCount: model.bytes, countStyle: .file)
+            let installed = store.isInstalled(model)
+            let title: String
+            if let fraction = downloading[model.id] {
+                title = "\(model.displayName) — downloading \(Int(fraction * 100))%"
+            } else if installed {
+                title = "\(model.displayName) — \(size)"
+            } else if model.isLocal {
+                title = "\(model.displayName) — import again in Models"
+            } else {
+                title = "\(model.displayName) — download and use \(size)"
+            }
+            let item = NSMenuItem(title: title, action: #selector(menuSelect(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = MenuSelection(id: model.id, allowDownload: !installed && !model.isLocal)
+            item.state = model.id == activeID && isLoaded(model) ? .on : .off
+            item.isEnabled = !isBusy && !isTesting && !isDictating() && (!model.isLocal || installed)
+            item.toolTip = model.isLocal
+                ? "Imported copy · SHA-256 \(model.sha256.prefix(12))"
+                : "\(model.quant), \(model.license). Pinned revision \(model.revision.prefix(8))."
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let revert = NSMenuItem(title: previousModel.map { "Revert to \($0.displayName)" } ?? "Revert to Previous Model",
+                                action: #selector(menuRevert), keyEquivalent: "")
+        revert.target = self
+        revert.isEnabled = canRevert
+        menu.addItem(revert)
+        return menu
+    }
+
+    @objc private func menuSelect(_ sender: NSMenuItem) {
+        guard sender.isEnabled, let choice = sender.representedObject as? MenuSelection,
+              let model = catalog.model(id: choice.id),
+              !(model.id == store.selection.activeID && isLoaded(model)) else { return }
+        Task { await select(model, allowDownload: choice.allowDownload) }
+    }
+
+    @objc private func menuRevert() {
+        Task { await revert() }
+    }
+}
