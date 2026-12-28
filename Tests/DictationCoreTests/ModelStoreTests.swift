@@ -76,6 +76,39 @@ private func tempDir() -> URL {
         #expect(leftovers.isEmpty)
     }
 
+    @Test func ggufCollisionInDisposableSameVolumeStorageIsLeftAlone() async throws {
+        actor Collision: ModelDownloading {
+            var attempted: URL?
+            func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+                attempted = destination
+                // A different writer got here before the network transfer could move its file.
+                try Data("keep me".utf8).write(to: destination, options: .withoutOverwriting)
+                throw URLError(.cannotCreateFile)
+            }
+        }
+        let dir = tempDir()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: dir) }
+        let downloader = Collision()
+        let store = ModelStore(directory: dir, downloader: downloader)
+        let row = model("collision", payload: good)
+        await #expect(throws: URLError.self) { try await store.install(row) }
+        let attempted = await downloader.attempted
+        let file = try #require(attempted)
+        defer {
+            try? fm.removeItem(at: file)
+            _ = rmdir(file.deletingLastPathComponent().path)
+        }
+        var relationship: FileManager.URLRelationship = .same
+        try fm.getRelationship(&relationship, ofDirectoryAt: dir, toItemAt: file)
+        #expect(relationship == .other)
+        let attributes = try fm.attributesOfItem(atPath: dir.path)
+        let volume = try #require(attributes[.systemNumber] as? NSNumber)
+        #expect(try fm.attributesOfItem(atPath: file.path)[.systemNumber] as? NSNumber == volume)
+        #expect(try Data(contentsOf: file) == Data("keep me".utf8))
+        #expect(try fm.contentsOfDirectory(atPath: dir.path).isEmpty)
+    }
+
     @Test func activateRecordsPreviousForRevert() async throws {
         let dir = tempDir()
         let a = model("a", payload: good)
@@ -143,6 +176,38 @@ private func tempDir() -> URL {
         let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: other))
         await #expect(throws: ModelStoreError.sizeMismatch(expected: b.bytes, actual: b.bytes - 1)) { try await store.install(b) }
         #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: b).path))
+    }
+
+    @Test func installingCannotEraseAnotherDownloadOrAFolder() async throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        let modelA = model("a", payload: good)
+        let oldPartial = dir.appendingPathComponent("a.gguf.partial")
+        try FileManager.default.createDirectory(at: oldPartial, withIntermediateDirectories: false)
+        let existing = oldPartial.appendingPathComponent("keep")
+        try other.write(to: existing)
+        try await store.install(modelA)
+        #expect(try Data(contentsOf: existing) == other)
+        let modelB = model("b", payload: good)
+        let target = store.fileURL(for: modelB)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        let important = target.appendingPathComponent("keep")
+        try other.write(to: important)
+        await #expect(throws: ModelStoreError.packageConflict) { try await store.install(modelB) }
+        #expect(try Data(contentsOf: important) == other)
+    }
+
+    @Test func streamedDigestCoversChunkBoundaries() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("weights")
+        for size in [0, 4 << 20, (8 << 20) + 7] {
+            let bytes = Data(repeating: 0x5a, count: size)
+            try bytes.write(to: file)
+            let expected = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            #expect(try ModelStore.sha256Hex(of: file) == expected)
+        }
     }
 
     @Test func installReplacesAnUnverifiedFile() async throws {

@@ -13,12 +13,57 @@ import Testing
         try RuntimeCatalog.decode(Data(contentsOf: root.appendingPathComponent("data/runtime-catalog.json")))
     }
 
+    @Test func damagedPackageReportsHowToRecoverWithoutChangingTheSelection() async throws {
+        struct NoDownload: ModelDownloading {
+            func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+                Issue.record("A local conflict must be resolved before downloading")
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let catalog = try catalog()
+        let candidate = try #require(catalog.model(id: "speedasr-v1-65m"))
+        let manager = ModelManager(catalog: catalog, engine: TranscriptionEngine(), directory: folder,
+                                   downloader: NoDownload())
+        let package = manager.store.fileURL(for: candidate)
+        try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
+        let otherFile = package.appendingPathComponent("keep")
+        try Data([42]).write(to: otherFile)
+        try manager.store.restoreSelection(activeID: ModelLocator.defaultModelID, previousID: candidate.id)
+        let before = manager.store.selection
+        let message = try #require(await manager.download(candidate))
+        #expect(message.contains(candidate.file) && message.contains("Show in Finder"))
+        #expect(await manager.select(candidate) == message)
+        #expect(await manager.select(candidate, allowDownload: false) == message)
+        #expect(await manager.revert() == message)
+        #expect(!manager.isBusy && manager.store.selection == before)
+        #expect(try Data(contentsOf: otherFile) == Data([42]))
+    }
+
     @Test func failedLoadLeavesAFileToRetryButMissingDownloadsDoNot() {
         #expect(AppModel.ModelStatus.activeNotLoaded.onDiskForLeaderboard)
         #expect(AppModel.ModelStatus.active.onDiskForLeaderboard)
         #expect(AppModel.ModelStatus.installed.onDiskForLeaderboard)
         #expect(!AppModel.ModelStatus.notInstalled.onDiskForLeaderboard)
         #expect(!AppModel.ModelStatus.downloading(0.5).onDiskForLeaderboard)
+    }
+
+    @Test func unavailableModelWithNoInstalledFallbackKeepsTheSavedSelection() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var limited = try catalog()
+        let saved = try #require(limited.models.first { $0.backend == .mlx })
+        limited.models.removeAll { $0.backend == .mlx }
+        let manager = ModelManager(catalog: limited, engine: TranscriptionEngine(), directory: folder)
+        try manager.store.restoreSelection(activeID: saved.id, previousID: ModelLocator.defaultModelID)
+        let before = manager.store.selection
+        await manager.loadActiveAtLaunch()
+        #expect(manager.savedModelUnavailable && manager.availabilityMessage != nil)
+        #expect(manager.activeModel == nil && manager.previousModel == nil)
+        #expect(!manager.isBusy && !manager.canRevert)
+        #expect(manager.store.selection == before)
     }
 
     @Test func missingSavedFileDoesNotHideAnInstalledVariant() throws {

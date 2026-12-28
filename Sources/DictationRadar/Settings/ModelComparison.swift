@@ -109,7 +109,7 @@ struct ModelComparisonView: View {
                     Text("Both models made the same number of word errors on each recording.")
                 }
             } else {
-                Text("Speed only. Record a few sentences in Radar to compare word errors on your voice.")
+                Text("These times measure speed. Open Leaderboard to compare recognition on your own recordings.")
                     .foregroundStyle(.secondary)
             }
             if let reference = comparison.reference {

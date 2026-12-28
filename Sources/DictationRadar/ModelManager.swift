@@ -10,9 +10,15 @@ final class ModelManager: NSObject {
     let store: ModelStore
     private let engine: TranscriptionEngine
     private var downloading: [String: Double] = [:]
+    /// Used only when the saved selection belongs to an unavailable backend.
+    /// Keep it out of selection.json so the full build can still restore the user's choice.
+    private(set) var temporaryModel: CatalogModel?
     /// A download can finish after the user has started a new dictation.
     var isDictating: () -> Bool = { false }
     private(set) var isSwitching = false
+    private(set) var preparingModel: CatalogModel? {
+        didSet { onChange?() }
+    }
     private var busy = false {
         didSet { if busy != oldValue { onChange?() } }
     }
@@ -70,8 +76,42 @@ final class ModelManager: NSObject {
     /// True when "Revert" can run now.
     var canRevert: Bool { !isBusy && !isTesting && !isDictating() && revertTarget != nil }
 
-    var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) }
-    var previousModel: CatalogModel? { store.selection.previousID.flatMap(catalog.model(id:)) }
+    var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) ?? temporaryModel }
+
+    var previousModel: CatalogModel? {
+        guard !savedModelUnavailable else { return nil }
+        return store.selection.previousID.flatMap(catalog.model(id:))
+    }
+
+    var savedModelUnavailable: Bool {
+        guard let id = store.selection.activeID else { return false }
+        return catalog.model(id: id) == nil
+    }
+
+    var availabilityMessage: String? {
+        guard savedModelUnavailable else { return nil }
+        let explanation = "Your saved model can’t run in this copy of Catchwind."
+        guard let temporaryModel else { return explanation + " Pick a model below or choose Show in Finder to see your files." }
+        return explanation + " Using \(temporaryModel.displayName) for now. Your saved choice hasn’t changed."
+    }
+
+    private func loadTemporaryModel() async {
+        let previous = store.selection.previousID.flatMap(catalog.model(id:))
+        let fallback = catalog.model(id: ModelLocator.defaultModelID)
+        let candidates = [fallback, previous?.id == fallback?.id ? nil : previous]
+        for model in candidates.compactMap({ $0 }) {
+            try? await reverifyIfNeeded(model)
+            guard store.isInstalled(model) else { continue }
+            if model.assets != nil { preparingModel = model }
+            defer { preparingModel = nil }
+            do {
+                try await engine.load(path: store.fileURL(for: model).path)
+                temporaryModel = model
+                onMessage?("Using \(model.displayName) for now. Your saved model is unavailable.")
+                return
+            } catch { continue }
+        }
+    }
 
     /// On launch: verify any file copied in by hand, pick a default if nothing
     /// is active yet, then load the active model.
@@ -80,13 +120,24 @@ final class ModelManager: NSObject {
         // verifies and loads, and launch can't load over a newer choice.
         busy = true
         defer { busy = false; onChange?() }
+        if savedModelUnavailable {
+            await loadTemporaryModel()
+            return
+        }
         if store.selection.activeID == nil, let fallback = catalog.model(id: ModelLocator.defaultModelID) {
-            await reverifyIfNeeded(fallback)
+            try? await reverifyIfNeeded(fallback)
             if store.isInstalled(fallback) { try? store.activate(fallback) }
         }
         guard let model = activeModel else { return }
-        await reverifyIfNeeded(model)
+        do {
+            try await reverifyIfNeeded(model)
+        } catch {
+            onMessage?(error.localizedDescription)
+            return
+        }
         if store.isInstalled(model) {
+            if model.assets != nil { preparingModel = model }
+            defer { preparingModel = nil }
             do {
                 try await engine.load(path: store.fileURL(for: model).path)
             } catch {
@@ -96,10 +147,16 @@ final class ModelManager: NSObject {
     }
 
     /// Hash a file that exists but isn't verified (copied in, or changed since install).
-    private func reverifyIfNeeded(_ model: CatalogModel) async {
+    private func reverifyIfNeeded(_ model: CatalogModel) async throws {
         guard store.hasUnverifiedFile(model) else { return }
         let store = self.store
-        try? await Task.detached { try store.adoptExisting(model) }.value
+        do {
+            try await Task.detached { try store.adoptExisting(model) }.value
+        } catch {
+            // A fresh GGUF can replace an invalid file. A package directory
+            // can contain the user's own files, so stop before trying it again.
+            if model.assets != nil { throw error }
+        }
     }
 
     /// True when this model's verified file is what the engine has loaded.
@@ -137,7 +194,7 @@ final class ModelManager: NSObject {
         busy = true
         defer { busy = false; onChange?() }
         do {
-            await reverifyIfNeeded(model)
+            try await reverifyIfNeeded(model)
             if !store.isInstalled(model) {
                 guard !model.isLocal else { throw ModelImportError.missing }
                 guard allowDownload else { throw ModelStoreError.notInstalled(model.displayName) }
@@ -149,6 +206,8 @@ final class ModelManager: NSObject {
                 downloading[model.id] = nil
             }
             guard canSwitchNow() else { return "Finish dictating, then choose Use." }
+            let prepared = try await preparePackage(model)
+            guard canSwitchNow() else { return "Finish dictating, then choose Use." }
             // The user can change languages while the file downloads or is
             // verified. Keep the file, but don't replace their working model.
             if let language = requiredLanguage?(), !model.languages.contains(language) {
@@ -156,7 +215,7 @@ final class ModelManager: NSObject {
                 onMessage?(message)
                 return message
             }
-            try await switchTo(model) { try self.store.activate(model) }
+            try await switchTo(model, prepared: prepared) { try self.store.activate(model) }
             onMessage?("Switched to \(model.displayName)")
             return nil
         } catch {
@@ -177,7 +236,7 @@ final class ModelManager: NSObject {
         guard !isBusy else { throw CancellationError() }
         busy = true
         defer { busy = false; onChange?() }
-        await reverifyIfNeeded(model)
+        try await reverifyIfNeeded(model)
         if store.isInstalled(model) { return }
         guard allowDownload else { throw ModelStoreError.notInstalled(model.displayName) }
         downloading[model.id] = 0
@@ -189,14 +248,18 @@ final class ModelManager: NSObject {
     }
 
     /// Download a model without switching to it, telling the user how it went.
-    func download(_ model: CatalogModel) async {
-        guard canChangeModel() else { return }
-        if store.isInstalled(model) { return }
+    @discardableResult
+    func download(_ model: CatalogModel) async -> String? {
+        guard canChangeModel() else { return "Finish the current task before downloading a model." }
+        if store.isInstalled(model) { return nil }
         do {
             try await prepare(model, allowDownload: true)
             onMessage?("Downloaded \(model.displayName)")
+            return nil
         } catch {
-            onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't download \(model.displayName)")
+            let message = (error as? LocalizedError)?.errorDescription ?? "Couldn't download \(model.displayName)"
+            onMessage?(message)
+            return message
         }
     }
 
@@ -218,17 +281,23 @@ final class ModelManager: NSObject {
         onChange?()
     }
 
-    func revert() async {
-        guard let previous = previousModel, canChangeModel() else { return }
+    @discardableResult
+    func revert() async -> String? {
+        guard let previous = previousModel, canChangeModel() else { return nil }
         busy = true
         defer { busy = false; onChange?() }
-        await reverifyIfNeeded(previous)
-        guard canSwitchNow() else { return }
         do {
-            try await switchTo(previous) { try self.store.revert() }
+            try await reverifyIfNeeded(previous)
+            guard canSwitchNow() else { return nil }
+            let prepared = try await preparePackage(previous)
+            guard canSwitchNow() else { return nil }
+            try await switchTo(previous, prepared: prepared) { try self.store.revert() }
             onMessage?("Back to \(previous.displayName)")
+            return nil
         } catch {
-            onMessage?("Couldn't go back to \(previous.displayName)")
+            let message = (error as? LocalizedError)?.errorDescription ?? "Couldn't go back to \(previous.displayName)"
+            onMessage?(message)
+            return message
         }
     }
 
@@ -240,16 +309,34 @@ final class ModelManager: NSObject {
         return true
     }
 
+    private func preparePackage(_ model: CatalogModel) async throws -> TranscriptionEngine.Prepared? {
+        guard model.assets != nil else { return nil }
+        guard store.isInstalled(model) else { throw ModelStoreError.notInstalled(model.displayName) }
+        preparingModel = model
+        defer { preparingModel = nil }
+        return try await TranscriptionEngine.prepare(path: store.fileURL(for: model).path)
+    }
+
     /// Record the new selection first, then load. A failed load restores the
     /// old selection, so the menu never names a model the engine isn't running.
-    private func switchTo(_ model: CatalogModel, select: () throws -> Void) async throws {
+    private func switchTo(_ model: CatalogModel, prepared: TranscriptionEngine.Prepared?,
+                          select: () throws -> Void) async throws {
         guard store.isInstalled(model) else { throw ModelStoreError.notInstalled(model.id) }
         isSwitching = true
         defer { isSwitching = false }
         let before = store.selection
-        try select()
+        if let temporaryModel {
+            try store.restoreSelection(activeID: model.id, previousID: model.id == temporaryModel.id ? nil : temporaryModel.id)
+        } else {
+            try select()
+        }
         do {
-            try await engine.load(path: store.fileURL(for: model).path)
+            if let prepared {
+                await engine.activate(prepared)
+            } else {
+                try await engine.load(path: store.fileURL(for: model).path)
+            }
+            temporaryModel = nil
         } catch {
             try? store.restoreSelection(activeID: before.activeID, previousID: before.previousID)
             throw error
@@ -275,7 +362,7 @@ final class ModelManager: NSObject {
     func buildMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false // honor isEnabled while busy or testing
-        let activeID = store.selection.activeID
+        let activeID = activeModel?.id
         for model in catalog.models {
             let size = ByteCountFormatter.string(fromByteCount: model.bytes, countStyle: .file)
             let installed = store.isInstalled(model)

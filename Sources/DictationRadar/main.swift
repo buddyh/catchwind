@@ -7,6 +7,9 @@ if args.count == 3, args[1] == "--probe-model" {
 if args.count == 4, args[1] == "--selftest-import" {
     exit(await SelfTest.importRoundTrip(first: args[2], second: args[3]))
 }
+if args.count > 1, args[1] == "--selftest-engines" {
+    exit(await SelfTest.engineRoundTrip(paths: Array(args.dropFirst(2))))
+}
 if args.count > 1, args[1] == "--selftest" {
     let code = await SelfTest.run(arguments: Array(args.dropFirst(2)))
     exit(code)

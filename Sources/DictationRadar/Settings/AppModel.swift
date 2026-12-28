@@ -145,6 +145,8 @@ final class AppModel {
     }
     /// False while a download, switch or test runs. Disable model buttons then.
     var canChangeModel = true
+    var preparationMessage: String?
+    var modelAvailabilityMessage: String?
     var modelSwitchError: String?
     var switchingModelID: String?
     var chooseLeaderboardModel: (_ id: String, _ allowDownload: Bool) -> Void = { _, _ in }
@@ -204,6 +206,10 @@ final class AppModel {
     var languages: [String] = []
     /// Set when the active model doesn't have the chosen language.
     var languageFallback: String?
+    var detectsLanguage = false
+    var languageLabel: String {
+        detectsLanguage ? "Auto-detect" : DictationLanguage.name(languageFallback ?? settings.language)
+    }
 
     var vocabulary = Vocabulary()
     /// Why the vocabulary file can't be read or changed right now.

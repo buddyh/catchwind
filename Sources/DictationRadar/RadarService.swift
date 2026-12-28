@@ -39,7 +39,7 @@ final class RadarService: NSObject {
     var activeName: String? { models.activeModel?.displayName }
     var leaderboardVersion: String? { manifest?.source.leaderboardVersion }
     /// Every leaderboard entry in the current manifest, in manifest order.
-    var manifestEntries: [RadarManifest.Entry] { manifest?.models ?? [] }
+    private(set) var manifestEntries: [RadarManifest.Entry] = []
     var leaderboardDatasets: [String] { manifest?.datasets ?? [] }
     /// When the leaderboard data was published upstream, e.g. "15 December 2026".
     var leaderboardUpdated: String? { manifest?.source.lastUpdated }
@@ -128,6 +128,7 @@ final class RadarService: NSObject {
             ?? (try? Data(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("radar/v1.json")))
         manifest = ManifestSource.choose(bundled: bundled, fetched: try? Data(contentsOf: Self.cacheURL),
                                          retaining: manifest)
+        manifestEntries = manifest?.linkingPackages(from: models.catalog).models ?? []
         scored = manifest?.addingVariants(from: models.catalog)
         evaluate()
     }

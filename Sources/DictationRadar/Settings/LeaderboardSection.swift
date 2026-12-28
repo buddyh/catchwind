@@ -32,6 +32,12 @@ struct LeaderboardSection: View {
     var body: some View {
         let language = DictationLanguage.name(model.settings.language)
         Section {
+            if let message = model.preparationMessage {
+                Text(message)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
             if model.leaderboard.isEmpty {
                 Text(emptyMessage(language))
                     .font(.callout)

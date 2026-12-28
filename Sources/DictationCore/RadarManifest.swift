@@ -78,14 +78,54 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         models.first { $0.runtime?.id == runtimeID }
     }
 
+    /// A new app can ship a reviewed package before the next daily refresh.
+    /// Only bind a unique, open row without a runtime. A conflicting runtime,
+    /// an ambiguous score or a similarly named import must never be substituted.
+    public func linkingPackages(from catalog: RuntimeCatalog) -> RadarManifest {
+        var result = self
+        let byID = Dictionary(grouping: models.indices, by: { models[$0].leaderboardId })
+        // Multiple files can share a score only when they are distinct approved
+        // variants of one model. Conflicting copies of a score are ambiguous.
+        let ambiguous = Set(byID.compactMap { id, indices -> String? in
+            guard indices.count > 1, let first = indices.first else { return nil }
+            let ids = indices.compactMap { models[$0].runtime?.id }
+            guard Set(ids).count == indices.count, indices.allSatisfy({
+                models[$0].averageWER == models[first].averageWER && models[$0].scores == models[first].scores
+            }) else { return id }
+            return nil
+        })
+        // Reject incompatible and future packages before comparing scores. An
+        // unknown file must not push a real upgrade off the Pareto frontier.
+        for (index, row) in models.enumerated() {
+            guard let runtime = row.runtime else { continue }
+            guard !ambiguous.contains(row.leaderboardId), !row.isCloudOnly, !runtime.isLocal,
+                  row.leaderboardId == runtime.leaderboardId,
+                  catalog.model(id: runtime.id) == runtime,
+                  runtime.canRun(ggufVersion: catalog.engineVersion) else {
+                result.models[index].runtime = nil
+                continue
+            }
+        }
+        for model in catalog.models where model.assets != nil && !model.isLocal {
+            guard let matches = byID[model.leaderboardId], matches.count == 1, let i = matches.first,
+                  models[i].kind == "open", models[i].runtime == nil, result.models[i].runtime == nil,
+                  model.canRun(ggufVersion: catalog.engineVersion) else { continue }
+            result.models[i].runtime = model
+        }
+        return result
+    }
+
     /// The manifest names one file per leaderboard row, but the catalog can hold
     /// several files of the same model, such as a 4-bit and an 8-bit version.
     /// This gives each extra file its own entry with that row's scores, so the
     /// scorer can compare them. Only for scoring: a list would show the row twice.
     public func addingVariants(from catalog: RuntimeCatalog) -> RadarManifest {
-        var result = self
-        for model in catalog.models where entry(runtimeID: model.id) == nil {
-            guard var row = models.first(where: { $0.leaderboardId == model.leaderboardId && $0.runtime != nil }) else { continue }
+        var result = linkingPackages(from: catalog)
+        for model in catalog.models where result.entry(runtimeID: model.id) == nil {
+            guard var row = result.models.first(where: { $0.leaderboardId == model.leaderboardId }),
+                  let original = row.runtime, !row.isCloudOnly, !model.isLocal,
+                  model.canRun(ggufVersion: catalog.engineVersion),
+                  original.leaderboardId == row.leaderboardId, catalog.model(id: original.id) == original else { continue }
             row.runtime = model
             result.models.append(row)
         }

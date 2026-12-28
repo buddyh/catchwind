@@ -103,7 +103,7 @@ public enum RadarScorer {
             }
             guard model.languages.contains(policy.language),
                   policy.allowedLicenses.contains(model.license),
-                  versionAtLeast(policy.engineVersion, model.minEngine) else { continue }
+                  model.canRun(ggufVersion: policy.engineVersion) else { continue }
             better.append(RadarCandidate(
                 model: model, reason: reason, averageWER: entry.averageWER,
                 gain: round3(current.averageWER - entry.averageWER),
@@ -128,9 +128,10 @@ public enum RadarScorer {
     }
 
     private static func completeScores(_ entry: RadarManifest.Entry, sets: [String]) -> [String: Double]? {
+        guard !sets.isEmpty, (0...100).contains(entry.averageWER) else { return nil }
         var out: [String: Double] = [:]
         for set in sets {
-            guard let value = entry.scores[set] ?? nil else { return nil }
+            guard out[set] == nil, let value = entry.scores[set] ?? nil, (0...100).contains(value) else { return nil }
             out[set] = value
         }
         return out

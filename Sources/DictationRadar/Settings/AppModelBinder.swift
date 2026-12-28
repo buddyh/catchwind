@@ -97,20 +97,21 @@ final class AppModelBinder {
         codes.formUnion(controller.engine.languages)
         codes.insert(model.settings.language)
         setIfChanged(\.languages, codes.sorted { DictationLanguage.name($0) < DictationLanguage.name($1) })
+        setIfChanged(\.detectsLanguage, models.activeModel?.detectsLanguage == true)
         let used = DictationLanguage.resolve(model.settings.language, modelLanguages: controller.engine.languages)
         setIfChanged(\.languageFallback, used == model.settings.language ? nil : used)
     }
 
     private func updateModels() {
-        let store = models.store
-        let selection = store.selection
+        let activeID = models.activeModel?.id
+        setIfChanged(\.modelAvailabilityMessage, models.availabilityMessage)
         let rows = models.catalog.models.map { m -> AppModel.ModelRow in
             AppModel.ModelRow(
                 id: m.id,
                 displayName: m.displayName,
                 detail: m.detailLine(),
                 sizeText: ByteCountFormatter.string(fromByteCount: m.bytes, countStyle: .file),
-                status: status(of: m, activeID: selection.activeID),
+                status: status(of: m, activeID: activeID),
                 isDefault: m.id == ModelLocator.defaultModelID,
                 averageWER: radar.averageWER(forRuntimeID: m.id),
                 isLocal: m.isLocal
@@ -119,6 +120,13 @@ final class AppModelBinder {
         setIfChanged(\.models, rows)
         let downloading = models.catalog.models.contains { models.downloadFraction(for: $0.id) != nil }
         setIfChanged(\.canChangeModel, !models.isBusy && !models.isTesting && !downloading)
+        let preparing = models.preparingModel.map { file in
+            let firstUse = file.backend == .phonon ? " The first setup can take a minute or two." : ""
+            let active = models.activeModel.flatMap { models.isLoaded($0) ? $0 : nil }
+            let current = active.map { " You can keep dictating with \($0.displayName)." } ?? ""
+            return "Preparing \(file.displayName)…" + firstUse + current
+        }
+        setIfChanged(\.preparationMessage, preparing)
         updateLanguages()
         setIfChanged(\.previousModelName, models.revertTarget?.displayName)
     }
@@ -216,7 +224,8 @@ final class AppModelBinder {
                 return
             }
             let language = DictationLanguage.resolve(model.settings.language, modelLanguages: controller.engine.languages)
-            let job = FileTranscript(url: url, modelName: active.displayName, language: language)
+            let job = FileTranscript(url: url, modelName: active.displayName, language: language,
+                                     detectsLanguage: active.detectsLanguage)
             models.transcribingFile = true
             model.fileTranscript = job
             job.start(engine: controller.engine, vocabulary: controller.vocabulary.current(),
@@ -280,12 +289,13 @@ final class AppModelBinder {
                 }
                 self.model.comparison = nil
                 self.model.importNote = nil
-                await self.models.select(report.candidate, allowDownload: false)
+                self.model.modelSwitchError = await self.models.select(report.candidate, allowDownload: false)
             }
         }
         model.downloadModel = { [weak self] id in
             guard let self, let m = self.models.catalog.model(id: id) else { return }
-            Task { await self.models.download(m) }
+            self.model.modelSwitchError = nil
+            Task { self.model.modelSwitchError = await self.models.download(m) }
         }
         model.deleteModel = { [weak self] id in
             guard let self, let m = self.models.catalog.model(id: id) else { return }
@@ -295,7 +305,7 @@ final class AppModelBinder {
         model.revertModel = { [weak self] in
             guard let self else { return }
             self.model.importNote = nil
-            Task { await self.models.revert() }
+            Task { self.model.modelSwitchError = await self.models.revert() }
         }
         model.showModelFolder = {
             let dir = ModelLocator.modelsDirectory
@@ -329,7 +339,7 @@ final class AppModelBinder {
     private func selectModel(_ id: String, allowDownload: Bool) {
         guard let m = models.catalog.model(id: id) else { return }
         model.importNote = nil
-        // Already active and running: nothing to do. Active but not loaded: retry.
+        // An explicit choice can make a temporary fallback permanent.
         if m.id == models.store.selection.activeID, models.isLoaded(m) { return }
         model.modelSwitchError = nil
         Task { model.modelSwitchError = await models.select(m, allowDownload: allowDownload) }

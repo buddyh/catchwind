@@ -55,7 +55,13 @@ struct GeneralPane: View {
                     ForEach(model.languages, id: \.self) { Text(DictationLanguage.name($0)).tag($0) }
                 } label: {
                     Text("Language")
-                    if let used = model.languageFallback {
+                    if model.detectsLanguage {
+                        Text("Phonon detects the spoken language. This choice filters models on the leaderboard.")
+                        if model.languageFallback != nil {
+                            Text("Phonon doesn’t support your choice. Choose another model in Models.")
+                                .foregroundStyle(.orange)
+                        }
+                    } else if let used = model.languageFallback {
                         Text("Your current model doesn't have it, so \(DictationLanguage.name(used)) is used. Choose another model in Models.")
                             .foregroundStyle(.orange)
                     }

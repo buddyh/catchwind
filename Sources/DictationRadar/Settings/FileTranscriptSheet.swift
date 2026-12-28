@@ -35,7 +35,7 @@ struct FileTranscriptSheet: View {
                     Text(job.url.lastPathComponent)
                         .font(.words(24)).lineLimit(1).truncationMode(.middle)
                         .accessibilityAddTraits(.isHeader)
-                    Text("\(job.modelName) · \(DictationLanguage.name(job.language))")
+                    Text("\(job.modelName) · \(job.detectsLanguage ? "Auto-detect" : DictationLanguage.name(job.language))")
                         .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()

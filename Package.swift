@@ -36,12 +36,14 @@ let package = Package(
         // Pure logic with no AppKit: state machine, insertion and clipboard rules,
         // and later the benchmark radar. Everything here is unit tested.
         .target(name: "DictationCore"),
+        .systemLibrary(name: "CSherpa"),
 
         .executableTarget(
             name: "DictationRadar",
             dependencies: [
                 "DictationCore",
                 "TranscribeCpp",
+                "CSherpa",
                 .product(name: "Sparkle", package: "Sparkle"),
             ]
         ),

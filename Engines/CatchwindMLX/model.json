@@ -1,0 +1,12 @@
+{
+  "qwen3-asr-0.6b.mlx": {
+    "layout": "qwen4Bit",
+    "source": "mlx-community/Qwen3-ASR-0.6B-4bit",
+    "files": ["config.json", "merges.txt", "tokenizer_config.json", "vocab.json", "model.safetensors"]
+  },
+  "aispeech-asr-1206.mlx": {
+    "layout": "aispeechBF16",
+    "source": "AISpeech/aispeech-ASR-1206-hf",
+    "files": ["config.json", "tokenizer_config.json", "tokenizer.json", "model.safetensors"]
+  }
+}

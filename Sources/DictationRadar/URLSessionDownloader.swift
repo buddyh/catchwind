@@ -35,7 +35,7 @@ final class URLSessionDownloader: NSObject, ModelDownloading, URLSessionDownload
             if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }
-            try? FileManager.default.removeItem(at: job.destination)
+            // Staging paths are unique. Do not clear a destination that appeared in transit.
             try FileManager.default.moveItem(at: location, to: job.destination)
             job.continuation.resume()
         } catch {

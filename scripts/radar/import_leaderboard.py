@@ -211,6 +211,11 @@ def join_catalog(rows: list[dict], catalog: dict) -> list[dict]:
         seen.add(entry["leaderboardId"])
         runtime = {k: entry[k] for k in ("id", "leaderboardId", "displayName", "license", "languages", "minEngine",
                                          "quant", "file", "revision", "url", "sha256", "bytes")}
+        # Preserve the complete pinned file list. Old clients ignore this extra field
+        # and cannot propose the package because it is absent from their own catalog.
+        for key in ("assets", "minimumMemoryGiB"):
+            if key in entry:
+                runtime[key] = entry[key]
         models.append({**matches[0], "runtime": runtime})
     if not models:
         raise ValidationError("no catalog model matched exactly one leaderboard row")

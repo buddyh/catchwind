@@ -10,12 +10,8 @@ final class TranscriptionEngine: @unchecked Sendable {
         var errorDescription: String? { "No model is loaded." }
     }
 
-    /// Long lists slow the model down and make it guess listed words more often.
-    private static let maxWords = 100
-
     private let queue = DispatchQueue(label: "dictation-radar.engine", qos: .userInitiated)
-    private var model: Model?
-    private var session: Session?
+    private var recognizer: (any LocalRecognizer)?
     private let pathLock = NSLock()
     private var _loadedPath: String?
     private var _languages: [String] = []
@@ -28,29 +24,62 @@ final class TranscriptionEngine: @unchecked Sendable {
     /// The file the engine has loaded. Read from the main thread, written on the engine queue.
     var loadedPath: String? { pathLock.withLock { _loadedPath } }
 
-    /// Load a GGUF model, replacing the current one only if the load succeeds.
+    /// Keep the current recognizer usable until the replacement has loaded.
     func load(path: String) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             queue.async {
                 do {
-                    let newModel = try Model(path: path)
-                    guard newModel.roles.contains(.asr) else { throw ModelImportError.failedProbe }
-                    let newSession = try newModel.session()
-                    self.session = nil
-                    self.model = newModel
-                    self.session = newSession
-                    let languages = (try? newModel.capabilities.languages) ?? []
-                    let maxAudioMs = newSession.limits.effectiveMaxAudioMs
-                    self.pathLock.withLock {
-                        self._loadedPath = path
-                        self._languages = languages
-                        self._maxAudioMs = maxAudioMs
-                    }
+                    let next = try Self.open(path: path)
+                    self.replace(with: next, path: path)
                     cont.resume()
                 } catch {
                     cont.resume(throwing: error)
                 }
             }
+        }
+    }
+
+    private func replace(with next: any LocalRecognizer, path: String) {
+        recognizer = next
+        pathLock.withLock {
+            _loadedPath = path
+            _languages = next.languages
+            _maxAudioMs = next.maxAudioMs
+        }
+    }
+
+    /// The first Core ML load can take a minute. Build it on a different queue
+    /// so the current recognizer can keep handling dictation in the meantime.
+    final class Prepared: @unchecked Sendable {
+        fileprivate let path: String
+        fileprivate let recognizer: any LocalRecognizer
+
+        fileprivate init(path: String) throws {
+            self.path = path
+            self.recognizer = try TranscriptionEngine.open(path: path)
+        }
+    }
+
+    static func prepare(path: String) async throws -> Prepared {
+        try await Task.detached(priority: .userInitiated) { try Prepared(path: path) }.value
+    }
+
+    func activate(_ prepared: Prepared) async {
+        await withCheckedContinuation { done in
+            queue.async {
+                self.replace(with: prepared.recognizer, path: prepared.path)
+                done.resume()
+            }
+        }
+    }
+
+    private static func open(path: String) throws -> any LocalRecognizer {
+        switch SpeechBackend(rawValue: (path as NSString).pathExtension.lowercased()) {
+        case .transcribe: try GGUFRecognizer(path: path)
+        case .phonon: try PhononRecognizer(path: path)
+        case .sherpa: try SherpaRecognizer(path: path)
+        case .mlx: try MLXRecognizer(path: path)
+        case nil: throw ModelImportError.failedProbe
         }
     }
 
@@ -73,8 +102,7 @@ final class TranscriptionEngine: @unchecked Sendable {
 
     private func releaseModel(completion: @escaping @Sendable () -> Void) {
         queue.async {
-            self.session = nil // before the model it belongs to
-            self.model = nil
+            self.recognizer = nil
             self.pathLock.withLock {
                 self._loadedPath = nil
                 self._languages = []
@@ -99,29 +127,14 @@ final class TranscriptionEngine: @unchecked Sendable {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(text: String, modelPath: String?), Error>) in
             queue.async {
                 let path = self.pathLock.withLock { self._loadedPath }
-                guard let session = self.session, let model = self.model else {
+                guard let recognizer = self.recognizer else {
                     cont.resume(throwing: EngineError.noModel)
                     return
                 }
                 do {
-                    var options = RunOptions(timestamps: .none,
-                                             language: DictationLanguage.resolve(language, modelLanguages: self.languages))
-                    // Cohere Transcribe 2 defaults to verbatim. Dictation usually wants clean text.
-                    if model.supports(.transcriptStyle) {
-                        options.transcriptStyle = wordForWord ? .verbatim : .clean
-                    }
-                    if !words.isEmpty, model.supports(.vocabulary) {
-                        options.vocabulary = Array(words.prefix(Self.maxWords))
-                    }
-                    let text = try Self.recognize(pcm, limitMs: self.maxAudioMs, language: options.language) { audio in
-                        do {
-                            return try session.run(audio, options: options).text
-                        } catch {
-                            // A list the model rejects must not cost the user the dictation.
-                            guard !options.vocabulary.isEmpty else { throw error }
-                            options.vocabulary = []
-                            return try session.run(audio, options: options).text
-                        }
+                    let resolved = DictationLanguage.resolve(language, modelLanguages: recognizer.languages)
+                    let text = try Self.recognize(pcm, limitMs: recognizer.maxAudioMs, language: resolved) { audio in
+                        try recognizer.transcribe(audio, language: resolved, words: words, wordForWord: wordForWord)
                     }
                     cont.resume(returning: (text, path))
                 } catch {
@@ -153,6 +166,6 @@ final class TranscriptionEngine: @unchecked Sendable {
                 if !part.isEmpty { words.append(part) }
             }
         }
-        return words.joined(separator: ["zh", "ja", "th"].contains(language ?? "") ? "" : " ")
+        return words.joined(separator: ["zh", "yue", "ja", "th"].contains(language ?? "") ? "" : " ")
     }
 }

@@ -1,3 +1,4 @@
+import DictationCore
 import SwiftUI
 
 struct AboutPane: View {
@@ -51,7 +52,16 @@ struct AboutPane: View {
 
             VStack(spacing: 8) {
                 link("Source code", "https://github.com/buddyh/catchwind")
-                link("Speech engine: transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")
+                HStack(spacing: 10) {
+                    link("transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")
+                    if #available(macOS 15, *) {
+                        link("Phonon Core ML", "https://huggingface.co/FermionResearch/Phonon-2.5-English-CoreML")
+                    }
+                    link("sherpa-onnx", "https://github.com/k2-fsa/sherpa-onnx")
+                    if SpeechBackend.mlxHelper != nil {
+                        link("MLX", "https://github.com/ml-explore/mlx-swift")
+                    }
+                }
                 link("Scores: Open ASR Leaderboard", "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")
                 link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/main/THIRD_PARTY_NOTICES.md")
             }
