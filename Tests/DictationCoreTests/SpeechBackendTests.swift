@@ -74,4 +74,34 @@ import Testing
         changed.models[index].runtime?.revision = "changed"
         #expect(changed.linkingPackages(from: list).models[index].runtime != package)
     }
+
+    @Test func onlyKnownFilesCanInfluenceRecommendations() throws {
+        let list = try catalog()
+        let active = "parakeet-tdt-0.6b-v3"
+        let board = try loadFixtureManifest()
+        func choices(_ manifest: RadarManifest) -> [String] {
+            RadarScorer.evaluate(manifest: manifest.addingVariants(from: list), activeRuntimeID: active)
+                .upgrades.map(\.model.id)
+        }
+        let current = choices(board)
+        #expect(current.contains("cohere-transcribe-2.0-nano"))
+        var altered = board
+        var future = try #require(board.entry(runtimeID: "cohere-transcribe-2.0-nano"))
+        future.leaderboardId = "example/future"
+        future.averageWER = 0.3
+        future.scores = Dictionary(uniqueKeysWithValues: board.datasets.map { ($0, 0.3) })
+        future.runtime?.id = "future"
+        future.runtime?.file = "future.gguf"
+        future.runtime?.leaderboardId = future.leaderboardId
+        future.runtime?.bytes = 110_000_000
+        altered.models.insert(future, at: 0)
+        #expect(choices(altered) == current)
+        #expect(altered.addingVariants(from: list).entry(runtimeID: "future") == nil)
+        altered.models[0].runtime = list.model(id: active)
+        #expect(choices(altered) == current)
+        altered.models[0].kind = "api"
+        altered.models[0].leaderboardId = try #require(list.model(id: active)).leaderboardId
+        #expect(choices(altered) == current)
+        #expect(altered.addingVariants(from: list).models[0].runtime == nil)
+    }
 }
