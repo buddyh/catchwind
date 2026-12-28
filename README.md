@@ -332,10 +332,16 @@ An exact match for a pinned file keeps the catalog identity.
 
 `radar/v1.json` is built by `scripts/radar/import_leaderboard.py` from the public
 Gradio config of the Open ASR Leaderboard Space (`hf-audio/open_asr_leaderboard`).
-A GitHub Actions workflow (`.github/workflows/radar.yml`) runs the importer once
-a day at 07:17 UTC, runs the importer's tests first, and commits the manifest when it
-changes. The app ships a copy of the manifest and refreshes it from the repository
-(see Privacy).
+GitHub Actions schedules the public leaderboard refresh once a day at 07:17 UTC.
+It tests the importer first and commits the manifest only when it changes.
+The app ships a copy and refreshes it from the repository (see Privacy).
+
+In a private copy, use **Actions → radar → Run workflow** for a single check.
+Scheduled runs are off by default. To allow a limited set, set
+`RADAR_PRIVATE_SCHEDULE` to one of the two UTC schedules in
+[`radar.yml`](.github/workflows/radar.yml) and `RADAR_PRIVATE_LAST_RUN` to
+the last allowed workflow run number. Both conditions must match. Skipped and
+manual runs count toward that limit.
 
 The importer reads the English results table and uses nine test sets: AMI,
 Earnings22, Gigaspeech, SPGISpeech, URGENT24, Voice Arena Monsoon, Voxpopuli,
