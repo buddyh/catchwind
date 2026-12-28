@@ -12,6 +12,8 @@ Contents:
 5. Models: Parakeet TDT 0.6B v3 and Parakeet Ultra (CC-BY-4.0)
 6. Full license texts: MIT (transcribe.cpp), MIT (ggml), Apache License 2.0
 7. Sparkle (MIT) and the components it bundles
+8. Phonon Core ML (Apache-2.0) and Phonon 2.5 models (CC-BY-4.0)
+9. sherpa-onnx, ONNX Runtime, SpeedASR and Rumble 2 Flash
 
 The model files are not part of this repository or of the app bundle. The app
 downloads them from Hugging Face when you choose them. The pinned revisions and
@@ -576,3 +578,32 @@ STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
 IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## 8. Phonon Core ML and Phonon 2.5
+
+Copyright 2026 Fermion Research. Catchwind includes Fermion's [Core ML runtime](https://huggingface.co/FermionResearch/Phonon-2.5-English-CoreML/tree/68a18492c2a59b7cb33d3ca5dc06d8be453579e4/bin)
+under Apache 2.0 (Section 6). The optional English and multilingual models are Fermion's derivatives of
+[NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3).
+Catchwind uses the published model files without modifying them. See the
+[English notice](Resources/Licenses/Phonon-NOTICE.txt),
+[multilingual notice](Resources/Licenses/Phonon-Multilingual-NOTICE.txt) and
+[CC BY 4.0 license](Resources/Licenses/CC-BY-4.0.txt).
+
+## 9. sherpa-onnx, ONNX Runtime, SpeedASR and Rumble 2 Flash
+
+Catchwind includes [sherpa-onnx 2.0.4](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.4)
+and offers [SpeedASR v1 65M](https://huggingface.co/SpeedAudio261119/SpeedASR-v1-65M/tree/276f8857aecf2667740567c73c83d681501eb534)
+from SpeedAudio as an optional download. Both use Apache 2.0 (Section 6).
+The app uses the unmodified ONNX export with its English token list.
+The optional [Rumble 2 Flash model](https://huggingface.co/Reson8/Rumble-2-Flash)
+by Reson8 uses the [8-bit ONNX conversion](https://huggingface.co/csukuangfj/sherpa-onnx-rumble-2-flash-int8-2026-12-04/tree/aab9cec2de7fd216fe9e1ff3320b3ad6456cf345)
+published by the sherpa-onnx maintainer under Apache 2.0.
+
+The [ONNX Runtime 1.28.2 build](https://github.com/csukuangfj/onnxruntime-libs/releases/tag/v1.28.2)
+includes software from Microsoft and other contributors. See the
+[MIT license](Resources/Licenses/ONNX-Runtime-LICENSE.txt) and
+[third-party notices](Resources/Licenses/ONNX-Runtime-ThirdPartyNotices.txt).
+The MPL 2.0 portions of Eigen are available as
+[source](https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33)
+with Microsoft's [build instructions and patches](https://github.com/microsoft/onnxruntime/blob/v1.28.2/cmake/external/eigen.cmake).
+Catchwind makes no changes to those sources.
