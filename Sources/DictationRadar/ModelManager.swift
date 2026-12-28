@@ -100,7 +100,7 @@ final class ModelManager: NSObject {
         let fallback = catalog.model(id: ModelLocator.defaultModelID)
         let candidates = [fallback, previous?.id == fallback?.id ? nil : previous]
         for model in candidates.compactMap({ $0 }) {
-            await reverifyIfNeeded(model)
+            try? await reverifyIfNeeded(model)
             guard store.isInstalled(model) else { continue }
             if model.assets != nil { preparingModel = model }
             defer { preparingModel = nil }
@@ -125,11 +125,16 @@ final class ModelManager: NSObject {
             return
         }
         if store.selection.activeID == nil, let fallback = catalog.model(id: ModelLocator.defaultModelID) {
-            await reverifyIfNeeded(fallback)
+            try? await reverifyIfNeeded(fallback)
             if store.isInstalled(fallback) { try? store.activate(fallback) }
         }
         guard let model = activeModel else { return }
-        await reverifyIfNeeded(model)
+        do {
+            try await reverifyIfNeeded(model)
+        } catch {
+            onMessage?(error.localizedDescription)
+            return
+        }
         if store.isInstalled(model) {
             if model.assets != nil { preparingModel = model }
             defer { preparingModel = nil }
@@ -142,10 +147,16 @@ final class ModelManager: NSObject {
     }
 
     /// Hash a file that exists but isn't verified (copied in, or changed since install).
-    private func reverifyIfNeeded(_ model: CatalogModel) async {
+    private func reverifyIfNeeded(_ model: CatalogModel) async throws {
         guard store.hasUnverifiedFile(model) else { return }
         let store = self.store
-        try? await Task.detached { try store.adoptExisting(model) }.value
+        do {
+            try await Task.detached { try store.adoptExisting(model) }.value
+        } catch {
+            // A fresh GGUF can replace an invalid file. A package directory
+            // can contain the user's own files, so stop before trying it again.
+            if model.assets != nil { throw error }
+        }
     }
 
     /// True when this model's verified file is what the engine has loaded.
@@ -183,7 +194,7 @@ final class ModelManager: NSObject {
         busy = true
         defer { busy = false; onChange?() }
         do {
-            await reverifyIfNeeded(model)
+            try await reverifyIfNeeded(model)
             if !store.isInstalled(model) {
                 guard !model.isLocal else { throw ModelImportError.missing }
                 guard allowDownload else { throw ModelStoreError.notInstalled(model.displayName) }
@@ -225,7 +236,7 @@ final class ModelManager: NSObject {
         guard !isBusy else { throw CancellationError() }
         busy = true
         defer { busy = false; onChange?() }
-        await reverifyIfNeeded(model)
+        try await reverifyIfNeeded(model)
         if store.isInstalled(model) { return }
         guard allowDownload else { throw ModelStoreError.notInstalled(model.displayName) }
         downloading[model.id] = 0
@@ -237,14 +248,18 @@ final class ModelManager: NSObject {
     }
 
     /// Download a model without switching to it, telling the user how it went.
-    func download(_ model: CatalogModel) async {
-        guard canChangeModel() else { return }
-        if store.isInstalled(model) { return }
+    @discardableResult
+    func download(_ model: CatalogModel) async -> String? {
+        guard canChangeModel() else { return "Finish the current task before downloading a model." }
+        if store.isInstalled(model) { return nil }
         do {
             try await prepare(model, allowDownload: true)
             onMessage?("Downloaded \(model.displayName)")
+            return nil
         } catch {
-            onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't download \(model.displayName)")
+            let message = (error as? LocalizedError)?.errorDescription ?? "Couldn't download \(model.displayName)"
+            onMessage?(message)
+            return message
         }
     }
 
@@ -266,19 +281,23 @@ final class ModelManager: NSObject {
         onChange?()
     }
 
-    func revert() async {
-        guard let previous = previousModel, canChangeModel() else { return }
+    @discardableResult
+    func revert() async -> String? {
+        guard let previous = previousModel, canChangeModel() else { return nil }
         busy = true
         defer { busy = false; onChange?() }
-        await reverifyIfNeeded(previous)
-        guard canSwitchNow() else { return }
         do {
+            try await reverifyIfNeeded(previous)
+            guard canSwitchNow() else { return nil }
             let prepared = try await preparePackage(previous)
-            guard canSwitchNow() else { return }
+            guard canSwitchNow() else { return nil }
             try await switchTo(previous, prepared: prepared) { try self.store.revert() }
             onMessage?("Back to \(previous.displayName)")
+            return nil
         } catch {
-            onMessage?("Couldn't go back to \(previous.displayName)")
+            let message = (error as? LocalizedError)?.errorDescription ?? "Couldn't go back to \(previous.displayName)"
+            onMessage?(message)
+            return message
         }
     }
 

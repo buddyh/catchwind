@@ -289,12 +289,13 @@ final class AppModelBinder {
                 }
                 self.model.comparison = nil
                 self.model.importNote = nil
-                await self.models.select(report.candidate, allowDownload: false)
+                self.model.modelSwitchError = await self.models.select(report.candidate, allowDownload: false)
             }
         }
         model.downloadModel = { [weak self] id in
             guard let self, let m = self.models.catalog.model(id: id) else { return }
-            Task { await self.models.download(m) }
+            self.model.modelSwitchError = nil
+            Task { self.model.modelSwitchError = await self.models.download(m) }
         }
         model.deleteModel = { [weak self] id in
             guard let self, let m = self.models.catalog.model(id: id) else { return }
@@ -304,7 +305,7 @@ final class AppModelBinder {
         model.revertModel = { [weak self] in
             guard let self else { return }
             self.model.importNote = nil
-            Task { await self.models.revert() }
+            Task { self.model.modelSwitchError = await self.models.revert() }
         }
         model.showModelFolder = {
             let dir = ModelLocator.modelsDirectory
