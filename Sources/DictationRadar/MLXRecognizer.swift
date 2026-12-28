@@ -7,14 +7,22 @@ import Foundation
 final class MLXRecognizer: LocalRecognizer {
     static let supportedLanguages = "en zh ar de fr es pt id it ko ru th vi ja tr hi ms nl sv da fi pl cs fil fa el ro hu mk"
         .split(separator: " ").map(String.init)
-    let languages = MLXRecognizer.supportedLanguages
+    let languages: [String]
     let maxAudioMs: Int64 = 30_000
     private let directory: String
     private var worker: MLXWorker?
 
     init(path: String) throws {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        let file = ModelLocator.loadCatalog()?.models.first { $0.backend == .mlx && $0.file == name }
+        languages = Self.languages(for: file)
         directory = path
         worker = try MLXWorker(directory: path)
+    }
+
+    static func languages(for file: CatalogModel?) -> [String] {
+        let allowed = file?.languages.filter { supportedLanguages.contains($0) } ?? []
+        return allowed.isEmpty ? ["en"] : allowed
     }
 
     func transcribe(_ pcm: [Float], language: String, words: [String], wordForWord: Bool) throws -> String {
