@@ -145,6 +145,38 @@ private func tempDir() -> URL {
         #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: b).path))
     }
 
+    @Test func installingCannotEraseAnotherDownloadOrAFolder() async throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = ModelStore(directory: dir, downloader: FakeDownloader(payload: good))
+        let modelA = model("a", payload: good)
+        let oldPartial = dir.appendingPathComponent("a.gguf.partial")
+        try FileManager.default.createDirectory(at: oldPartial, withIntermediateDirectories: false)
+        let existing = oldPartial.appendingPathComponent("keep")
+        try other.write(to: existing)
+        try await store.install(modelA)
+        #expect(try Data(contentsOf: existing) == other)
+        let modelB = model("b", payload: good)
+        let target = store.fileURL(for: modelB)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        let important = target.appendingPathComponent("keep")
+        try other.write(to: important)
+        await #expect(throws: ModelStoreError.packageConflict) { try await store.install(modelB) }
+        #expect(try Data(contentsOf: important) == other)
+    }
+
+    @Test func streamedDigestCoversChunkBoundaries() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("weights")
+        for size in [0, 4 << 20, (8 << 20) + 7] {
+            let bytes = Data(repeating: 0x5a, count: size)
+            try bytes.write(to: file)
+            let expected = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            #expect(try ModelStore.sha256Hex(of: file) == expected)
+        }
+    }
+
     @Test func installReplacesAnUnverifiedFile() async throws {
         let dir = tempDir()
         let a = model("a", payload: good)
