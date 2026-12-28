@@ -166,6 +166,6 @@ final class TranscriptionEngine: @unchecked Sendable {
                 if !part.isEmpty { words.append(part) }
             }
         }
-        return words.joined(separator: ["zh", "ja", "th"].contains(language ?? "") ? "" : " ")
+        return words.joined(separator: ["zh", "yue", "ja", "th"].contains(language ?? "") ? "" : " ")
     }
 }
