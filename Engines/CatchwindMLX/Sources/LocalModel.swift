@@ -81,6 +81,6 @@ struct LocalModel {
             audio: MLXArray(request.samples), maxTokens: 384, temperature: 0,
             language: request.language, chunkDuration: 15
         )
-        return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return joinedTranscript(segments: result.segments, fallback: result.text, language: request.language)
     }
 }
