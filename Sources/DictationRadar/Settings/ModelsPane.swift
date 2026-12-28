@@ -31,7 +31,7 @@ struct ModelsPane: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(model.importInProgress ? "Checking the file and transcribing a test clip on this Mac…" :
-                             model.comparing ? "Testing both models on this Mac…" : "Preparing your model…")
+                             model.comparing ? "Testing both models on this Mac…" : model.preparationMessage ?? "Preparing your model…")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }

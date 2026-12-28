@@ -119,6 +119,13 @@ final class AppModelBinder {
         setIfChanged(\.models, rows)
         let downloading = models.catalog.models.contains { models.downloadFraction(for: $0.id) != nil }
         setIfChanged(\.canChangeModel, !models.isBusy && !models.isTesting && !downloading)
+        let preparing = models.preparingModel.map { file in
+            let firstUse = file.backend == .phonon ? " The first setup can take a minute or two." : ""
+            let active = models.activeModel.flatMap { models.isLoaded($0) ? $0 : nil }
+            let current = active.map { " You can keep dictating with \($0.displayName)." } ?? ""
+            return "Preparing \(file.displayName)…" + firstUse + current
+        }
+        setIfChanged(\.preparationMessage, preparing)
         updateLanguages()
         setIfChanged(\.previousModelName, models.revertTarget?.displayName)
     }
