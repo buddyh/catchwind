@@ -9,6 +9,17 @@ private actor FileUpdates {
 }
 
 @Suite struct MediaTranscriberTests {
+    @Test func cantoneseDictationDoesNotAddSpacesBetweenWindows() throws {
+        let audio = Array(repeating: Float(0.25), count: SpeechWindow.rate * 32)
+        var segments = 0
+        let result = try TranscriptionEngine.recognize(audio, limitMs: 30_000, language: "yue") { _ in
+            segments += 1
+            return segments == 1 ? "廣東" : "話"
+        }
+        #expect(segments == 2)
+        #expect(result == "廣東話")
+    }
+
     @Test func liveDictationKeepsEverySampleWhenSessionLimitIsOptimistic() throws {
         let input = (0..<(SpeechWindow.rate * 8)).map { Float($0) / 200_000 }
         var accepted: [Float] = []
