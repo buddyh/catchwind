@@ -607,3 +607,17 @@ The MPL 2.0 portions of Eigen are available as
 [source](https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33)
 with Microsoft's [build instructions and patches](https://github.com/microsoft/onnxruntime/blob/v1.28.2/cmake/external/eigen.cmake).
 Catchwind makes no changes to those sources.
+
+## 10. MLX, Qwen3 ASR and AISpeech
+
+The full source build includes [MLX Swift 0.33.0](https://github.com/ml-explore/mlx-swift/releases/tag/0.33.0)
+and the Qwen3-ASR implementation from [MLX Audio Swift](https://github.com/Neywa-Labs/mlx-audio-swift/tree/ea001a1087a813abd1d73d7267fb9f807bddb319).
+The [MLX notices](Engines/CatchwindMLX/THIRD_PARTY_NOTICES.txt) list the included
+libraries, license texts and source changes. The app includes that file as
+`Contents/Resources/CatchwindMLX-Licenses.txt`.
+
+The optional [Qwen3 ASR 0.6B 4-bit package](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/tree/313d850181767edf09f00a9c289becca70e58cd0)
+uses the MLX Community conversion of [Qwen3 ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B).
+[AISpeech ASR 1206](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a)
+uses the publisher’s BF16 weights. Catchwind maps tensor names in memory. Both
+packages are available under Apache 2.0 (Section 6).
