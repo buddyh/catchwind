@@ -96,7 +96,7 @@ struct TodayPane: View {
         HStack(spacing: 24) {
             status("Model", model.activeModelName ?? "None", opens: .models)
             status("Microphone", model.microphoneLabel, opens: .general)
-            status("Language", DictationLanguage.name(model.languageFallback ?? model.settings.language), opens: .general)
+            status("Language", model.languageLabel, opens: .general)
             Spacer(minLength: 0)
         }
         .font(.callout)

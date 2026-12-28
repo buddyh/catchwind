@@ -207,6 +207,9 @@ final class AppModel {
     /// Set when the active model doesn't have the chosen language.
     var languageFallback: String?
     var detectsLanguage = false
+    var languageLabel: String {
+        detectsLanguage ? "Auto-detect" : DictationLanguage.name(languageFallback ?? settings.language)
+    }
 
     var vocabulary = Vocabulary()
     /// Why the vocabulary file can't be read or changed right now.
