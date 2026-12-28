@@ -11,7 +11,7 @@ if [[ ! -e "$work/.dependencies/.input-key" && ( -e "$work/Package.swift" || -e 
 fi
 mkdir -p "$work/.tmp"
 export TMPDIR="$work/.tmp" SWIFTPM_MODULECACHE_OVERRIDE="$work/.modules" CLANG_MODULE_CACHE_PATH="$work/.modules"
-python3 "$source_dir/prepare.py" "$work"
+python3 -B "$source_dir/prepare.py" "$work"
 cd "$work"
 runtime="$work/.dependencies/Frameworks"
 swift build -c release --arch arm64 --product CatchwindMLX -j 3 \

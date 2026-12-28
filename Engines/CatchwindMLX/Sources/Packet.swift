@@ -23,7 +23,7 @@ struct Request {
         "mk": "Macedonian",
     ]
 
-    static func read() throws -> Request? {
+    static func read(allowing codes: Set<String>) throws -> Request? {
         var header = [UInt8](repeating: 0, count: 4)
         guard try header.withUnsafeMutableBytes({ try fill($0, eofAllowed: true) }) else { return nil }
         let count = Int(UInt32(littleEndian: header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }))
@@ -31,7 +31,7 @@ struct Request {
         var languageBytes = [UInt8](repeating: 0, count: 2)
         _ = try languageBytes.withUnsafeMutableBytes { try fill($0, eofAllowed: false) }
         guard let code = String(bytes: languageBytes, encoding: .ascii),
-              let language = languages[code] else { throw PacketError.invalidLanguage }
+              codes.contains(code), let language = languages[code] else { throw PacketError.invalidLanguage }
         // This target is arm64 macOS, so Float memory already has the wire byte order.
         var samples = [Float](repeating: 0, count: count)
         _ = try samples.withUnsafeMutableBytes { try fill($0, eofAllowed: false) }

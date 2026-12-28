@@ -8,8 +8,13 @@ loaders from its copy of MLX Audio and Swift Transformers. It creates the
 tokenizer in memory, parses its bytes via the original YYJSON parser and
 loads a single local file. The original source and notice links follow.
 
-The Qwen3-ASR model weights download separately. Both the original checkpoint
-and its MLX conversion use the Apache License 2.0 reproduced below.
+The model weights download separately. The original Qwen checkpoint, its MLX
+conversion and AISpeech ASR 1206 use the Apache License 2.0 reproduced below.
+The local loader remaps AISpeech tensor names in memory for MLX Audio.
+The original BF16 checkpoint comes from AISpeech, fine-tuned from Musci ASR.
+https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a
+https://huggingface.co/Musci-research/Musci-ASR-qwen-1019
+https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
 https://huggingface.co/Qwen/Qwen3-ASR-0.6B
 https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/tree/313d850181767edf09f00a9c289becca70e58cd0
 

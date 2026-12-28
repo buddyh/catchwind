@@ -12,6 +12,8 @@ import tarfile
 import tempfile
 import zipfile
 
+from catalog import generate_table
+
 SOURCE = Path(__file__).resolve().parent
 MANIFEST = SOURCE / "inputs.json"
 LOCK = json.loads(MANIFEST.read_bytes())
@@ -137,15 +139,20 @@ def make_local_only(root: Path) -> None:
     )
     text = replace_region(
         text, "        // Generate tokenizer.json if missing", "        // Sanitize weights",
-        """        model.tokenizer = try localTokenizer(in: modelDir)
+        """        model.tokenizer = try layout.tokenizer(in: modelDir)
         let weights = try MLX.loadArrays(url: modelDir.appendingPathComponent("model.safetensors"))
 
 """,
     )
-    path.write_text("// Catchwind uses one local weights file and assembles the tokenizer in memory.\n" + text)
+    text = replace_once(text, "public static func fromModelDirectory(_ modelDir: URL)",
+                        "public static func fromModelDirectory(_ modelDir: URL, layout: QwenLayout)")
+    text = replace_once(text, "Qwen3ASRModel.sanitize(weights: weights, skipLmHead: skipLmHead)",
+                        "try Qwen3ASRModel.sanitize(weights: layout.weightNames(weights), skipLmHead: skipLmHead)")
+    path.write_text("// Catchwind loads one verified local checkpoint in memory.\n" + text)
 
 
 def prepare() -> None:
+    table = generate_table()
     WORK.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(MANIFEST.read_bytes() + Path(__file__).read_bytes()).hexdigest()
     if OUTPUT.exists():
@@ -163,11 +170,9 @@ def prepare() -> None:
             root.rename(OUTPUT)
     shutil.copyfile(SOURCE / "Package.swift", WORK / "Package.swift")
     shutil.copytree(SOURCE / "Sources", WORK / "Sources", dirs_exist_ok=True)
-    assets = json.loads((SOURCE / "model.json").read_bytes())
-    lines = ["let requiredAssets: [(name: String, bytes: Int, sha256: String)] = ["]
-    for name, spec in assets["files"].items():
-        lines.append(f'    ("{name}", {spec["size"]}, "{spec["sha256"]}"),')
-    (WORK / "Sources/ModelFiles.swift").write_text("\n".join(lines + ["]", ""]))
+    shutil.copyfile(SOURCE / "Adapter/QwenLayout.swift",
+                    OUTPUT / "mlx-audio-swift/Sources/MLXAudioSTT/QwenLayout.swift")
+    (WORK / "Sources/ModelFiles.swift").write_text(table)
 
 
 if __name__ == "__main__":

@@ -394,6 +394,48 @@
           "bytes": 708236945
         }
       ]
+    },
+    {
+      "id": "aispeech-asr-1206",
+      "leaderboardId": "AISpeech/aispeech-ASR-1206-hf",
+      "displayName": "AISpeech ASR 1206",
+      "license": "Apache-2.0",
+      "languages": [
+        "en"
+      ],
+      "minEngine": "0.33.0",
+      "quant": "MLX \u00b7 BF16",
+      "file": "aispeech-asr-1206.mlx",
+      "revision": "39b01beffffe49f1c86a214d0d05341d6fbb903a",
+      "url": "https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a",
+      "sha256": "11daa3076824ac512f18f1bb8c40c3c8f2e9ee53950aeefe0102056314a8a4f6",
+      "bytes": 4087626297,
+      "assets": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/resolve/39b01beffffe49f1c86a214d0d05341d6fbb903a/config.json",
+          "sha256": "be0128fac6da0acedf2e8542e67604a981ea86134973ac9b95008af785359602",
+          "bytes": 2394
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/resolve/39b01beffffe49f1c86a214d0d05341d6fbb903a/tokenizer_config.json",
+          "sha256": "940657ec4b19a2486cd8f95d2967a7a2acbeb6064663ece8ab3833ec455530b3",
+          "bytes": 1446
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/resolve/39b01beffffe49f1c86a214d0d05341d6fbb903a/tokenizer.json",
+          "sha256": "bd2a97b55c8f7f9c328c73ee9b9178771037e9f566dfca8e238a063d41cbac92",
+          "bytes": 11429377
+        },
+        {
+          "path": "model.safetensors",
+          "url": "https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/resolve/39b01beffffe49f1c86a214d0d05341d6fbb903a/model.safetensors",
+          "sha256": "0f278fd48bb65972097d667c2903f1d47f6edf7237027ec65a6f7ee38ae30801",
+          "bytes": 4076193080
+        }
+      ]
     }
   ],
   "macSpeeds": {

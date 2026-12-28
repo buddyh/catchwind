@@ -8,10 +8,26 @@ enum ModelError: Error {
     case invalidAsset
 }
 
-/// The five supported model files are pinned by the build-time manifest. Only
-/// those names reach the loader, which never enumerates unrelated local files.
-private func verify(_ directory: URL) throws {
-    for asset in requiredAssets {
+struct Checkpoint: Sendable {
+    let name: String
+    let layout: QwenLayout
+    let languages: Set<String>
+    let files: [(name: String, bytes: Int, sha256: String)]
+}
+
+/// Match a single approved layout before opening model assets. Some clients
+/// supply a staging directory, so verify the contents even without a .mlx name.
+private func verify(_ directory: URL) throws -> Checkpoint {
+    let info = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard info.isDirectory == true, info.isSymbolicLink != true else { throw ModelError.invalidAsset }
+    let entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+    let files = Set(entries).subtracting([".DS_Store"])
+    let matches = checkpoints.filter { candidate in
+        (directory.pathExtension != "mlx" || directory.lastPathComponent == candidate.name)
+            && Set(candidate.files.map(\.name)) == files
+    }
+    guard matches.count == 1, let checkpoint = matches.first else { throw ModelError.invalidAsset }
+    for asset in checkpoint.files {
         let file = directory.appendingPathComponent(asset.name)
         let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { throw ModelError.invalidAsset }
@@ -34,16 +50,19 @@ private func verify(_ directory: URL) throws {
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
         guard digest == asset.sha256 else { throw ModelError.invalidAsset }
     }
+    return checkpoint
 }
 
 /// One selected model per child process. Model loading and all inference are serialized.
 struct LocalModel {
     private let model: Qwen3ASRModel
+    let languages: Set<String>
 
     init(directory: URL) async throws {
-        try verify(directory)
+        let checkpoint = try verify(directory)
+        languages = checkpoint.languages
         Memory.cacheLimit = 64 * 1024 * 1024
-        model = try await Qwen3ASRModel.fromModelDirectory(directory)
+        model = try await Qwen3ASRModel.fromModelDirectory(directory, layout: checkpoint.layout)
         // Exercise both encoder and decoder before the app enables the mic.
         let warmup = MLXArray.zeros([16_000], type: Float.self)
         _ = model.generate(audio: warmup, maxTokens: 2, temperature: 0, language: "English")

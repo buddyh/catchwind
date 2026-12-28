@@ -10,7 +10,7 @@ enum Helper {
             let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
             let model = try await LocalModel(directory: directory)
             try replies.send("READY")
-            while let request = try Request.read() {
+            while let request = try Request.read(allowing: model.languages) {
                 try autoreleasepool { try replies.send(model.transcribe(request)) }
             }
         } catch {

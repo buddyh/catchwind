@@ -1,6 +1,6 @@
 # CatchwindMLX
 
-A local Qwen3-ASR 0.6B 4-bit worker for Apple silicon Macs. The host starts one process when the model is selected. Closing its input releases the model and exits. No service, network connection, temporary audio file or runtime Python installation is required.
+A local speech worker for Apple silicon Macs. It runs Qwen3-ASR 0.6B in 4-bit MLX format and AISpeech ASR 1206 in its original BF16 Transformers format. The host starts one process when the model is selected. Closing its input releases the model and exits. No service, network connection, temporary audio file or runtime Python installation is required.
 
 ## Build
 
@@ -18,11 +18,13 @@ Merge the staged `Contents` subtree into the app during assembly. It contains `H
 
 ## Local inference
 
-Pass a directory containing the five files listed in [model.json](model.json) as the only argument. The worker verifies file sizes and hashes before loading. Use a stable directory for the lifetime of the process. The loader only opens those five names. It assembles the tokenizer in memory. No weights are included in this package.
+Pass one local model directory as the only argument. [model.json](model.json) defines the accepted files for each layout. The build reads model sizes, hashes and languages from the [app catalog](../../data/runtime-catalog.json). The worker verifies the exact file set and checks every size and digest before loading. Keep the directory stable while the worker runs. No weights are included in this package.
+
+Qwen3-ASR uses the five-file MLX conversion and assembles its tokenizer in memory. AISpeech uses four files including the publisher’s tokenizer. Its 707 tensors are mapped to Qwen names in memory. The original weights stay unchanged. AISpeech supports English only. The local decoder is greedy. The [publisher’s benchmark](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf) used three beams on an H200.
 
 The wire is binary and sequential. Every reply is a little-endian UInt32 byte length followed by UTF-8 bytes. The first reply contains `READY` after model warmup. Allow for cold shader preparation.
 
-Each request contains a little-endian UInt32 sample count from 1 through 480000, two lowercase ASCII language bytes such as `en`, and exactly that many finite Float32 samples, little-endian, mono, 16 kHz. Accepted language codes are in [Packet.swift](Sources/Packet.swift). One reply follows each request. A zero-byte reply means no transcript. A closed input between requests ends the process normally. Malformed packets, unsupported language codes and load failures close the channel with nonzero exit status. Discard the child on failure.
+Each request contains a little-endian UInt32 sample count from 1 through 480000, two lowercase ASCII language bytes such as `en`, and exactly that many finite Float32 samples, little-endian, mono, 16 kHz. The worker checks each code against the selected model. Filipino uses `tl` on the wire for the catalog code `fil`. Cantonese (`yue`) cannot fit in the two-byte field. One reply follows each request. A zero-byte reply means no transcript. A closed input between requests ends the process normally. Malformed packets, unsupported language codes and load failures close the channel with nonzero exit status. Discard the child on failure.
 
 ## Verify
 
@@ -38,4 +40,4 @@ The test blocks network access and makes the model directory read-only for the h
 
 ## Source selection
 
-[prepare.py](prepare.py) selects seven pinned projects and three prebuilt MLX frameworks. The scratch copy of Swift Transformers exposes its existing JSON byte parser and omits the Hub download APIs. The scratch copy of MLX Audio keeps the Qwen3-ASR implementation, builds the tokenizer in memory and reads one named weights file. The original source trees stay untouched. [Third-party notices](THIRD_PARTY_NOTICES.txt) include these changes and the licenses for the selected libraries.
+[prepare.py](prepare.py) selects seven pinned projects and three prebuilt MLX frameworks. The scratch copy of Swift Transformers exposes its existing JSON byte parser and omits the Hub download APIs. The scratch copy of MLX Audio keeps the Qwen3-ASR implementation and uses [QwenLayout.swift](Adapter/QwenLayout.swift) to open one verified checkpoint. The original source trees stay untouched. [Third-party notices](THIRD_PARTY_NOTICES.txt) include these changes and the licenses for the selected libraries.
