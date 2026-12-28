@@ -28,6 +28,13 @@ Each request contains a little-endian UInt32 sample count from 1 through 480000,
 
 ## Verify
 
+Test the transcript boundary rules without downloading a model.
+
+```sh
+swiftc Sources/Transcript.swift tests/TranscriptTests.swift -o "$work/test-transcript"
+"$work/test-transcript"
+```
+
 Use a 16-bit mono 16 kHz PCM WAV and its known transcript. For cross-window coverage, supply a second clip so both clips together total between 7 and 14 seconds.
 
 ```sh
