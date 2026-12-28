@@ -100,8 +100,10 @@ import Testing
         altered.models[0].runtime = list.model(id: active)
         #expect(choices(altered) == current)
         altered.models[0].kind = "api"
-        altered.models[0].leaderboardId = try #require(list.model(id: active)).leaderboardId
         #expect(choices(altered) == current)
-        #expect(altered.addingVariants(from: list).models[0].runtime == nil)
+        altered.models[0].leaderboardId = try #require(list.model(id: active)).leaderboardId
+        #expect(altered.addingVariants(from: list).entry(runtimeID: active) == nil)
+        altered.models[0].kind = "open"
+        #expect(altered.addingVariants(from: list).entry(runtimeID: active) == nil)
     }
 }

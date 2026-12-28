@@ -84,11 +84,22 @@ public struct RadarManifest: Codable, Equatable, Sendable {
     public func linkingPackages(from catalog: RuntimeCatalog) -> RadarManifest {
         var result = self
         let byID = Dictionary(grouping: models.indices, by: { models[$0].leaderboardId })
+        // Multiple files can share a score only when they are distinct approved
+        // variants of one model. Conflicting copies of a score are ambiguous.
+        let ambiguous = Set(byID.compactMap { id, indices -> String? in
+            guard indices.count > 1, let first = indices.first else { return nil }
+            let ids = indices.compactMap { models[$0].runtime?.id }
+            guard Set(ids).count == indices.count, indices.allSatisfy({
+                models[$0].averageWER == models[first].averageWER && models[$0].scores == models[first].scores
+            }) else { return id }
+            return nil
+        })
         // Reject incompatible and future packages before comparing scores. An
         // unknown file must not push a real upgrade off the Pareto frontier.
         for (index, row) in models.enumerated() {
             guard let runtime = row.runtime else { continue }
-            guard !row.isCloudOnly, !runtime.isLocal, row.leaderboardId == runtime.leaderboardId,
+            guard !ambiguous.contains(row.leaderboardId), !row.isCloudOnly, !runtime.isLocal,
+                  row.leaderboardId == runtime.leaderboardId,
                   catalog.model(id: runtime.id) == runtime,
                   runtime.canRun(ggufVersion: catalog.engineVersion) else {
                 result.models[index].runtime = nil
