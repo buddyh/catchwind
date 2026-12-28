@@ -78,14 +78,31 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         models.first { $0.runtime?.id == runtimeID }
     }
 
+    /// A new app can ship a reviewed package before the next daily refresh.
+    /// Only bind a unique, open row without a runtime. A conflicting runtime,
+    /// an ambiguous score or a similarly named import must never be substituted.
+    public func linkingPackages(from catalog: RuntimeCatalog) -> RadarManifest {
+        var result = self
+        let byID = Dictionary(grouping: models.indices, by: { models[$0].leaderboardId })
+        for model in catalog.models where model.assets != nil && !model.isLocal {
+            guard let matches = byID[model.leaderboardId], matches.count == 1, let i = matches.first,
+                  result.models[i].kind == "open", result.models[i].runtime == nil,
+                  model.canRun(ggufVersion: catalog.engineVersion) else { continue }
+            result.models[i].runtime = model
+        }
+        return result
+    }
+
     /// The manifest names one file per leaderboard row, but the catalog can hold
     /// several files of the same model, such as a 4-bit and an 8-bit version.
     /// This gives each extra file its own entry with that row's scores, so the
     /// scorer can compare them. Only for scoring: a list would show the row twice.
     public func addingVariants(from catalog: RuntimeCatalog) -> RadarManifest {
-        var result = self
-        for model in catalog.models where entry(runtimeID: model.id) == nil {
-            guard var row = models.first(where: { $0.leaderboardId == model.leaderboardId && $0.runtime != nil }) else { continue }
+        var result = linkingPackages(from: catalog)
+        for model in catalog.models where result.entry(runtimeID: model.id) == nil {
+            guard var row = result.models.first(where: { $0.leaderboardId == model.leaderboardId }),
+                  let original = row.runtime, !row.isCloudOnly, !model.isLocal,
+                  original.leaderboardId == row.leaderboardId, catalog.model(id: original.id) == original else { continue }
             row.runtime = model
             result.models.append(row)
         }

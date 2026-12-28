@@ -55,7 +55,7 @@ extension AppModelBinder {
 
     private static func compatible(_ file: CatalogModel, with catalog: RuntimeCatalog, language: String) -> Bool {
         !file.isLocal && file.languages.contains(language)
-            && RadarScorer.versionAtLeast(catalog.engineVersion, file.minEngine)
+            && file.canRun(ggufVersion: catalog.engineVersion)
     }
 
     /// The upstream board scores a model family, not each quantization. Keep one

@@ -103,7 +103,7 @@ public enum RadarScorer {
             }
             guard model.languages.contains(policy.language),
                   policy.allowedLicenses.contains(model.license),
-                  versionAtLeast(policy.engineVersion, model.minEngine) else { continue }
+                  model.canRun(ggufVersion: policy.engineVersion) else { continue }
             better.append(RadarCandidate(
                 model: model, reason: reason, averageWER: entry.averageWER,
                 gain: round3(current.averageWER - entry.averageWER),
