@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import select
+import stat
 import struct
 import subprocess
 import tempfile
@@ -63,9 +64,11 @@ def words(text):
 
 def run(tmp, requests=None, bad=None, use_model=model, invalid_model=False):
     env = dict(HOME=tmp, CFFIXED_USER_HOME=tmp, TMPDIR=tmp, PATH="/usr/bin:/bin")
-    profile = '(version 1)(allow default)(deny network*)(deny file-write* (subpath (param "MODEL")))'
+    profile = ('(version 1)(allow default)(deny network*)(deny file-write* (subpath (param "MODEL")))'
+               '(deny file-read-data (literal (param "FINDER")))')
     start = time.monotonic()
-    p = subprocess.Popen(["/usr/bin/sandbox-exec", "-D", "MODEL="+str(use_model), "-p",
+    p = subprocess.Popen(["/usr/bin/sandbox-exec", "-D", "MODEL="+str(use_model),
+                          "-D", "FINDER="+str(use_model/".DS_Store"), "-p",
                           profile, str(helper), str(use_model)], env=env, cwd=tmp,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
@@ -97,7 +100,12 @@ def run(tmp, requests=None, bad=None, use_model=model, invalid_model=False):
 
 
 def model_state():
-    return {p.name:(p.stat().st_size,p.stat().st_mtime_ns) for p in model.iterdir()}
+    state = {}
+    for path in model.iterdir():
+        info = path.lstat()
+        require(stat.S_ISREG(info.st_mode), "model fixture contains a non-regular file")
+        state[path.name] = (info.st_size, info.st_mtime_ns)
+    return state
 
 
 contents = helper.parents[1]
@@ -110,7 +118,8 @@ for binary in [helper] + [contents/"Frameworks"/(name+".framework")/name for nam
 initial = model_state()
 root = Path(__file__).resolve().parents[1]
 layouts = json.loads((root / "model.json").read_bytes())
-matches = [name for name, spec in layouts.items() if set(spec["files"]) == set(initial)]
+assets = set(initial) - {".DS_Store"}
+matches = [name for name, spec in layouts.items() if set(spec["files"]) == assets]
 require(len(matches)==1, "unknown test model layout")
 catalog = json.loads((root.parents[1] / "data/runtime-catalog.json").read_bytes())
 entry = next(m for m in catalog["models"] if m["file"] == matches[0])
@@ -148,7 +157,7 @@ with tempfile.TemporaryDirectory() as tmp:
     broken.mkdir()
     run(tmp,use_model=broken,invalid_model=True)
     print("Rejected missing model",flush=True)
-    for name in initial:
+    for name in assets:
         if name=="config.json":
             (broken/name).write_bytes(bytes(initial[name][0]))
         else:
@@ -157,6 +166,21 @@ with tempfile.TemporaryDirectory() as tmp:
     print("Rejected altered configuration",flush=True)
     (broken/"config.json").replace(Path(tmp)/"bad-config")
     os.link(model/"config.json", broken/"config.json")
+    finder = broken/".DS_Store"
+    finder.write_bytes(b"unreadable by the helper")
+    run(tmp, use_model=broken)
+    print("Accepted regular Finder metadata with content reads denied", flush=True)
+    finder.unlink()
+    finder.symlink_to(broken/"config.json")
+    run(tmp, use_model=broken, invalid_model=True)
+    finder.unlink()
+    finder.mkdir()
+    run(tmp, use_model=broken, invalid_model=True)
+    finder.rmdir()
+    os.mkfifo(finder)
+    run(tmp, use_model=broken, invalid_model=True)
+    finder.unlink()
+    print("Rejected Finder metadata symlink, directory and FIFO", flush=True)
     (broken/"extra.safetensors").write_bytes(b"unverified")
     run(tmp,use_model=broken,invalid_model=True)
     print("Rejected unverified weights", flush=True)

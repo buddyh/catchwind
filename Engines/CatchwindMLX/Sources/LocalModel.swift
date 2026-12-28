@@ -20,8 +20,13 @@ struct Checkpoint: Sendable {
 private func verify(_ directory: URL) throws -> Checkpoint {
     let info = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
     guard info.isDirectory == true, info.isSymbolicLink != true else { throw ModelError.invalidAsset }
-    let entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-    let files = Set(entries).subtracting([".DS_Store"])
+    var files = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
+    if files.remove(".DS_Store") != nil {
+        // Finder metadata is never an input. Inspect its type without following links or opening it.
+        var metadata = stat()
+        guard lstat(directory.appendingPathComponent(".DS_Store").path, &metadata) == 0,
+              metadata.st_mode & S_IFMT == S_IFREG else { throw ModelError.invalidAsset }
+    }
     let matches = checkpoints.filter { candidate in
         (directory.pathExtension != "mlx" || directory.lastPathComponent == candidate.name)
             && Set(candidate.files.map(\.name)) == files
