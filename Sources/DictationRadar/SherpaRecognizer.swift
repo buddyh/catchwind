@@ -50,7 +50,12 @@ final class SherpaRecognizer: LocalRecognizer {
     /// ModelStore authenticates the assets. Pick the C API by the exact verified
     /// layout, never by a display name or an arbitrary ONNX file.
     enum Layout {
-        case speedASR, rumble
+        case speedASR, transducer, rumble
+
+        /// Only SpeedASR uses VoiceA markers. Other models can dictate literal angle brackets.
+        func transcript(_ raw: String) -> String {
+            self == .speedASR ? SherpaRecognizer.normalize(raw) : raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
 
         /// At the limit Sherpa returns a successful prefix without confirming
         /// the end token. Discard it so the engine can retry shorter sections.
@@ -68,6 +73,8 @@ final class SherpaRecognizer: LocalRecognizer {
             if files == ["encoder-epoch-99-avg-1.onnx", "decoder-epoch-99-avg-1.onnx",
                          "joiner-epoch-99-avg-1.onnx", "tokens.txt"] {
                 self = .speedASR
+            } else if files == ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
+                self = .transducer
             } else if files == ["conv_frontend.onnx", "encoder.int8.onnx", "decoder.int8.onnx", "tokenizer"],
                       try contents(root.appendingPathComponent("tokenizer")) ==
                         ["merges.txt", "tokenizer_config.json", "vocab.json"] {
@@ -104,10 +111,11 @@ final class SherpaRecognizer: LocalRecognizer {
         destroyResult = try library.symbol("SherpaOnnxDestroyOfflineRecognizerResult", as: CWDestroyResult.self)
         let handle: OpaquePointer?
         switch layout {
-        case .speedASR:
-            handle = try CWCreateSpeedASR(create, checked("encoder-epoch-99-avg-1.onnx"),
-                                          checked("decoder-epoch-99-avg-1.onnx"),
-                                          checked("joiner-epoch-99-avg-1.onnx"), checked("tokens.txt"))
+        case .speedASR, .transducer:
+            // Reviewed English offline transducers share the 16 kHz, 80-bin feature configuration.
+            let suffix = layout == .speedASR ? "-epoch-99-avg-1.onnx" : ".onnx"
+            handle = try CWCreateOfflineTransducer(create, checked("encoder" + suffix), checked("decoder" + suffix),
+                                                   checked("joiner" + suffix), checked("tokens.txt"))
         case .rumble:
             for name in ["merges.txt", "tokenizer_config.json", "vocab.json"] {
                 _ = try checked("tokenizer/" + name)
@@ -139,9 +147,7 @@ final class SherpaRecognizer: LocalRecognizer {
         defer { destroyResult(result) }
         try layout.validateTokenCount(result.pointee.count)
         guard let text = result.pointee.text, let raw = String(validatingCString: text) else { throw Failure.decode }
-        // Only SpeedASR encodes punctuation as VoiceA markers. In Rumble
-        // output a literal angle bracket can be part of the dictated text.
-        return layout == .speedASR ? Self.normalize(raw) : raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return layout.transcript(raw)
     }
 
     /// Silent windows can decode as “Yeah”. Ignore digital silence before
