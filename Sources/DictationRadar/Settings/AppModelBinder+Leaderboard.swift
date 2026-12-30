@@ -70,7 +70,7 @@ extension AppModelBinder {
             guard let runtime = entry.runtime, !entry.isCloudOnly,
                   runtime.leaderboardId == entry.leaderboardId,
                   catalog.model(id: runtime.id) == runtime,
-                  compatible(runtime, with: catalog, language: language),
+                  !runtime.isLocal, runtime.canRun(ggufVersion: catalog.engineVersion),
                   (0...100).contains(entry.averageWER),
                   datasets.allSatisfy({ dataset in
                       guard let score = entry.scores[dataset] ?? nil else { return false }
@@ -82,9 +82,9 @@ extension AppModelBinder {
                 $0.leaderboardId == entry.leaderboardId && compatible($0, with: catalog, language: language)
             }
             // The saved selection can outlive its file after a move in Finder.
-            let file = variants.first(where: { $0 == active && installedIDs.contains($0.id) })
+            guard let file = variants.first(where: { $0 == active && installedIDs.contains($0.id) })
                 ?? variants.first(where: { installedIDs.contains($0.id) })
-                ?? runtime
+                ?? variants.first(where: { $0 == runtime }) ?? variants.first else { continue }
             ranked.append(.init(id: file.id, averageWER: entry.averageWER))
         }
         // Swift's stable sort retains the source order when error rates are equal.
