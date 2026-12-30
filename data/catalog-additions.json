@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "sequence": 1,
+  "models": [
+    {
+      "id": "qwen3-asr-0.6b-gguf-q8_0",
+      "leaderboardId": "Qwen/Qwen3-ASR-0.6B-hf",
+      "displayName": "Qwen3 ASR 0.6B (GGUF)",
+      "license": "Apache-2.0",
+      "languages": ["en"],
+      "minEngine": "0.6.0",
+      "quant": "Q8_0",
+      "file": "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "revision": "7e7c69a577fa2725dfedbe34b5e999336e30a19b",
+      "url": "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/7e7c69a577fa2725dfedbe34b5e999336e30a19b/Qwen3-ASR-0.6B-Q8_0.gguf",
+      "sha256": "f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8",
+      "bytes": 850423456
+    }
+  ]
+}

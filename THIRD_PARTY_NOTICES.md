@@ -618,6 +618,8 @@ libraries, license texts and source changes. The app includes that file as
 
 The optional [Qwen3 ASR 0.6B 4-bit package](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/tree/313d850181767edf09f00a9c289becca70e58cd0)
 uses the MLX Community conversion of [Qwen3 ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B).
+The optional [Q8 GGUF](https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/tree/7e7c69a577fa2725dfedbe34b5e999336e30a19b)
+is handy-computer’s conversion of the same model for transcribe.cpp (Apache 2.0).
 [AISpeech ASR 1206](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a)
-uses the publisher’s BF16 weights. Catchwind maps tensor names in memory. Both
+uses the publisher’s BF16 weights. Catchwind maps tensor names in memory. All three
 packages are available under Apache 2.0 (Section 6).
