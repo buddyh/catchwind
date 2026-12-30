@@ -1,13 +1,15 @@
 {
   "schema": 1,
-  "sequence": 1,
+  "sequence": 2,
   "models": [
     {
       "id": "qwen3-asr-0.6b-gguf-q8_0",
       "leaderboardId": "Qwen/Qwen3-ASR-0.6B-hf",
       "displayName": "Qwen3 ASR 0.6B (GGUF)",
       "license": "Apache-2.0",
-      "languages": ["en"],
+      "languages": [
+        "en"
+      ],
       "minEngine": "0.6.0",
       "quant": "Q8_0",
       "file": "Qwen3-ASR-0.6B-Q8_0.gguf",
@@ -15,6 +17,92 @@
       "url": "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/7e7c69a577fa2725dfedbe34b5e999336e30a19b/Qwen3-ASR-0.6B-Q8_0.gguf",
       "sha256": "f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8",
       "bytes": 850423456
+    },
+    {
+      "id": "odesa-1-mini",
+      "leaderboardId": "SperoAI/odesa-1-mini",
+      "displayName": "Odesa 1 Mini",
+      "license": "Apache-2.0",
+      "languages": [
+        "en"
+      ],
+      "minEngine": "0.33.0",
+      "quant": "MLX · BF16",
+      "file": "odesa-1-mini.mlx",
+      "minimumMemoryGiB": 16,
+      "revision": "7762cbf1880bb1a9a6279ec888d5dbbeeacd2349",
+      "url": "https://huggingface.co/SperoAI/odesa-1-mini/tree/7762cbf1880bb1a9a6279ec888d5dbbeeacd2349",
+      "sha256": "387d118f75de7fec3ec3ed9462c45e6f97fb90488b1d3f05165cc6f10dba8b4b",
+      "bytes": 4087626350,
+      "assets": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/SperoAI/odesa-1-mini/resolve/7762cbf1880bb1a9a6279ec888d5dbbeeacd2349/config.json",
+          "sha256": "5bc1d99c141fc866b61efca97dcbc6412a38db25ff0934c38bf7b46fa09485a2",
+          "bytes": 2479
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/SperoAI/odesa-1-mini/resolve/7762cbf1880bb1a9a6279ec888d5dbbeeacd2349/tokenizer_config.json",
+          "sha256": "940657ec4b19a2486cd8f95d2967a7a2acbeb6064663ece8ab3833ec455530b3",
+          "bytes": 1446
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/SperoAI/odesa-1-mini/resolve/7762cbf1880bb1a9a6279ec888d5dbbeeacd2349/tokenizer.json",
+          "sha256": "bd2a97b55c8f7f9c328c73ee9b9178771037e9f566dfca8e238a063d41cbac92",
+          "bytes": 11429377
+        },
+        {
+          "path": "model.safetensors",
+          "url": "https://huggingface.co/SperoAI/odesa-1-mini/resolve/7762cbf1880bb1a9a6279ec888d5dbbeeacd2349/model.safetensors",
+          "sha256": "f6409b09d7c6aaad24aebabab1bfab287a84aaa959a52ee7c1b4f8f9f6345df4",
+          "bytes": 4076193048
+        }
+      ]
+    },
+    {
+      "id": "musci-asr-qwen-1019",
+      "leaderboardId": "Musci-research/Musci-ASR-qwen-1019-hf",
+      "displayName": "Musci ASR Qwen 1019",
+      "license": "Apache-2.0",
+      "languages": [
+        "en"
+      ],
+      "minEngine": "0.33.0",
+      "quant": "MLX · BF16",
+      "file": "musci-asr-qwen-1019.mlx",
+      "minimumMemoryGiB": 16,
+      "revision": "0f690ed084edb037f18ba097bb9d58bc7639e7ed",
+      "url": "https://huggingface.co/Musci-research/Musci-ASR-qwen-1019-hf/tree/0f690ed084edb037f18ba097bb9d58bc7639e7ed",
+      "sha256": "06feb91333b40ac023693fd82d2a97ab5b474d61345e5c8990df08820f38c692",
+      "bytes": 4087626382,
+      "assets": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/Musci-research/Musci-ASR-qwen-1019-hf/resolve/0f690ed084edb037f18ba097bb9d58bc7639e7ed/config.json",
+          "sha256": "5bc1d99c141fc866b61efca97dcbc6412a38db25ff0934c38bf7b46fa09485a2",
+          "bytes": 2479
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/Musci-research/Musci-ASR-qwen-1019-hf/resolve/0f690ed084edb037f18ba097bb9d58bc7639e7ed/tokenizer_config.json",
+          "sha256": "940657ec4b19a2486cd8f95d2967a7a2acbeb6064663ece8ab3833ec455530b3",
+          "bytes": 1446
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/Musci-research/Musci-ASR-qwen-1019-hf/resolve/0f690ed084edb037f18ba097bb9d58bc7639e7ed/tokenizer.json",
+          "sha256": "bd2a97b55c8f7f9c328c73ee9b9178771037e9f566dfca8e238a063d41cbac92",
+          "bytes": 11429377
+        },
+        {
+          "path": "model.safetensors",
+          "url": "https://huggingface.co/Musci-research/Musci-ASR-qwen-1019-hf/resolve/0f690ed084edb037f18ba097bb9d58bc7639e7ed/model.safetensors",
+          "sha256": "6374937accfc8f47dd9c32be1171565e269c31e580de0a8f2206feb35a1738fb",
+          "bytes": 4076193080
+        }
+      ]
     }
   ]
 }

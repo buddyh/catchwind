@@ -70,6 +70,19 @@ private final class CatalogReplay: URLProtocol, @unchecked Sendable {
         manager.extendCatalog(before)
         #expect(manager.catalog == refreshed)
         var board = try RadarManifest.decode(Data(contentsOf: root.appendingPathComponent("radar/v1.json")))
+        let linked = board.linkingPackages(from: refreshed, bundled: bundled)
+        for id in ["odesa-1-mini", "musci-asr-qwen-1019"] {
+            let package = try #require(change.models.first { $0.id == id })
+            #expect(package.backend == .mlx)
+            #expect(bundled.model(id: id) == nil)
+            #expect(!package.canRun(ggufVersion: bundled.engineVersion, physicalMemory: 8 << 30))
+            if package.canRun(ggufVersion: bundled.engineVersion) {
+                #expect(manager.catalog.model(id: id) == package)
+                #expect(linked.entry(runtimeID: id)?.leaderboardId == package.leaderboardId)
+            } else {
+                #expect(manager.catalog.model(id: id) == nil)
+            }
+        }
         let i = try #require(board.models.firstIndex { $0.leaderboardId == gguf.leaderboardId })
         var withoutMLX = refreshed
         withoutMLX.models.removeAll { $0.backend == .mlx }
