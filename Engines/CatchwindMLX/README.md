@@ -18,7 +18,11 @@ Merge the staged `Contents` subtree into the app during assembly. It contains `H
 
 ## Local inference
 
-Pass one local model directory as the only argument. [model.json](model.json) defines the accepted files for each layout. The build reads model sizes, hashes and languages from the [app catalog](../../data/runtime-catalog.json). The worker verifies the exact file set and checks every size and digest before loading. Keep the directory stable while the worker runs. No weights are included in this package.
+For bundled models, pass the local directory as the only argument. [model.json](model.json) defines the accepted files for each layout. The build reads sizes, hashes and languages from the [app catalog](../../data/runtime-catalog.json). No weights are included in this package.
+
+For an additional checkpoint, Catchwind authenticates the signed catalog and passes the selected definition as a second argument encoded in base64. The worker trusts the host to authorize that definition. It checks the directory name, matches one of the two built-in layouts, restricts languages to the matching template and verifies every file size and digest. A new entry cannot replace a bundled checkpoint. A definition inside the model folder has no authority.
+
+The decoder reads each package’s vocabulary. It expects Qwen chat and audio markers, along with the stop tokens `<|im_end|>` (151645) and `<|endoftext|>` (151643). The worker rejects mismatches before transcription. An export that passes these checks still needs a real audio test before inclusion.
 
 Qwen3-ASR uses the five-file MLX conversion and assembles its tokenizer in memory. AISpeech uses four files including the publisher’s tokenizer. Its 707 tensors are mapped to Qwen names in memory. The original weights stay unchanged. AISpeech supports English only. The local decoder is greedy. The [publisher’s benchmark](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf) used three beams on an H200.
 

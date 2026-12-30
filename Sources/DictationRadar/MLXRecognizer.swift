@@ -9,15 +9,25 @@ final class MLXRecognizer: LocalRecognizer {
         .split(separator: " ").map(String.init)
     let languages: [String]
     let maxAudioMs: Int64 = 30_000
-    private let directory: String
+    private let arguments: [String]
     private var worker: MLXWorker?
 
     init(path: String) throws {
         let name = URL(fileURLWithPath: path).lastPathComponent
         let file = ModelLocator.loadCatalog()?.models.first { $0.backend == .mlx && $0.file == name }
         languages = Self.languages(for: file)
-        directory = path
-        worker = try MLXWorker(directory: path)
+        arguments = try Self.helperArguments(path: path, file: file, bundled: ModelLocator.loadBundledCatalog())
+        worker = try MLXWorker(arguments: arguments)
+    }
+
+    /// Bundled checkpoints retain compiled pins. For a new package, pass the app's
+    /// authenticated catalog entry directly. Nothing inside the folder authorizes it.
+    static func helperArguments(path: String, file: CatalogModel?, bundled: RuntimeCatalog?) throws -> [String] {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        guard let bundled else { throw MLXWorker.Failure.unavailable }
+        if bundled.models.contains(where: { $0.file == name }) { return [path] }
+        guard let file, file.backend == .mlx, file.file == name else { throw MLXWorker.Failure.unavailable }
+        return [path, try JSONEncoder().encode(file).base64EncodedString()]
     }
 
     static func languages(for file: CatalogModel?) -> [String] {
@@ -32,7 +42,7 @@ final class MLXRecognizer: LocalRecognizer {
         }
         // A failed request must never leave stale bytes for the next dictation.
         do {
-            let live = try worker ?? MLXWorker(directory: directory)
+            let live = try worker ?? MLXWorker(arguments: arguments)
             worker = live
             return try live.recognize(pcm, language: language == "fil" ? "tl" : language)
         } catch {
@@ -61,10 +71,10 @@ final class MLXWorker {
     private let input = Pipe()
     private let output = Pipe()
 
-    init(directory: String) throws {
+    init(arguments: [String]) throws {
         guard let url = SpeechBackend.mlxHelper else { throw NativeSpeechLibrary.Failure.unavailable }
         process.executableURL = url
-        process.arguments = [directory]
+        process.arguments = arguments
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice

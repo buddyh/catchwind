@@ -30,6 +30,28 @@ import Testing
         }
     }
 
+    @Test func onlyNewCatalogPackagesReceivePinsFromHost() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let catalog = try RuntimeCatalog.decode(Data(contentsOf: root.appendingPathComponent("data/runtime-catalog.json")))
+        var model = try #require(catalog.model(id: "qwen3-asr-0.6b"))
+        let original = "/tmp/" + model.file
+        #expect(try MLXRecognizer.helperArguments(path: original, file: model, bundled: catalog) == [original])
+        let path = "/tmp/another.mlx"
+        #expect(throws: MLXWorker.Failure.unavailable) {
+            try MLXRecognizer.helperArguments(path: path, file: model, bundled: catalog)
+        }
+        #expect(throws: MLXWorker.Failure.unavailable) {
+            try MLXRecognizer.helperArguments(path: path, file: nil, bundled: catalog)
+        }
+        model.file = "another.mlx"
+        let arguments = try MLXRecognizer.helperArguments(path: path, file: model, bundled: catalog)
+        try #require(arguments.count == 2)
+        #expect(arguments[0] == path)
+        let pins = try #require(Data(base64Encoded: arguments[1]))
+        #expect(try JSONDecoder().decode(CatalogModel.self, from: pins) == model)
+    }
+
     @Test func onlyAdvertiseLanguagesSupportedByTheSelectedCheckpoint() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

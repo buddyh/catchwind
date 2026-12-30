@@ -3,23 +3,40 @@ import Hub
 import MLX
 import Tokenizers
 
-/// Only the two pinned layouts in the runtime catalog are accepted.
+/// A reviewed checkpoint must use one of the two supported Qwen3-ASR layouts.
 public enum QwenLayout: Sendable {
     case qwen4Bit
     case aispeechBF16
 
     func tokenizer(in directory: URL) throws -> Tokenizers.Tokenizer {
+        let tokenizer: Tokenizers.Tokenizer
         switch self {
         case .qwen4Bit:
-            return try Qwen3ASRModel.localTokenizer(in: directory)
+            tokenizer = try Qwen3ASRModel.localTokenizer(in: directory)
         case .aispeechBF16:
-            return try AutoTokenizer.from(
+            tokenizer = try AutoTokenizer.from(
                 tokenizerConfig: YYJSONParser.parseToConfig(
                     Data(contentsOf: directory.appendingPathComponent("tokenizer_config.json"))),
                 tokenizerData: YYJSONParser.parseToConfig(
                     Data(contentsOf: directory.appendingPathComponent("tokenizer.json")))
             )
         }
+
+        // The pinned decoder builds a Qwen chat prompt and stops on two fixed IDs.
+        // A compatible vocabulary may differ elsewhere, but these symbols must agree.
+        let data = try Data(contentsOf: directory.appendingPathComponent("config.json"))
+        let config = try JSONDecoder().decode(Qwen3ASRConfig.self, from: data)
+        guard config.modelType == "qwen3_asr", !config.isForcedAligner,
+              tokenizer.convertTokenToId("<|endoftext|>") == 151643,
+              tokenizer.convertTokenToId("<|im_end|>") == 151645,
+              tokenizer.convertTokenToId("<|im_start|>") != nil,
+              tokenizer.convertTokenToId("<asr_text>") != nil,
+              tokenizer.convertTokenToId("<|audio_pad|>") == config.audioTokenId,
+              tokenizer.convertTokenToId("<|audio_start|>") == config.audioStartTokenId,
+              tokenizer.convertTokenToId("<|audio_end|>") == config.audioEndTokenId else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return tokenizer
     }
 
     /// Restore Qwen's original namespace for Transformers-native checkpoints.

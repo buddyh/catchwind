@@ -1,6 +1,8 @@
 """Exercise the real helper with network denied and the model directory read-only."""
 import argparse
 import array
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -62,14 +64,17 @@ def words(text):
     return re.findall(r"\w+", text.casefold())
 
 
-def run(tmp, requests=None, bad=None, use_model=model, invalid_model=False):
+def run(tmp, requests=None, bad=None, use_model=model, invalid_model=False, pins=None):
     env = dict(HOME=tmp, CFFIXED_USER_HOME=tmp, TMPDIR=tmp, PATH="/usr/bin:/bin")
     profile = ('(version 1)(allow default)(deny network*)(deny file-write* (subpath (param "MODEL")))'
                '(deny file-read-data (literal (param "FINDER")))')
+    arguments = [str(helper), str(use_model)]
+    if pins is not None:
+        arguments.append(base64.b64encode(json.dumps(pins).encode()).decode("ascii"))
     start = time.monotonic()
     p = subprocess.Popen(["/usr/bin/sandbox-exec", "-D", "MODEL="+str(use_model),
                           "-D", "FINDER="+str(use_model/".DS_Store"), "-p",
-                          profile, str(helper), str(use_model)], env=env, cwd=tmp,
+                          profile, *arguments], env=env, cwd=tmp,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         if not invalid_model:
@@ -153,6 +158,29 @@ with tempfile.TemporaryDirectory() as tmp:
     if codes == ["en"]:
         run(tmp, bad=frame(bytes(4), b"fr"))
         print("Rejected unsupported language", flush=True)
+    # Replay an additional reviewed checkpoint without changing the helper.
+    # All mutations target a private config copy, never a source model asset.
+    additional = Path(tmp)/"another.mlx"
+    additional.mkdir()
+    for name in assets - {"config.json"}:
+        os.link(model/name, additional/name)
+    config = additional/"config.json"
+    config.write_bytes((model/"config.json").read_bytes())
+    pins = dict(entry, file=additional.name)
+    run(tmp, use_model=additional, invalid_model=True)
+    run(tmp, use_model=model, pins=entry, invalid_model=True)
+    run(tmp, use_model=additional, pins=dict(pins, languages=["xx"]), invalid_model=True)
+    run(tmp, use_model=additional, pins=dict(pins, assets=pins["assets"][:-1]), invalid_model=True)
+    run(tmp, requests=checks[:1], use_model=additional, pins=pins)
+    print("Accepted additional pinned export. Rejected missing pins, replacement and bad metadata.", flush=True)
+    changed = json.loads(config.read_bytes())
+    changed.get("thinker_config", changed)["audio_token_id"] = 42
+    config.write_text(json.dumps(changed))
+    run(tmp, use_model=additional, pins=pins, invalid_model=True)
+    updated = [dict(a, bytes=config.stat().st_size, sha256=hashlib.sha256(config.read_bytes()).hexdigest())
+               if a["path"] == config.name else a for a in pins["assets"]]
+    run(tmp, use_model=additional, pins=dict(pins, assets=updated), invalid_model=True)
+    print("Rejected altered and re-pinned incompatible audio token configurations", flush=True)
     broken = Path(tmp)/"broken"
     broken.mkdir()
     run(tmp,use_model=broken,invalid_model=True)
