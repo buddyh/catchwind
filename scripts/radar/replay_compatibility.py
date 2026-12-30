@@ -1,4 +1,4 @@
-"""Replay selected 2026 releases against dated transcribe.cpp catalogs and a frozen 0.6.0.
+"""Replay selected 2021–2026 snapshots against dated transcribe.cpp catalogs and a frozen 0.6.0.
 
 Run with python3 scripts/radar/replay_compatibility.py. Only release databases, Hub file
 metadata and small config.json files are read. A match is a lead for a transcription
@@ -17,7 +17,10 @@ import engine_catalog as engine
 
 # End-of-day UTC snapshots. Commit dates do not prove when a private repo became public.
 # Use the last applicable release at each sampled date, never today's latest release.
+# The earliest GitHub release was June 19. Releases before 0.2.4 have no catalog.db.
+FIRST_RELEASE = "2026-06-19"
 RELEASES = {
+    "2026-09-25": ("0.2.4", "795cc0a31c325d53008e6a090ec41473054436319bc0a5bc979d005384105a6c"),
     "2026-10-12": ("0.4.0", "bfee105fb245820fe46460792d7404d1780a76336271b547c3baefac9da636d6"),
     "2026-10-22": ("0.4.1", "8187094b4a42aef75b6de65c2a1a863a0fea84fa74532e58c88cfdc667c4458d"),
     "2026-11-12": ("0.4.2", "8ce93743262bf10c7ed98de9312580af25afbb918690209fb79a01bb0aadeb93"),
@@ -27,6 +30,21 @@ RELEASES = {
 NANO = "CohereLabs/cohere-transcribe-2.0-nano"
 SNAPSHOTS = [
     # Cutoff, upstream model, metadata revision, relative path to the speech tokenizer.
+    ("2021-01-30", "facebook/wav2vec2-base-960h", "5dadc39499236372382065d81328a3f64f3d7512", ""),
+    ("2022-09-27", "openai/whisper-tiny", "4c640cdbe0e53a4cf0a25f9fa2bfda6e3eb008bd", ""),
+    ("2022-12-05", "openai/whisper-large-v2", "22d9b2b4beae8b03fb34b64cafdb295c1a7eb8aa", ""),
+    ("2023-11-07", "openai/whisper-large-v3", "d8411bd4e55c0bca39e60653a0fe26ae8591859a", ""),
+    ("2024-10-01", "openai/whisper-large-v3-turbo", "45f16f295c6962175b74b0532b2b7988c5fda8b7", ""),
+    ("2025-04-30", "ibm-granite/granite-speech-3.3-8b", "df28cad3b5d02158098eec0d6a2b209aedddf4eb", ""),
+    ("2025-05-01", "nvidia/parakeet-tdt-0.6b-v2", "50aec6a056e85b9f95b612df08a2bddc55b58714", ""),
+    ("2025-08-08", "nvidia/parakeet-tdt-0.6b-v3", "f89a1584f2502ccf573c266dad43e391adc37b39", ""),
+    ("2026-01-29", "Qwen/Qwen3-ASR-0.6B", "deba00eb976b8daf9805ffd5d0fdcd7cafbb21b2", ""),
+    ("2026-01-29", "Qwen/Qwen3-ASR-1.7B", "3b93aa0f86f656bb4e09ed0b172344e44ce9b21d", ""),
+    ("2026-04-21", "ibm-granite/granite-speech-4.1-2b", "87739851abeee1b5d83f765d343771fa73814227", ""),
+    ("2026-07-22", "Qwen/Qwen3-ASR-1.7B-hf", "bcd2b5b7f32b480ab5790554cfa8347f246a14f3", ""),
+    ("2026-09-25", "nvidia/parakeet-tdt-0.6b-v3", "541d1f99c6b0c3cd0b11a95167540bb8edefd82b", ""),
+    ("2026-09-25", "moondream/parakeet-ultra", "73175eb7aeb0d82f1e2a6b53b3aabc10a90bcd0b", ""),
+    ("2026-10-12", "moondream/parakeet-ultra", "73175eb7aeb0d82f1e2a6b53b3aabc10a90bcd0b", ""),
     ("2026-10-16", "Qwen/Qwen3-ASR-0.6B-hf", "7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c", ""),
     ("2026-10-27", "Musci-research/Musci-ASR-qwen-1019-hf", "0f690ed084edb037f18ba097bb9d58bc7639e7ed", ""),
     ("2026-11-22", "oruk/oruk-fourier-2b", "f702892f52ca911453d0cda796b7f67f45e5f81e", ""),
@@ -77,21 +95,29 @@ def inspect(day: str, repo: str, revision: str, prefix: str, databases: dict,
     if "config.json" in files:
         config = json.loads(opener(f"https://huggingface.co/{repo}/resolve/{revision}/config.json")[1])
     tokenizer = {}
-    for name in ("tokenizer.json", "tokenizer_config.json"):
-        asset = files[prefix + name]
-        tokenizer[name] = asset["lfs"]["sha256"] if "lfs" in asset else asset["blobId"]
-    then, _ = RELEASES[max(d for d in RELEASES if d <= day)]
+    # Older exports split the vocabulary and merges. NeMo archives may expose none.
+    for name in ("tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "added_tokens.json"):
+        if asset := files.get(prefix + name):
+            tokenizer[name] = asset["lfs"]["sha256"] if "lfs" in asset else asset["blobId"]
+    cutoff = max((d for d in RELEASES if d <= day), default=None)
+    then = RELEASES[cutoff][0] if cutoff else None
 
     def match(version: str) -> str | None:
         found = engine.find_file(databases[version], repo)
         return found[1]["file"] if found else None
 
+    historical = match(then) if then else None
+    status = "match" if historical else "no-match"
+    if then is None:
+        status = "before-first-release" if day < FIRST_RELEASE else "no-release-database"
     return {
         "date": day, "repo": repo, "revision": revision, "engineThen": then,
-        "catalogFileThen": match(then), "catalogFileFrozen060": match("0.6.0"),
+        "catalogStatusThen": status, "catalogFileThen": historical, "catalogFileFrozen060": match("0.6.0"),
         "publisherGGUFs": sorted(f for f in files if f.endswith(".gguf")),
         "license": (meta.get("cardData") or {}).get("license"),
         "modelType": config.get("model_type"), "tokenizerFileIDs": tokenizer,
+        "vocabSize": config.get("vocab_size", config.get("text_config", {}).get("vocab_size")),
+        "melBins": config.get("num_mel_bins"), "decoderLayers": config.get("decoder_layers"),
         "mlxBF16Candidate": bf16_candidate(config, set(files), mlx_layout),
     }
 
