@@ -317,7 +317,9 @@ Cohere supports English, French, German, Italian, Spanish, Portuguese, Greek, Du
 
 In this source build, **Leaderboard → Check Now** checks for reviewed additions to **Models**. If the check fails, the last verified list stays available. Only the list refreshes automatically. You choose when to download or switch models. The 0.2.1 release does not include this feature.
 
-The [first addition](data/catalog-additions.json) is an 850 MB Q8 GGUF for Qwen3 ASR 0.6B, tested in English. It uses transcribe.cpp. The 713 MB MLX version remains available in full builds. Both use the same published score. Use **Compare** to measure local speed.
+The [signed additions](data/catalog-additions.json) include Odesa 1 Mini and Musci ASR Qwen 1019. Both use MLX with the publisher’s BF16 weights. Each needs a 4.09 GB download and at least 16 GB of memory. Catchwind offers both for English dictation.
+
+The list also includes an 850 MB Q8 GGUF for Qwen3 ASR 0.6B, tested in English with transcribe.cpp. The 713 MB MLX version remains available in full builds. Both use the same published score. Use **Compare** to measure local speed.
 
 An update can describe a compatible speech GGUF, a Phonon Core ML export, a supported Sherpa package or a checkpoint matching either [Qwen layout](Engines/CatchwindMLX/README.md). Sherpa also accepts reviewed English offline transducers with `encoder.onnx`, `decoder.onnx`, `joiner.onnx` and `tokens.txt`. The generic transducer expects 16 kHz audio, 80 feature bins and plain output. SpeedASR has its own punctuation rules. New decoders or unsupported tokenizer conventions still need an app update.
 
