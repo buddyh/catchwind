@@ -4,6 +4,17 @@ import SwiftUI
 struct AboutPane: View {
     let model: AppModel
 
+    // The Dock image can include a second system mask or a cached low-resolution tile.
+    private static let artwork: Image = {
+        if let url = Bundle.main.url(forResource: "Catchwind", withExtension: "icns"),
+           let icon = NSImage(contentsOf: url),
+           let bitmap = icon.representations.compactMap({ $0 as? NSBitmapImageRep })
+               .max(by: { $0.pixelsWide < $1.pixelsWide })?.cgImage {
+            return Image(decorative: bitmap, scale: 1)
+        }
+        return Image(nsImage: NSApplication.shared.applicationIconImage)
+    }()
+
     var body: some View {
         ViewThatFits(in: .vertical) {
             details
@@ -14,13 +25,12 @@ struct AboutPane: View {
     private var details: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            Image(nsImage: NSApplication.shared.applicationIconImage)
+            Self.artwork
                 .resizable().interpolation(.high)
-                .frame(width: 112, height: 112)
+                .frame(width: 128, height: 128)
                 .accessibilityHidden(true)
             Text("Catchwind")
                 .font(.words(28))
-                .padding(.top, 8)
             link("Made by Buddy Hadry", "https://github.com/buddyh")
                 .font(.callout)
                 .padding(.top, 4)
