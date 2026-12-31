@@ -103,7 +103,7 @@ import Testing
                                    downloader: transfer)
         try manager.store.adoptExisting(old)
         try manager.store.activate(old)
-        model.leaderboard = [.init(id: candidate.id, averageWER: 6.56)]
+        model.leaderboard = [.init(id: candidate.id, averageWER: 6.56, bytes: candidate.bytes)]
         await AppModelBinder.switchRankedModel(candidate.id, allowDownload: true, model: model, manager: manager)
         #expect(model.settings.language == "ja")
         #expect(manager.store.isInstalled(candidate) && manager.store.isInstalled(old))

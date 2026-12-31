@@ -30,7 +30,15 @@ cp radar/v1.json "$APP/Contents/Resources/radar-v1.json"
 ditto Resources/clips "$APP/Contents/Resources/clips"
 # The licenses ask for their notices to travel with the binaries.
 ditto Resources/Licenses "$APP/Contents/Resources/Licenses"
-cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/Licenses/"
+cp LICENSE "$APP/Contents/Resources/Licenses/"
+# Make the repository links resolve inside the app, including builds without MLX.
+mlx_notice="../CatchwindMLX-Licenses.txt"
+if ! "$include_mlx"; then
+  mlx_notice="https://github.com/buddyh/catchwind/blob/main/Engines/CatchwindMLX/THIRD_PARTY_NOTICES.txt"
+fi
+sed -e 's|](Resources/Licenses/|](|g' \
+    -e "s|](Engines/CatchwindMLX/THIRD_PARTY_NOTICES.txt)|]($mlx_notice)|g" \
+    THIRD_PARTY_NOTICES.md > "$APP/Contents/Resources/Licenses/THIRD_PARTY_NOTICES.md"
 cp Sources/TranscribeCpp/THIRD-PARTY-LICENSES.md "$APP/Contents/Resources/Licenses/transcribe.cpp-THIRD-PARTY-LICENSES.md"
 # The engine and Sparkle ship as dynamic frameworks: embed them and point the binary at them.
 mkdir -p "$APP/Contents/Frameworks"

@@ -19,6 +19,7 @@ extension AppModelBinder {
         let transcript = controller.onTranscript
         controller.onTranscript = { [weak self] text, seconds, ms, modelPath in
             transcript?(text, seconds, ms, modelPath)
+            self?.model.settings.starPrompt.recordTranscription()
             recorder.record(text: text, audioSeconds: seconds, milliseconds: ms,
                             modelName: self?.modelName(forPath: modelPath))
         }

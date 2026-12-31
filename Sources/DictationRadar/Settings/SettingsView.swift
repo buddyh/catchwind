@@ -32,6 +32,8 @@ struct SettingsView: View {
     @FocusState private var focusedTab: SettingsPane?
 
     var body: some View {
+        let prompt = model.settings.starPrompt
+        let canWait = prompt.canWait(in: model, focused: activeState == .key)
         VStack(spacing: 0) {
             tabs
                 .padding(.bottom, 10)
@@ -46,6 +48,20 @@ struct SettingsView: View {
             }
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if prompt.showing && model.pane != .about && model.dictation == .ready {
+                Divider()
+                HStack(spacing: 12) {
+                    GitHubStarLink(prompt: prompt)
+                    Button("Dismiss", action: prompt.dismiss)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.callout)
+                .padding(.vertical, 10)
+            }
+        }
+        .task(id: canWait) {
+            if canWait { await prompt.waitForIdle(in: model) }
         }
         // The tabs stay in the safe area, below the title bar, which would take their clicks.
         .background { Color.paper.ignoresSafeArea() }
@@ -97,7 +113,13 @@ struct SettingsView: View {
         .onChange(of: model.pane) {
             // A mouse click or a View menu shortcut can leave the old tab focused.
             let selected = SettingsPane.settings.contains(model.pane) ? SettingsPane.general : model.pane
-            if focusedTab != selected { focusedTab = nil }
+            // A keyboard-activated link (e.g. Today → Language) removes the
+            // focused control. Keep focus on its destination instead of tab one.
+            if NSApp.currentEvent?.type == .keyDown, NSApp.currentEvent?.keyCode == 49 {
+                focusedTab = selected
+            } else if focusedTab != selected {
+                focusedTab = nil
+            }
         }
     }
 

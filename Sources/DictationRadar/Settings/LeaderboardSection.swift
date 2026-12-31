@@ -27,10 +27,12 @@ extension AppModel.ModelRow {
 /// The full benchmark, including cloud services, is an explicitly external link.
 struct LeaderboardSection: View {
     let model: AppModel
+    @State private var order = LeaderboardOrder.accuracy
     private let source = URL(string: "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")!
 
     var body: some View {
         let language = DictationLanguage.name(model.settings.language)
+        let highlights = LeaderboardHighlights(model.leaderboard)
         Section {
             if let message = model.preparationMessage {
                 Text(message)
@@ -44,9 +46,30 @@ struct LeaderboardSection: View {
                     .foregroundStyle(.secondary)
                 Button("Browse Models") { model.pane = .models }
             }
-            ForEach(model.leaderboard) { score in
+            if !model.leaderboard.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Sort by")
+                        Picker("Sort by", selection: $order) {
+                            ForEach(LeaderboardOrder.allCases, id: \.self) { Text($0.rawValue) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                        Spacer()
+                        Text("Word error rate · Lower is better")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Open ASR tests batches on a server GPU. Mac timings use an 11-second clip. File size tells you how much storage you need.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(order.sorted(model.leaderboard)) { score in
                 if let row = model.models.first(where: { $0.id == score.id }) {
-                    LeaderboardModelRow(row: row, wer: score.averageWER,
+                    LeaderboardModelRow(row: row, score: score, highlight: highlights.label(for: score),
                                         busy: model.switchingModelID == row.id,
                                         enabled: model.canSwitchFromLeaderboard) {
                         model.chooseLeaderboardModel(row.id, row.status == .notInstalled)
@@ -64,15 +87,7 @@ struct LeaderboardSection: View {
                 .disabled(!model.canSwitchFromLeaderboard)
             }
         } header: {
-            HStack {
-                Text("\(language) dictation on this Mac")
-                Spacer()
-                if !model.leaderboard.isEmpty {
-                    Text("Word error rate · Lower is better")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            Text("\(language) dictation on this Mac")
         } footer: {
             HStack(spacing: 12) {
                 Text("Open ASR scores are for the original models in English.")
@@ -115,10 +130,18 @@ struct ModelSwitchProblem: View {
 
 private struct LeaderboardModelRow: View {
     let row: AppModel.ModelRow
-    let wer: Double
+    let score: AppModel.LeaderboardRow
+    let highlight: String?
     let busy: Bool
     let enabled: Bool
     let select: () -> Void
+
+    private var metrics: String {
+        let speed = score.rtfx.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "× real time on Open ASR" }
+        let memory = score.minimumMemoryGiB.map { "\($0) GiB RAM required" }
+        return [speed ?? "ASR speed unavailable", score.macSample, memory]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
 
     private var detail: String {
         switch row.status {
@@ -131,21 +154,30 @@ private struct LeaderboardModelRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(row.displayName)
-                .font(.body.weight(row.status == .active ? .semibold : .medium))
-                .lineLimit(2)
-                .help(row.detail)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.displayName)
+                    .font(.body.weight(row.status == .active ? .semibold : .medium))
+                    .lineLimit(2)
+                    .help(row.detail)
+                if let highlight {
+                    Text(highlight).font(.caption.weight(.semibold)).foregroundStyle(Color.wind)
+                }
+                Text(metrics)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 4)
             Text(detail)
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .multilineTextAlignment(.trailing)
-            Text(wer / 100, format: .percent.precision(.fractionLength(2)))
+            Text(score.averageWER / 100, format: .percent.precision(.fractionLength(2)))
                 .font(.body.monospacedDigit().weight(.medium))
                 .frame(width: 68, alignment: .trailing)
                 .accessibilityLabel("English word error rate")
-                .accessibilityValue(Text(wer / 100, format: .percent.precision(.fractionLength(2))))
+                .accessibilityValue(Text(score.averageWER / 100, format: .percent.precision(.fractionLength(2))))
             action.frame(width: 144, alignment: .trailing)
         }
         .frame(minHeight: 23)

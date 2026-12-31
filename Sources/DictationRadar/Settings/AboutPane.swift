@@ -4,6 +4,33 @@ import SwiftUI
 struct AboutPane: View {
     let model: AppModel
 
+    @Environment(\.displayScale) private var displayScale
+    private static let iconSize: CGFloat = 128
+
+    // Draw from the original artwork at the display's actual pixel size. A
+    // cached Dock icon can have an extra rim, and scaling the thin lines in
+    // the compositor causes broken strokes on non-Retina displays.
+    private static let artwork: [Int: Image] = {
+        guard let url = Bundle.main.url(forResource: "Catchwind", withExtension: "icns"),
+              let icon = NSImage(contentsOf: url),
+              let original = icon.representations.compactMap({ $0 as? NSBitmapImageRep })
+                .max(by: { $0.pixelsWide < $1.pixelsWide })?.cgImage else { return [:] }
+        var images: [Int: Image] = [:]
+        for scale in [1, 2, 3, 4] {
+            let pixels = Int(iconSize) * scale
+            guard let context = CGContext(data: nil, width: pixels, height: pixels,
+                                          bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            context.interpolationQuality = .high
+            context.draw(original, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+            if let image = context.makeImage() {
+                images[scale] = Image(decorative: image, scale: CGFloat(scale))
+            }
+        }
+        return images
+    }()
+
     var body: some View {
         ViewThatFits(in: .vertical) {
             details
@@ -14,13 +41,15 @@ struct AboutPane: View {
     private var details: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            Image(nsImage: NSApplication.shared.applicationIconImage)
+            (Self.artwork[Int(displayScale.rounded())] ?? Image(nsImage: NSApplication.shared.applicationIconImage))
                 .resizable().interpolation(.high)
-                .frame(width: 96, height: 96)
+                .frame(width: Self.iconSize, height: Self.iconSize)
                 .accessibilityHidden(true)
             Text("Catchwind")
-                .font(.title2.weight(.semibold))
-                .padding(.top, 8)
+                .font(.words(28))
+            link("Made by Buddy Hadry", "https://github.com/buddyh")
+                .font(.callout)
+                .padding(.top, 4)
             Text(Self.versionLabel(version: model.appVersion,
                                    build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String))
                 .font(.callout)
@@ -51,7 +80,7 @@ struct AboutPane: View {
             }
 
             VStack(spacing: 8) {
-                link("Source code", "https://github.com/buddyh/catchwind")
+                GitHubStarLink(prompt: model.settings.starPrompt)
                 HStack(spacing: 10) {
                     link("transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")
                     if #available(macOS 15, *) {
@@ -63,18 +92,25 @@ struct AboutPane: View {
                     }
                 }
                 link("Scores: Open ASR Leaderboard", "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")
-                link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/main/THIRD_PARTY_NOTICES.md")
+                HStack(spacing: 12) {
+                    link("Source code", "https://github.com/buddyh/catchwind/tree/\(Self.sourceRef(version: model.appVersion))")
+                    link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/\(Self.sourceRef(version: model.appVersion))/THIRD_PARTY_NOTICES.md")
+                }
             }
             .font(.callout)
             .padding(.top, 22)
 
             Spacer(minLength: 18)
-            Text("MIT License. Models are covered by their own licenses.")
+            Text("MPL 2.0 · Models have their own licenses.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    static func sourceRef(version: String) -> String {
+        version == "dev" ? "main" : "v" + version
     }
 
     static func versionLabel(version: String, build: String?) -> String {

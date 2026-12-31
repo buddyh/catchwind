@@ -1,0 +1,12 @@
+Phonon Core ML runtime 1.2.0
+Copyright 2026 Fermion Research
+
+Compiled runtime for the Phonon-2.5 Core ML models on the Apple Neural Engine
+(macOS 15 or later, Apple silicon), distributed in compiled form under the
+Apache License, Version 2.0 (LICENSE).
+
+The models are published separately on Hugging Face:
+    https://huggingface.co/FermionResearch/Phonon-2.5-CoreML
+    https://huggingface.co/FermionResearch/Phonon-2.5-English-CoreML
+
+Runtime dependencies: Core ML, Accelerate, AVFoundation (Apple system frameworks).

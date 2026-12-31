@@ -109,6 +109,8 @@ struct ApplicationMenuTests {
             #expect(app.item(withTitle: update.title) == nil)
             #expect(release.main.items.first?.submenu?.item(withTitle: update.title) === update)
             #expect(AboutPane.versionLabel(version: "0.2.0", build: "2") == "Version 0.2.0 (build 2)")
+            #expect(AboutPane.sourceRef(version: "dev") == "main")
+            #expect(AboutPane.sourceRef(version: "0.3.2") == "v0.3.2")
             #expect(AboutPane.versionLabel(version: "dev", build: nil) == "Version dev")
         }
     }

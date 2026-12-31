@@ -85,7 +85,7 @@ extension AppModelBinder {
             guard let file = variants.first(where: { $0 == active && installedIDs.contains($0.id) })
                 ?? variants.first(where: { installedIDs.contains($0.id) })
                 ?? variants.first(where: { $0 == runtime }) ?? variants.first else { continue }
-            ranked.append(.init(id: file.id, averageWER: entry.averageWER))
+            ranked.append(.init(file: file, entry: entry, speeds: catalog.macSpeeds))
         }
         // Swift's stable sort retains the source order when error rates are equal.
         return ranked.sorted { $0.averageWER < $1.averageWER }
