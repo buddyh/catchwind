@@ -1,6 +1,8 @@
 # Third-party notices
 
-Catchwind is released under the MIT License (see `LICENSE`). It uses the
+Catchwind’s own source code is licensed under the Mozilla Public License 2.0
+(see `LICENSE`). Find the matching source under the app’s version on the
+[releases page](https://github.com/buddyh/catchwind/releases). Catchwind uses the
 software and model files listed below. Each keeps its own license.
 
 Contents:
@@ -14,6 +16,7 @@ Contents:
 7. Sparkle (MIT) and the components it bundles
 8. Phonon Core ML (Apache-2.0) and Phonon 2.5 models (CC-BY-4.0)
 9. sherpa-onnx, ONNX Runtime, SpeedASR and Rumble 2 Flash
+10. MLX and Qwen3 ASR models
 
 The model files are not part of this repository or of the app bundle. The app
 downloads them from Hugging Face when you choose them. The pinned revisions and
@@ -32,6 +35,9 @@ SHA-256 values are in `data/runtime-catalog.json`.
   `Sources/TranscribeCpp/VENDORED.md`.
 
 The full text is in section 6.
+
+The local speed tests use audio from the [JFK sample](https://github.com/handy-computer/transcribe.cpp/blob/fcdf11ce393741db1bf7a84c9d3b6d74c6684866/samples/jfk.wav)
+and a shorter excerpt of its first 3.3 seconds.
 
 ## 2. ggml
 
@@ -582,7 +588,8 @@ POSSIBILITY OF SUCH DAMAGE.
 ## 8. Phonon Core ML and Phonon 2.5
 
 Copyright 2026 Fermion Research. Catchwind includes Fermion's [Core ML runtime](https://huggingface.co/FermionResearch/Phonon-2.5-English-CoreML/tree/68a18492c2a59b7cb33d3ca5dc06d8be453579e4/bin)
-under Apache 2.0 (Section 6). The optional English and multilingual models are Fermion's derivatives of
+under Apache 2.0 (Section 6). See the [runtime notice](Resources/Licenses/Phonon-Runtime-NOTICE.txt).
+The optional English and multilingual models are Fermion's derivatives of
 [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3).
 Catchwind uses the published model files without modifying them. See the
 [English notice](Resources/Licenses/Phonon-NOTICE.txt),

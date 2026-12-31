@@ -92,13 +92,16 @@ struct AboutPane: View {
                     }
                 }
                 link("Scores: Open ASR Leaderboard", "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")
-                link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/main/THIRD_PARTY_NOTICES.md")
+                HStack(spacing: 12) {
+                    link("Source code", "https://github.com/buddyh/catchwind/tree/v\(model.appVersion)")
+                    link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/v\(model.appVersion)/THIRD_PARTY_NOTICES.md")
+                }
             }
             .font(.callout)
             .padding(.top, 22)
 
             Spacer(minLength: 18)
-            Text("MIT License. Models are covered by their own licenses.")
+            Text("MPL 2.0 · Models have their own licenses.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 18)

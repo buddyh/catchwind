@@ -628,7 +628,17 @@ repository root.
 
 ## License
 
-Catchwind is released under the MIT License. See `LICENSE`.
+Copyright © 2026 Buddy Hadry. Starting with 0.3.2, Catchwind’s own source code
+is licensed under the [Mozilla Public License 2.0](LICENSE). This covers the
+app, helper, tests and scripts. Earlier releases retain their MIT license.
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+For the source matching an installed release, open **About Catchwind → Source code**
+or choose the corresponding tag on the [releases page](https://github.com/buddyh/catchwind/releases).
+The vendored [transcribe.cpp wrapper](Sources/TranscribeCpp/LICENSE) remains MIT licensed.
 
 Third-party code and model licenses, with attribution, are in
 `THIRD_PARTY_NOTICES.md`.
