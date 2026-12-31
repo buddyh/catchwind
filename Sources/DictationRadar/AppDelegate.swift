@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Catchwind")
+        statusItem.button?.image = MenuBarIcon.ready
 
         for item in [statusLine, modelLine, radarLine, timingLine] { item.isEnabled = false; menu.addItem(item) }
         for item in [stopItem, cancelItem] { item.target = self; item.isHidden = true; menu.addItem(item) }
@@ -190,18 +190,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case .transcribing: statusLine.title = "Transcribing…"
         case .inserting: statusLine.title = "Inserting…"
         }
-        let symbol: String
-        if isRecording, controller.isHandsFree {
-            symbol = "mic.fill" // the microphone stays on with no key held
-        } else if state != .idle {
-            symbol = "waveform.badge.mic"
-        } else if radar?.shown != nil {
-            symbol = "waveform.badge.plus" // an upgrade is waiting in the menu
+        if state == .idle {
+            statusItem.button?.image = radar?.shown == nil ? MenuBarIcon.ready : MenuBarIcon.upgrade
         } else {
-            symbol = "waveform"
+            // Keep a distinct indicator while the microphone is latched on.
+            let handsFree = isRecording && controller.isHandsFree
+            statusItem.button?.image = NSImage(
+                systemSymbolName: handsFree ? "mic.fill" : "waveform.badge.mic",
+                accessibilityDescription: handsFree ? "Catchwind, hands-free recording" : "Catchwind, " + statusLine.title
+            ) ?? MenuBarIcon.ready
         }
-        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Catchwind")
-            ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Catchwind")
     }
 
     private var readyLine: String {
