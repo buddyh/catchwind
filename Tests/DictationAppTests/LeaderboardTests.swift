@@ -37,8 +37,10 @@ import Testing
             AppModelBinder.leaderboardRows(entries: [entry, entry], active: active.flatMap(catalog.model(id:)),
                                            catalog: catalog, installedIDs: installed, datasets: board.datasets)
         }
-        let full = AppModel.LeaderboardRow(id: large, averageWER: entry.averageWER)
-        let small = AppModel.LeaderboardRow(id: compact, averageWER: entry.averageWER)
+        let full = AppModel.LeaderboardRow(file: try #require(catalog.model(id: large)),
+                                            entry: entry, speeds: catalog.macSpeeds)
+        let small = AppModel.LeaderboardRow(file: try #require(catalog.model(id: compact)),
+                                            entry: entry, speeds: catalog.macSpeeds)
         #expect(preferred(nil, installed: []) == [full])
         #expect(preferred(nil, installed: [compact]) == [small])
         #expect(preferred(compact, installed: [large, compact]) == [small])
@@ -189,5 +191,27 @@ private actor OfflineDownloader: ModelDownloading {
     func download(_ url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
         requests.append(url)
         throw URLError(.notConnectedToInternet)
+    }
+}
+
+@MainActor @Suite struct LeaderboardTradeoffTests {
+    typealias Row = AppModel.LeaderboardRow
+    @Test func matchingScoresAndUnavailableSpeed() {
+        let rows = [
+            Row(id: "accurate", averageWER: 4, bytes: 500, rtfx: 50),
+            Row(id: "tie", averageWER: 4, bytes: 600, rtfx: 50),
+            Row(id: "middle", averageWER: 5, bytes: 400, rtfx: 80),
+            Row(id: "slower", averageWER: 5, bytes: 300, rtfx: 70),
+            Row(id: "fast", averageWER: 6, bytes: 200, rtfx: 90),
+            Row(id: "unknown", averageWER: 7, bytes: 100)
+        ]
+        let highlights = LeaderboardHighlights(rows)
+        #expect(highlights.frontier == ["accurate", "tie", "middle", "fast"])
+        #expect(highlights.label(for: rows[4]) == "Top ASR speed")
+        #expect(highlights.label(for: rows[5]) == "Smallest file")
+        #expect(LeaderboardOrder.speed.sorted(rows).map(\.id) == ["fast", "middle", "slower", "accurate", "tie", "unknown"])
+        #expect(LeaderboardOrder.size.sorted(rows).first?.id == "unknown")
+        #expect(LeaderboardOrder.accuracy.sorted(rows) == rows)
+        #expect(LeaderboardHighlights([rows[4]]).label(for: rows[4]) == nil)
     }
 }

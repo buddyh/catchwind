@@ -59,12 +59,6 @@ final class AppModel {
 
     enum Permission: Equatable { case granted, denied, notAsked }
 
-    /// A ranked model family, joined to the exact local or downloadable catalog file.
-    struct LeaderboardRow: Identifiable, Equatable {
-        let id: String
-        let averageWER: Double
-    }
-
     struct HistoryItem: Identifiable, Equatable {
         let id: UUID
         let date: Date
