@@ -168,6 +168,12 @@ private final class CatalogReplay: URLProtocol, @unchecked Sendable {
             $0.bytes = $0.assets!.reduce(0) { $0 + $1.bytes }
             $0.sha256 = ModelStore.packageDigest($0.assets!)
         }
+        try reject {
+            $0 = bundled.model(id: "rumble-2-flash")!
+            $0.id = "english-rumble"
+            $0.file = "english-rumble.sherpa"
+            $0.languages = ["en"]
+        }
         good.minEngine = "999.0.0"
         let update = try CatalogUpdate.verified(signed([good]), publicKey: feed.publicKey, bundled: bundled)
         #expect(update.applying(to: bundled).model(id: good.id) == nil)

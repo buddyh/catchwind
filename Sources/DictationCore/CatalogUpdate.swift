@@ -106,6 +106,8 @@ private extension CatalogModel {
         }
         return bundled.models.contains { template in
             template.backend == backend && layout(template) == layout(self)
+                // Sherpa reports the language set of its layout at runtime.
+                && (backend != .sherpa || Set(languages) == Set(template.languages))
                 && Set(languages).isSubset(of: template.languages)
                 && (minimumMemoryGiB ?? 1) >= (template.minimumMemoryGiB ?? 1)
         }
