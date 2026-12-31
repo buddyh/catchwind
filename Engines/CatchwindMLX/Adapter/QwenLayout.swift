@@ -26,14 +26,19 @@ public enum QwenLayout: Sendable {
         // A compatible vocabulary may differ elsewhere, but these symbols must agree.
         let data = try Data(contentsOf: directory.appendingPathComponent("config.json"))
         let config = try JSONDecoder().decode(Qwen3ASRConfig.self, from: data)
+        func matches(_ marker: String, id expected: Int? = nil) -> Bool {
+            guard let id = tokenizer.convertTokenToId(marker),
+                  expected == nil || id == expected,
+                  tokenizer.convertIdToToken(id) == marker else { return false }
+            return tokenizer.encode(text: marker) == [id]
+        }
         guard config.modelType == "qwen3_asr", !config.isForcedAligner,
-              tokenizer.convertTokenToId("<|endoftext|>") == 151643,
-              tokenizer.convertTokenToId("<|im_end|>") == 151645,
-              tokenizer.convertTokenToId("<|im_start|>") != nil,
-              tokenizer.convertTokenToId("<asr_text>") != nil,
-              tokenizer.convertTokenToId("<|audio_pad|>") == config.audioTokenId,
-              tokenizer.convertTokenToId("<|audio_start|>") == config.audioStartTokenId,
-              tokenizer.convertTokenToId("<|audio_end|>") == config.audioEndTokenId else {
+              matches("<|endoftext|>", id: 151643),
+              matches("<|im_end|>", id: 151645),
+              matches("<|im_start|>"), matches("<asr_text>"),
+              matches("<|audio_pad|>", id: config.audioTokenId),
+              matches("<|audio_start|>", id: config.audioStartTokenId),
+              matches("<|audio_end|>", id: config.audioEndTokenId) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return tokenizer
