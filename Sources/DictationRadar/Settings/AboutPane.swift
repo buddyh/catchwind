@@ -4,15 +4,31 @@ import SwiftUI
 struct AboutPane: View {
     let model: AppModel
 
-    // The Dock image can include a second system mask or a cached low-resolution tile.
-    private static let artwork: Image = {
-        if let url = Bundle.main.url(forResource: "Catchwind", withExtension: "icns"),
-           let icon = NSImage(contentsOf: url),
-           let bitmap = icon.representations.compactMap({ $0 as? NSBitmapImageRep })
-               .max(by: { $0.pixelsWide < $1.pixelsWide })?.cgImage {
-            return Image(decorative: bitmap, scale: 1)
+    @Environment(\.displayScale) private var displayScale
+    private static let iconSize: CGFloat = 128
+
+    // Draw from the original artwork at the display's actual pixel size. A
+    // cached Dock icon can have an extra rim, and scaling the thin lines in
+    // the compositor causes broken strokes on non-Retina displays.
+    private static let artwork: [Int: Image] = {
+        guard let url = Bundle.main.url(forResource: "Catchwind", withExtension: "icns"),
+              let icon = NSImage(contentsOf: url),
+              let original = icon.representations.compactMap({ $0 as? NSBitmapImageRep })
+                .max(by: { $0.pixelsWide < $1.pixelsWide })?.cgImage else { return [:] }
+        var images: [Int: Image] = [:]
+        for scale in [1, 2, 3, 4] {
+            let pixels = Int(iconSize) * scale
+            guard let context = CGContext(data: nil, width: pixels, height: pixels,
+                                          bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            context.interpolationQuality = .high
+            context.draw(original, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+            if let image = context.makeImage() {
+                images[scale] = Image(decorative: image, scale: CGFloat(scale))
+            }
         }
-        return Image(nsImage: NSApplication.shared.applicationIconImage)
+        return images
     }()
 
     var body: some View {
@@ -25,9 +41,9 @@ struct AboutPane: View {
     private var details: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            Self.artwork
+            (Self.artwork[Int(displayScale.rounded())] ?? Image(nsImage: NSApplication.shared.applicationIconImage))
                 .resizable().interpolation(.high)
-                .frame(width: 128, height: 128)
+                .frame(width: Self.iconSize, height: Self.iconSize)
                 .accessibilityHidden(true)
             Text("Catchwind")
                 .font(.words(28))
