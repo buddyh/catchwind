@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>DictationRadar</string>
     <key>CFBundleIdentifier</key><string>com.buddyh.catchwind</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.3.0</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleShortVersionString</key><string>0.3.1</string>
+    <key>CFBundleVersion</key><string>5</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>DRRadarURL</key><string>https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json</string>
     <!-- Local builds omit the update feed and verification key. -->
