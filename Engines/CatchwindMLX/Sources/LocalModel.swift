@@ -44,7 +44,7 @@ private struct CatalogPins: Decodable {
             throw ModelError.invalidAsset
         }
         return Checkpoint(name: entry.file, layout: template.layout, languages: codes,
-                          files: entry.assets.map { ($0.path, $0.bytes, $0.sha256) })
+                          files: entry.assets.map { ($0.path, $0.bytes, $0.sha256.lowercased()) })
     }
 }
 

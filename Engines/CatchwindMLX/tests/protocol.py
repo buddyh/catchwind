@@ -172,6 +172,8 @@ with tempfile.TemporaryDirectory() as tmp:
     run(tmp, use_model=additional, pins=dict(pins, languages=["xx"]), invalid_model=True)
     run(tmp, use_model=additional, pins=dict(pins, assets=pins["assets"][:-1]), invalid_model=True)
     run(tmp, requests=checks[:1], use_model=additional, pins=pins)
+    uppercase = [dict(asset, sha256=asset["sha256"].upper()) for asset in pins["assets"]]
+    run(tmp, requests=checks[:1], use_model=additional, pins=dict(pins, assets=uppercase))
     print("Accepted additional pinned export. Rejected missing pins, replacement and bad metadata.", flush=True)
     changed = json.loads(config.read_bytes())
     changed.get("thinker_config", changed)["audio_token_id"] = 42
