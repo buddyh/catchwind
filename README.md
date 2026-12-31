@@ -12,9 +12,9 @@ This example uses two installed models and a simulated wait for the alert. Open 
 
 Requires an Apple silicon Mac running macOS 14 or later. The first model download needs an internet connection. The default model takes 528 MB.
 
-[Download Catchwind 0.2.1 for Mac](https://github.com/buddyh/catchwind/releases/download/v0.2.1/Catchwind-0.2.1.zip)
+[Download Catchwind for Mac](https://github.com/buddyh/catchwind/releases/latest) · Choose the Catchwind ZIP under **Assets**.
 
-The 0.2.1 download runs Cohere and Parakeet through transcribe.cpp. The additional engines in [Models](#models) are in the 0.3.0 source build.
+Version 0.3.0 adds three more local engines and a signed catalog of [model downloads](#models). If you use 0.2.1, choose **Check for Updates…** in Catchwind.
 
 Quit any other copy of Catchwind. Open the ZIP, move **Catchwind** to **Applications** and open it there before granting permissions. You can also [build from source](#build-from-source).
 
@@ -289,7 +289,7 @@ Open **Leaderboard** to see ranked models for your Mac and language. Choose **Do
 
 **Models** also lets you download without switching, compare two installed models and switch back. If you start a dictation while a new package loads, Catchwind keeps the current model. Choose **Use** when you finish.
 
-The 0.2.1 download includes the five transcribe.cpp options. The full 0.3.0 source build adds six downloads across three more engines. No model weights are included in the app.
+Catchwind 0.3.0 includes four local engines and the 11 download choices below. A [signed catalog](#new-downloads-between-app-versions) adds more choices as they become available. Catchwind downloads only the models you choose.
 
 | Speech model | Local engine | Languages in catalog | Download |
 | --- | --- | --- | ---: |
@@ -315,7 +315,7 @@ Cohere supports English, French, German, Italian, Spanish, Portuguese, Greek, Du
 
 ### New downloads between app versions
 
-In this source build, **Leaderboard → Check Now** checks for reviewed additions to **Models**. If the check fails, the last verified list stays available. Only the list refreshes automatically. You choose when to download or switch models. The 0.2.1 release does not include this feature.
+**Leaderboard → Check Now** checks for reviewed additions to **Models**. If the check fails, the last verified list stays available. Only the list refreshes automatically. You choose when to download or switch models.
 
 The [signed additions](data/catalog-additions.json) include Odesa 1 Mini and Musci ASR Qwen 1019. Both use MLX with the publisher’s BF16 weights. Each needs a 4.09 GB download and at least 16 GB of memory. Catchwind offers both for English dictation.
 
