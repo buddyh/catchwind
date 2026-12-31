@@ -14,7 +14,7 @@ Requires an Apple silicon Mac running macOS 14 or later. The first model downloa
 
 [Download Catchwind for Mac](https://github.com/buddyh/catchwind/releases/latest) · Choose the Catchwind ZIP under **Assets**.
 
-Version 0.3.0 adds three more local engines and a signed catalog of [model downloads](#models). If you use 0.2.1, choose **Check for Updates…** in Catchwind.
+Version 0.3.0 adds three more local engines and a signed catalog of [model downloads](#models). If you use 0.2.1, choose **Catchwind → Check for App Updates…**.
 
 Quit any other copy of Catchwind. Open the ZIP, move **Catchwind** to **Applications** and open it there before granting permissions. You can also [build from source](#build-from-source).
 
