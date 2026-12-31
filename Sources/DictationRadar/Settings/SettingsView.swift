@@ -113,7 +113,13 @@ struct SettingsView: View {
         .onChange(of: model.pane) {
             // A mouse click or a View menu shortcut can leave the old tab focused.
             let selected = SettingsPane.settings.contains(model.pane) ? SettingsPane.general : model.pane
-            if focusedTab != selected { focusedTab = nil }
+            // A keyboard-activated link (e.g. Today → Language) removes the
+            // focused control. Keep focus on its destination instead of tab one.
+            if NSApp.currentEvent?.type == .keyDown, NSApp.currentEvent?.keyCode == 49 {
+                focusedTab = selected
+            } else if focusedTab != selected {
+                focusedTab = nil
+            }
         }
     }
 
