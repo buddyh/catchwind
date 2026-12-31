@@ -231,6 +231,9 @@ final class AppModelBinder {
             job.start(engine: controller.engine, vocabulary: controller.vocabulary.current(),
                       wordForWord: model.settings.wordForWord) { [weak self] in
                 self?.models.transcribingFile = false
+                if job.state == .complete, job.paragraphs.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                    self?.model.settings.starPrompt.recordTranscription()
+                }
             }
         }
         model.compareModel = { [weak self] id in

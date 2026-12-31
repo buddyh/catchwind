@@ -54,7 +54,7 @@ struct AboutPane: View {
             }
 
             VStack(spacing: 8) {
-                link("Source code", "https://github.com/buddyh/catchwind")
+                GitHubStarLink(prompt: model.settings.starPrompt)
                 HStack(spacing: 10) {
                     link("transcribe.cpp", "https://github.com/handy-computer/transcribe.cpp")
                     if #available(macOS 15, *) {

@@ -10,9 +10,11 @@ final class SettingsStore {
     static let shared = SettingsStore()
 
     private let defaults: UserDefaults
+    let starPrompt: GitHubStarPrompt
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        starPrompt = GitHubStarPrompt(defaults: defaults)
         hotkeyPreference = HotkeyPreference(defaults: defaults)
         hotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init(rawValue:)) ?? .hold
         restoreClipboard = defaults.object(forKey: Keys.restoreClipboard) as? Bool ?? true
