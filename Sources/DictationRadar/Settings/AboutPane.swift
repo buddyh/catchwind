@@ -93,8 +93,8 @@ struct AboutPane: View {
                 }
                 link("Scores: Open ASR Leaderboard", "https://huggingface.co/spaces/hf-audio/open_asr_leaderboard")
                 HStack(spacing: 12) {
-                    link("Source code", "https://github.com/buddyh/catchwind/tree/v\(model.appVersion)")
-                    link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/v\(model.appVersion)/THIRD_PARTY_NOTICES.md")
+                    link("Source code", "https://github.com/buddyh/catchwind/tree/\(Self.sourceRef(version: model.appVersion))")
+                    link("Licenses and notices", "https://github.com/buddyh/catchwind/blob/\(Self.sourceRef(version: model.appVersion))/THIRD_PARTY_NOTICES.md")
                 }
             }
             .font(.callout)
@@ -107,6 +107,10 @@ struct AboutPane: View {
                 .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    static func sourceRef(version: String) -> String {
+        version == "dev" ? "main" : "v" + version
     }
 
     static func versionLabel(version: String, build: String?) -> String {
