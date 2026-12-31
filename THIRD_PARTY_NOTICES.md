@@ -608,7 +608,7 @@ The MPL 2.0 portions of Eigen are available as
 with Microsoft's [build instructions and patches](https://github.com/microsoft/onnxruntime/blob/v1.28.2/cmake/external/eigen.cmake).
 Catchwind makes no changes to those sources.
 
-## 10. MLX, Qwen3 ASR and AISpeech
+## 10. MLX and Qwen3 ASR models
 
 The full source build includes [MLX Swift 0.33.0](https://github.com/ml-explore/mlx-swift/releases/tag/0.33.0)
 and the Qwen3-ASR implementation from [MLX Audio Swift](https://github.com/Neywa-Labs/mlx-audio-swift/tree/ea001a1087a813abd1d73d7267fb9f807bddb319).
@@ -618,6 +618,10 @@ libraries, license texts and source changes. The app includes that file as
 
 The optional [Qwen3 ASR 0.6B 4-bit package](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit/tree/313d850181767edf09f00a9c289becca70e58cd0)
 uses the MLX Community conversion of [Qwen3 ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B).
-[AISpeech ASR 1206](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a)
-uses the publisher’s BF16 weights. Catchwind maps tensor names in memory. Both
+The optional [Q8 GGUF](https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/tree/7e7c69a577fa2725dfedbe34b5e999336e30a19b)
+is handy-computer’s conversion of the same model for transcribe.cpp (Apache 2.0).
+[AISpeech ASR 1206](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf/tree/39b01beffffe49f1c86a214d0d05341d6fbb903a),
+[Odesa 1 Mini](https://huggingface.co/SperoAI/odesa-1-mini/tree/7762cbf1880bb1a9a6279ec888d5dbbeeacd2349) and
+[Musci ASR Qwen 1019](https://huggingface.co/Musci-research/Musci-ASR-qwen-1019-hf/tree/0f690ed084edb037f18ba097bb9d58bc7639e7ed)
+use the publishers’ BF16 weights. Catchwind maps tensor names in memory. All five
 packages are available under Apache 2.0 (Section 6).

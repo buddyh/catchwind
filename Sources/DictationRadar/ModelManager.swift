@@ -6,7 +6,7 @@ import DictationCore
 @MainActor
 final class ModelManager: NSObject {
     private(set) var catalog: RuntimeCatalog
-    private let bundled: RuntimeCatalog
+    private var reviewed: RuntimeCatalog
     let store: ModelStore
     private let engine: TranscriptionEngine
     private var downloading: [String: Double] = [:]
@@ -57,9 +57,18 @@ final class ModelManager: NSObject {
          downloader: any ModelDownloading = URLSessionDownloader()) {
         let store = ModelStore(directory: directory, downloader: downloader)
         self.store = store
-        self.bundled = catalog
+        self.reviewed = catalog
         self.catalog = store.includingImports(catalog)
         self.engine = engine
+    }
+
+    /// Only extend the list in place. Keep imports, active selection and any
+    /// in-flight download or comparison tied to their original definitions.
+    func extendCatalog(_ next: RuntimeCatalog) {
+        guard next != reviewed, reviewed.models.allSatisfy(next.models.contains) else { return }
+        reviewed = next
+        catalog = store.includingImports(next)
+        onChange?()
     }
 
     /// True while a download, switch or revert runs.
@@ -76,10 +85,12 @@ final class ModelManager: NSObject {
     /// True when "Revert" can run now.
     var canRevert: Bool { !isBusy && !isTesting && !isDictating() && revertTarget != nil }
 
-    var activeModel: CatalogModel? { store.selection.activeID.flatMap(catalog.model(id:)) ?? temporaryModel }
+    // A refresh can restore a missing definition while the fallback is
+    // dictating. Only a successful switch changes the loaded recognizer.
+    var activeModel: CatalogModel? { temporaryModel ?? store.selection.activeID.flatMap(catalog.model(id:)) }
 
     var previousModel: CatalogModel? {
-        guard !savedModelUnavailable else { return nil }
+        guard temporaryModel == nil, !savedModelUnavailable else { return nil }
         return store.selection.previousID.flatMap(catalog.model(id:))
     }
 
@@ -89,6 +100,9 @@ final class ModelManager: NSObject {
     }
 
     var availabilityMessage: String? {
+        if let temporaryModel, let saved = store.selection.activeID.flatMap(catalog.model(id:)) {
+            return "Using \(temporaryModel.displayName) for now. \(saved.displayName) is back in the catalog. Select it to switch."
+        }
         guard savedModelUnavailable else { return nil }
         let explanation = "Your saved model can’t run in this copy of Catchwind."
         guard let temporaryModel else { return explanation + " Pick a model below or choose Show in Finder to see your files." }
@@ -175,7 +189,7 @@ final class ModelManager: NSObject {
         let imported = try await Task.detached(priority: .userInitiated) {
             try store.importModel(from: source, catalog: catalog, probe: ModelProbe.check)
         }.value
-        self.catalog = store.includingImports(bundled)
+        self.catalog = store.includingImports(reviewed)
         return imported
     }
 
@@ -273,7 +287,7 @@ final class ModelManager: NSObject {
         }
         do {
             try store.remove(model)
-            if model.isLocal { catalog = store.includingImports(bundled) }
+            if model.isLocal { catalog = store.includingImports(reviewed) }
             onMessage?("Deleted \(model.displayName)")
         } catch {
             onMessage?((error as? LocalizedError)?.errorDescription ?? "Couldn't delete \(model.displayName)")

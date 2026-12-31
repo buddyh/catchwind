@@ -15,9 +15,42 @@ struct Checkpoint: Sendable {
     let files: [(name: String, bytes: Int, sha256: String)]
 }
 
+/// The host passes only catalog metadata, never tokenizer or model code.
+/// Derive the decoder and allowed languages from a built-in family template.
+private struct CatalogPins: Decodable {
+    struct Asset: Decodable {
+        let path: String
+        let bytes: Int
+        let sha256: String
+    }
+
+    let file: String
+    let languages: [String]
+    let assets: [Asset]
+
+    static func checkpoint(_ encoded: String, at directory: URL) throws -> Checkpoint {
+        guard encoded.utf8.count <= 32_768, let data = Data(base64Encoded: encoded) else {
+            throw ModelError.invalidAsset
+        }
+        let entry = try JSONDecoder().decode(Self.self, from: data)
+        let paths = Set(entry.assets.map(\.path))
+        let codes = Set(entry.languages.map { $0 == "fil" ? "tl" : $0 })
+        guard directory.pathExtension == "mlx", entry.file == directory.lastPathComponent,
+              !checkpoints.contains(where: { $0.name.lowercased() == entry.file.lowercased() }),
+              paths.count == entry.assets.count, !codes.isEmpty, codes.count == entry.languages.count,
+              let template = checkpoints.first(where: { Set($0.files.map(\.name)) == paths }),
+              codes.isSubset(of: template.languages),
+              entry.assets.allSatisfy({ $0.bytes > 0 && $0.sha256.utf8.count == 64 }) else {
+            throw ModelError.invalidAsset
+        }
+        return Checkpoint(name: entry.file, layout: template.layout, languages: codes,
+                          files: entry.assets.map { ($0.path, $0.bytes, $0.sha256.lowercased()) })
+    }
+}
+
 /// Match a single approved layout before opening model assets. Some clients
 /// supply a staging directory, so verify the contents even without a .mlx name.
-private func verify(_ directory: URL) throws -> Checkpoint {
+private func verify(_ directory: URL, pins: String?) throws -> Checkpoint {
     let info = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
     guard info.isDirectory == true, info.isSymbolicLink != true else { throw ModelError.invalidAsset }
     var files = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
@@ -27,7 +60,8 @@ private func verify(_ directory: URL) throws -> Checkpoint {
         guard lstat(directory.appendingPathComponent(".DS_Store").path, &metadata) == 0,
               metadata.st_mode & S_IFMT == S_IFREG else { throw ModelError.invalidAsset }
     }
-    let matches = checkpoints.filter { candidate in
+    let candidates = try pins.map { [try CatalogPins.checkpoint($0, at: directory)] } ?? checkpoints
+    let matches = candidates.filter { candidate in
         (directory.pathExtension != "mlx" || directory.lastPathComponent == candidate.name)
             && Set(candidate.files.map(\.name)) == files
     }
@@ -63,8 +97,8 @@ struct LocalModel {
     private let model: Qwen3ASRModel
     let languages: Set<String>
 
-    init(directory: URL) async throws {
-        let checkpoint = try verify(directory)
+    init(directory: URL, pins: String?) async throws {
+        let checkpoint = try verify(directory, pins: pins)
         languages = checkpoint.languages
         Memory.cacheLimit = 64 * 1024 * 1024
         model = try await Qwen3ASRModel.fromModelDirectory(directory, layout: checkpoint.layout)

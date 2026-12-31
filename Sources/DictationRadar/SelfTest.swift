@@ -76,8 +76,11 @@ enum SelfTest {
             return 1
         }
         let catalog = ModelLocator.loadCatalog()
-        let result = RadarScorer.evaluate(manifest: catalog.map(manifest.addingVariants) ?? manifest,
-                                          activeRuntimeID: active, speeds: catalog?.macSpeeds ?? .init())
+        let scored = catalog.map {
+            manifest.addingVariants(from: $0, bundled: ModelLocator.loadBundledCatalog())
+        } ?? manifest
+        let result = RadarScorer.evaluate(manifest: scored, activeRuntimeID: active,
+                                          speeds: catalog?.macSpeeds ?? .init())
         var pacer = AlertPacer()
         let shown = pacer.candidateToShow(from: result.upgrades, now: Date(), demo: true)
         print("leaderboard v\(manifest.source.leaderboardVersion), active \(active)")

@@ -29,6 +29,7 @@ struct SettingsView: View {
     @Bindable var model: AppModel
     @Environment(\.controlActiveState) private var activeState
     @State private var presentedID: UUID?
+    @FocusState private var focusedTab: SettingsPane?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,6 +49,7 @@ struct SettingsView: View {
         }
         // The tabs stay in the safe area, below the title bar, which would take their clicks.
         .background { Color.paper.ignoresSafeArea() }
+        .background { InitialWindowFocus().frame(width: 0, height: 0) }
         .tint(.wind)
         .frame(minWidth: 680, minHeight: 480)
         .sheet(item: $model.fixing) { FixWordSheet(model: model, transcript: $0.text) }
@@ -84,12 +86,19 @@ struct SettingsView: View {
         HStack(spacing: 4) {
             ForEach(SettingsPane.tabs) { pane in
                 TabButton(title: pane.title, selected: model.pane == pane) { model.pane = pane }
+                    .focused($focusedTab, equals: pane)
             }
             TabButton(title: "Settings", selected: SettingsPane.settings.contains(model.pane)) {
                 if !SettingsPane.settings.contains(model.pane) { model.pane = .general }
             }
+            .focused($focusedTab, equals: .general)
         }
         .frame(maxWidth: .infinity)
+        .onChange(of: model.pane) {
+            // A mouse click or a View menu shortcut can leave the old tab focused.
+            let selected = SettingsPane.settings.contains(model.pane) ? SettingsPane.general : model.pane
+            if focusedTab != selected { focusedTab = nil }
+        }
     }
 
     @ViewBuilder private var page: some View {

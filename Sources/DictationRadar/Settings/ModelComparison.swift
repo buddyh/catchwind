@@ -149,6 +149,7 @@ struct ModelComparisonView: View {
         .padding(24)
         .frame(width: 506)
         .background(Color.paper)
+        .background { InitialWindowFocus().frame(width: 0, height: 0) }
         .tint(.wind)
     }
 

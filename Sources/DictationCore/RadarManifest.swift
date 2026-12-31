@@ -78,10 +78,10 @@ public struct RadarManifest: Codable, Equatable, Sendable {
         models.first { $0.runtime?.id == runtimeID }
     }
 
-    /// A new app can ship a reviewed package before the next daily refresh.
-    /// Only bind a unique, open row without a runtime. A conflicting runtime,
+    /// A reviewed download can arrive before the next daily score refresh.
+    /// Only bind a unique open row without a usable runtime. A conflicting runtime,
     /// an ambiguous score or a similarly named import must never be substituted.
-    public func linkingPackages(from catalog: RuntimeCatalog) -> RadarManifest {
+    public func linkingPackages(from catalog: RuntimeCatalog, bundled: RuntimeCatalog? = nil) -> RadarManifest {
         var result = self
         let byID = Dictionary(grouping: models.indices, by: { models[$0].leaderboardId })
         // Multiple files can share a score only when they are distinct approved
@@ -106,10 +106,17 @@ public struct RadarManifest: Codable, Equatable, Sendable {
                 continue
             }
         }
-        for model in catalog.models where model.assets != nil && !model.isLocal {
+        for model in catalog.models where !model.isLocal {
             guard let matches = byID[model.leaderboardId], matches.count == 1, let i = matches.first,
-                  models[i].kind == "open", models[i].runtime == nil, result.models[i].runtime == nil,
+                  models[i].kind == "open", result.models[i].runtime == nil,
                   model.canRun(ggufVersion: catalog.engineVersion) else { continue }
+            // A known package can be missing on this Mac (for example, a
+            // build without MLX). Only an exact bundled match permits fallback.
+            if let existing = models[i].runtime {
+                guard existing.leaderboardId == model.leaderboardId,
+                      bundled?.model(id: existing.id) == existing,
+                      catalog.model(id: existing.id) == nil else { continue }
+            }
             result.models[i].runtime = model
         }
         return result
@@ -119,8 +126,8 @@ public struct RadarManifest: Codable, Equatable, Sendable {
     /// several files of the same model, such as a 4-bit and an 8-bit version.
     /// This gives each extra file its own entry with that row's scores, so the
     /// scorer can compare them. Only for scoring: a list would show the row twice.
-    public func addingVariants(from catalog: RuntimeCatalog) -> RadarManifest {
-        var result = linkingPackages(from: catalog)
+    public func addingVariants(from catalog: RuntimeCatalog, bundled: RuntimeCatalog? = nil) -> RadarManifest {
+        var result = linkingPackages(from: catalog, bundled: bundled)
         for model in catalog.models where result.entry(runtimeID: model.id) == nil {
             guard var row = result.models.first(where: { $0.leaderboardId == model.leaderboardId }),
                   let original = row.runtime, !row.isCloudOnly, !model.isLocal,

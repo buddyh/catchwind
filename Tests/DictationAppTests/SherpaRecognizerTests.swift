@@ -45,6 +45,24 @@ import TranscribeCpp
         #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
     }
 
+    @Test func offlineTransducerRequiresExactPackageAndPreservesLiteralMarkers() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        for file in ["encoder.onnx", "decoder.onnx", "joiner.onnx"] {
+            try Data([1]).write(to: root.appendingPathComponent(file))
+        }
+        #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
+        try Data([1]).write(to: root.appendingPathComponent("tokens.txt"))
+        let layout = try SherpaRecognizer.Layout(at: root)
+        #expect(layout == .transducer)
+        #expect(layout.transcript("  save <cap> <file>  ") == "save <cap> <file>")
+        #expect(SherpaRecognizer.Layout.speedASR.transcript("save<cap>") == "Save")
+        try Data([1]).write(to: root.appendingPathComponent("decoder-epoch-99-avg-1.onnx"))
+        #expect(throws: (any Error).self) { try SherpaRecognizer.Layout(at: root) }
+    }
+
     @Test func languagePromptsUseCheckpointNames() {
         let names = Dictionary(uniqueKeysWithValues: SherpaRecognizer.rumbleLanguages)
         #expect(names.count == 30)
@@ -58,6 +76,7 @@ import TranscribeCpp
         let limit = CWRumbleMaxNewTokens
         try SherpaRecognizer.Layout.rumble.validateTokenCount(limit - 1)
         try SherpaRecognizer.Layout.speedASR.validateTokenCount(limit)
+        try SherpaRecognizer.Layout.transducer.validateTokenCount(limit)
         for count in [limit, limit + 1] {
             do {
                 try SherpaRecognizer.Layout.rumble.validateTokenCount(count)

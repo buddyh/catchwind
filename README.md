@@ -12,9 +12,9 @@ This example uses two installed models and a simulated wait for the alert. Open 
 
 Requires an Apple silicon Mac running macOS 14 or later. The first model download needs an internet connection. The default model takes 528 MB.
 
-[Download Catchwind 0.2.1 for Mac](https://github.com/buddyh/catchwind/releases/download/v0.2.1/Catchwind-0.2.1.zip)
+[Download Catchwind for Mac](https://github.com/buddyh/catchwind/releases/latest) · Choose the Catchwind ZIP under **Assets**.
 
-The 0.2.1 download runs Cohere and Parakeet through transcribe.cpp. The additional engines in [Models](#models) are in the 0.3.0 source build.
+Version 0.3.0 adds three more local engines and a signed catalog of [model downloads](#models). If you use 0.2.1, choose **Catchwind → Check for App Updates…**.
 
 Quit any other copy of Catchwind. Open the ZIP, move **Catchwind** to **Applications** and open it there before granting permissions. You can also [build from source](#build-from-source).
 
@@ -263,7 +263,8 @@ The app makes these network requests, and no others:
 | Request | When | What is sent |
 | --- | --- | --- |
 | App updates from GitHub in the downloaded app | When you check for updates or allow automatic checks | Sparkle requests the signed update feed and, for an update, the ZIP. These requests contain no recordings or transcripts. |
-| Model download from `huggingface.co` (the URLs in `data/runtime-catalog.json`, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | One GET per pinned file. No recordings or transcripts are sent. |
+| Model download from `huggingface.co` (URLs in the bundled or signed catalog, which may redirect to Hugging Face storage) | When you pick a model, or choose Download and Test for a suggested one | One GET per pinned file. No recordings or transcripts are sent. |
+| Signed download list at `radar/catalog-v1.json` beside the scores, in builds with catalog updates | With each radar check, even when scores are unchanged | One GET for model descriptions and file checksums. No model selections or audio are sent. |
 | Radar refresh from `https://raw.githubusercontent.com/buddyh/catchwind/main/radar/v1.json` (`DRRadarURL` in Info.plist) | At launch, every 6 hours, on wake if overdue, 15 minutes after a failed check and when you choose Check Now | A plain GET. It sends `If-None-Match` with the saved ETag when it has a usable cached copy. If the request fails, the app keeps the saved or bundled copy. |
 
 As with any HTTPS request, the servers can see your IP address.
@@ -272,7 +273,7 @@ Building from source also fetches speech libraries and Swift dependencies from G
 
 Files the app keeps, under `~/Library/Application Support/Catchwind/`:
 downloaded and imported models and the model selection (`Models/`), the cached radar
-manifest, its ETag and the alert state (`Radar/`), your voice samples and
+manifest, its ETag, signed download list and alert state (`Radar/`), your voice samples and
 the sentences they read (`Voice/`, only after you record one), your vocabulary
 (`vocabulary.txt` and an empty lock file, once you add a word), a link to the app
 (`catchwind`, so an agent can find the `vocab` command), and the transcript history
@@ -288,7 +289,7 @@ Open **Leaderboard** to see ranked models for your Mac and language. Choose **Do
 
 **Models** also lets you download without switching, compare two installed models and switch back. If you start a dictation while a new package loads, Catchwind keeps the current model. Choose **Use** when you finish.
 
-The 0.2.1 download includes the five transcribe.cpp options. The full 0.3.0 source build adds six downloads across three more engines. No model weights are included in the app.
+Catchwind 0.3.0 includes four local engines and the 11 download choices below. A [signed catalog](#new-downloads-between-app-versions) adds more choices as they become available. Catchwind downloads only the models you choose.
 
 | Speech model | Local engine | Languages in catalog | Download |
 | --- | --- | --- | ---: |
@@ -308,9 +309,19 @@ Phonon requires macOS 15 or later. Its first setup can take a minute or two whil
 
 Open ASR measures the published models on English speech. Local file formats and decoding settings can change the results. For example, [AISpeech’s benchmark](https://huggingface.co/AISpeech/aispeech-ASR-1206-hf) uses beam search. Catchwind uses greedy decoding. Your recordings may give different results.
 
-The [catalog](data/runtime-catalog.json) pins the download revision, size and SHA-256 of every file. Incomplete or damaged downloads cannot become active. If a check fails, keep using your current model and retry. If a folder is in the way, **Models → Show in Finder** lets you inspect it.
+The [bundled catalog](data/runtime-catalog.json) pins the download revision, size and SHA-256 of every file. Incomplete or damaged downloads cannot become active. If a check fails, keep using your current model and retry. If a folder is in the way, **Models → Show in Finder** lets you inspect it.
 
 Cohere supports English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. The catalog compares the English results for Parakeet. For dictation, the app offers the languages the loaded model reports. See the [license notices](THIRD_PARTY_NOTICES.md) for publishers and terms.
+
+### New downloads between app versions
+
+**Leaderboard → Check Now** checks for reviewed additions to **Models**. If the check fails, the last verified list stays available. Only the list refreshes automatically. You choose when to download or switch models.
+
+The [signed additions](data/catalog-additions.json) include Odesa 1 Mini and Musci ASR Qwen 1019. Both use MLX with the publisher’s BF16 weights. Each needs a 4.09 GB download and at least 16 GB of memory. Catchwind offers both for English dictation.
+
+The list also includes an 850 MB Q8 GGUF for Qwen3 ASR 0.6B, tested in English with transcribe.cpp. The 713 MB MLX version remains available in full builds. Both use the same published score. Use **Compare** to measure local speed.
+
+An update can describe a compatible speech GGUF, a Phonon Core ML export, a supported Sherpa package or a checkpoint matching either [Qwen layout](Engines/CatchwindMLX/README.md). Sherpa also accepts reviewed English offline transducers with `encoder.onnx`, `decoder.onnx`, `joiner.onnx` and `tokens.txt`. The generic transducer expects 16 kHz audio, 80 feature bins and plain output. SpeedASR has its own punctuation rules. New decoders or unsupported tokenizer conventions still need an app update.
 
 ### Try a local GGUF
 
@@ -443,7 +454,11 @@ Each catalog entry has a `leaderboardId`, the Hugging Face repo in the row's
 model link. The importer joins on it. A matched row carries its pinned file or package
 (`runtime`). Other entries stay in the downloaded data for comparison and discovery. Catchwind lists only models this build can run for your selected language. Each model family appears once, even if the catalog has several file sizes. The catalog is reviewed by hand. The app verifies files against their pinned hashes.
 
-The app can pair a newly supported package with an older snapshot only when exactly one open row has the same ID and no conflicting runtime. Each suggested download must match an entry in the app’s bundled catalog exactly. An unsupported model needs a compatible file and a reviewed catalog update before Catchwind can offer it.
+A new download can use a score only when a unique open row matches its leaderboard ID and there is no conflicting runtime. If the row names a known bundled package that this Mac cannot run, another verified package can take its place. Scores alone never authorize downloads.
+
+The app verifies an Ed25519 signature over the exact payload of [the separate catalog](radar/catalog-v1.json) and checks package layouts, pinned revisions, hashes, license, hardware and engine versions. Additions are cumulative. A higher sequence must retain all earlier definitions. New revisions need distinct IDs and filenames. The catalog cannot install executable helpers. Existing local imports, downloads and selections survive a refresh.
+
+For a historical compatibility check, run `python3 -B scripts/radar/replay_compatibility.py`. It compares dated engine catalogs and model metadata without downloading weights. A match still needs a real transcription test. For the offline installation and rollback test, set `CATCHWIND_REPLAY_FILES` to a directory holding the original Cohere Transcribe 2 Nano and Qwen3 ASR 0.6B Q8 files under their catalog filenames and run `swift test --filter CatalogReplayTests`.
 
 ### How the scorer decides an upgrade
 
@@ -562,7 +577,7 @@ your Mac.
 - An alert that is already showing stays up across relaunches while it still
   qualifies, even inside the cooldown.
 
-The app checks at launch and every 6 hours. A plus sign on the menu bar icon means a suggestion is ready. Click the icon to see the model and open **Leaderboard**. Turn on **Also send macOS notifications** in that tab for a banner when a verified suggestion is ready. You can switch from the leaderboard at any time, including during the 48-hour wait. New file formats and models outside the bundled catalog may require a Catchwind update. Setting the `DICTATION_RADAR_DEMO=1` environment variable or
+The app checks at launch and every 6 hours. A plus sign on the menu bar icon means a suggestion is ready. Click the icon to see the model and open **Leaderboard**. Turn on **Also send macOS notifications** in that tab for a banner when a verified suggestion is ready. You can switch from the leaderboard at any time, including during the 48-hour wait. A new architecture may require a Catchwind update. Setting the `DICTATION_RADAR_DEMO=1` environment variable or
 the `RadarDemo` default skips the hold and cooldown so you can see an alert on
 day one.
 

@@ -26,22 +26,27 @@ enum ModelLocator {
         return VocabularyFile(url: supportDirectory.appendingPathComponent("vocabulary.txt"))
     }
 
-    /// The catalog shipped inside the app bundle. `DICTATION_RADAR_CATALOG`
-    /// overrides it; during `swift run` the repo copy is used.
     static func loadCatalog() -> RuntimeCatalog? {
+        guard let bundled = loadBundledCatalog() else { return nil }
+        return CatalogFeed.live.cached(for: bundled)?.applying(to: bundled) ?? bundled.availableOnThisMac()
+    }
+
+    /// Retain all package templates for validation before filtering for this Mac.
+    static func loadBundledCatalog() -> RuntimeCatalog? {
         var candidates: [URL] = []
-        if let override = ProcessInfo.processInfo.environment["DICTATION_RADAR_CATALOG"] {
+        if Bundle.main.bundleURL.pathExtension != "app",
+           let override = ProcessInfo.processInfo.environment["DICTATION_RADAR_CATALOG"] {
             candidates.append(URL(fileURLWithPath: override))
         }
         if let url = Bundle.main.url(forResource: "runtime-catalog", withExtension: "json") {
             candidates.append(url)
-        } else {
+        } else if Bundle.main.bundleURL.pathExtension != "app" {
             // Not running from an app bundle (`swift run`): use the repo copy.
             candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("data/runtime-catalog.json"))
         }
         for url in candidates {
             if let data = try? Data(contentsOf: url), let catalog = try? RuntimeCatalog.decode(data) {
-                return catalog.availableOnThisMac()
+                return catalog
             }
         }
         return nil

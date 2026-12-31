@@ -27,6 +27,7 @@ final class RadarService: NSObject {
     // A refresh can finish during a file transcription or a provisional model switch.
     // Keep the menu usable, but wait for a full evaluation before sending a banner.
     private var evaluatedForBanner = false
+    private var applyingCatalog = false
     var canSendBanner: Bool {
         evaluatedForBanner && !checking && !models.isBusy && lastRefreshOK && dataAge?.needsWarning == false
     }
@@ -128,8 +129,9 @@ final class RadarService: NSObject {
             ?? (try? Data(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("radar/v1.json")))
         manifest = ManifestSource.choose(bundled: bundled, fetched: try? Data(contentsOf: Self.cacheURL),
                                          retaining: manifest)
-        manifestEntries = manifest?.linkingPackages(from: models.catalog).models ?? []
-        scored = manifest?.addingVariants(from: models.catalog)
+        let definitions = ModelLocator.loadBundledCatalog()
+        manifestEntries = manifest?.linkingPackages(from: models.catalog, bundled: definitions).models ?? []
+        scored = manifest?.addingVariants(from: models.catalog, bundled: definitions)
         evaluate()
     }
 
@@ -145,6 +147,27 @@ final class RadarService: NSObject {
             reloadManifest()
         }
         guard let url = refreshURL else { lastRefreshOK = false; return }
+        async let additions = refreshCatalog(beside: url)
+        await refreshScores(from: url)
+        if let catalog = await additions {
+            // The synchronous model change callback still sees the previous scores.
+            // Let reloadManifest above evaluate once both inputs are current.
+            applyingCatalog = true
+            models.extendCatalog(catalog)
+            applyingCatalog = false
+        }
+    }
+
+    private func refreshCatalog(beside url: URL) async -> RuntimeCatalog? {
+        guard let bundled = ModelLocator.loadBundledCatalog() else { return nil }
+        do { return try await CatalogFeed.live.refresh(beside: url, bundled: bundled) }
+        catch {
+            NSLog("Catchwind retained the previous download catalog (%@)", String(describing: type(of: error)))
+            return nil
+        }
+    }
+
+    private func refreshScores(from url: URL) async {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         // Only ask for "not modified" when the cached copy is actually usable.
         let cache = try? Data(contentsOf: Self.cacheURL)
@@ -184,6 +207,7 @@ final class RadarService: NSObject {
     /// Re-run the scorer and pacer, e.g. after the active model changes.
     func evaluate() {
         evaluatedForBanner = false
+        guard !applyingCatalog else { return }
         // During a switch the selection is provisional and may roll back.
         // ModelManager calls onChange when it ends, which evaluates again.
         var policy = RadarPolicy(sizeLimit: settings.radarSizeLimit)
@@ -214,7 +238,7 @@ final class RadarService: NSObject {
         }
         let result = RadarScorer.evaluate(manifest: scored, activeRuntimeID: active.id,
                                           speeds: models.catalog.macSpeeds ?? .init(), policy: policy)
-        // Only suggest files this build's catalog knows exactly; others wait for an app update.
+        // Only suggest files present in the current verified catalog.
         let inCatalog = { (c: RadarCandidate) in self.models.catalog.model(id: c.model.id) == c.model }
         let runnable = result.upgrades.filter(inCatalog)
         // Dismissed models aren't held back by size alone.

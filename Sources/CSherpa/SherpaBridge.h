@@ -13,7 +13,7 @@ typedef __typeof__(&SherpaOnnxGetOfflineStreamResult) CWGetResult;
 typedef __typeof__(&SherpaOnnxDestroyOfflineRecognizerResult) CWDestroyResult;
 
 // All strings remain valid for the duration of create(), which copies them.
-static inline const SherpaOnnxOfflineRecognizer *CWCreateSpeedASR(
+static inline const SherpaOnnxOfflineRecognizer *CWCreateOfflineTransducer(
     CWCreateRecognizer create, const char *encoder, const char *decoder,
     const char *joiner, const char *tokens) {
     SherpaOnnxOfflineRecognizerConfig c = {0};
