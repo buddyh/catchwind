@@ -2,7 +2,7 @@
 
 Catchwind is a Mac dictation app that watches the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard) for better speech models. When a compatible model qualifies, you get a menu bar alert. Open the leaderboard to see what improved and switch there. Your next dictation uses the model you picked.
 
-Hold your dictation shortcut, speak, then release to paste. You can also transcribe a voice memo or a video. Speech recognition runs on your Mac. No account is required.
+Hold your hotkey, speak, then release to paste. You can also transcribe a voice memo or a video. Speech recognition runs on your Mac. No account is required.
 
 <img src=".github/images/leaderboard.png" width="760" alt="Catchwind recommends Cohere Transcribe 2 Nano over Parakeet. The Leaderboard tab shows English word error rates, file sizes and a Use button for installed models.">
 
@@ -10,7 +10,7 @@ This example uses two installed models and a simulated wait for the alert. Open 
 
 ## Install
 
-Requires an Apple silicon Mac running macOS 14 or later. The first model download needs an internet connection. The default model takes 528 MB.
+Requires an Apple silicon Mac running macOS 14 or later. You’ll need an internet connection to download a model. The download size depends on which model you choose.
 
 [Download Catchwind for Mac](https://github.com/buddyh/catchwind/releases/latest) · Choose the Catchwind ZIP under **Assets**.
 
@@ -20,10 +20,7 @@ Quit any other copy of Catchwind. Open the ZIP, move **Catchwind** to **Applicat
 
 The app includes a snapshot of the leaderboard. Live scores require the [data file](radar/v1.json) to be accessible at the configured address. If it is unavailable, the Leaderboard tab shows the last available results. You can still download compatible models and switch between them.
 
-Open **Leaderboard** and choose **Download and Use** next to Cohere Transcribe 2 Nano
-for a first run. Wait for **In use**. A different listed model or an
-[imported speech model](#try-a-local-gguf) works too. Downloaded models
-keep working offline.
+Open **Leaderboard** to compare models that work on your Mac. Check the word error rate and download size, then click **Download and Use** next to the model you want. Wait for **In use**. You can also [import a compatible speech model](#try-a-local-gguf). Downloaded models work offline.
 
 For files, you can go straight to **Today** and drop in a recording.
 For live dictation, open **Settings → Permissions** and grant Microphone
@@ -31,18 +28,17 @@ and Accessibility to the copy of Catchwind you plan to keep.
 In **Settings → General**, check **Dictation key**. Pick a preset or choose
 **Record Shortcut** to [set your own shortcut](#custom-shortcut).
 
-Click where you want the text to go. Hold your shortcut, say a sentence,
-then release to paste. If the text doesn’t appear, check **Settings → Permissions**.
+Click where you want the text to go. Hold your hotkey and speak. Release to paste. If the text doesn’t appear, check **Settings → Permissions**.
 With history on, you can also right-click the menu bar icon and choose
 **Copy Last Transcript**.
 
 ## Use
 
-- In **Hold to talk** mode, hold your dictation shortcut while you speak.
+- In **Hold to talk** mode, hold your hotkey while you speak.
   Release it to transcribe and paste. The lines at the bottom of the screen
   move with your voice.
 - Holds shorter than 0.25 seconds are ignored as accidental taps.
-- In the same mode, double-tap your shortcut for [hands-free dictation](#hands-free-dictation).
+- In the same mode, double-tap your hotkey for [hands-free dictation](#hands-free-dictation).
   Press it again to stop and paste.
 - If you prefer separate presses, choose **Press to start and stop** in
   **Settings → General**.
