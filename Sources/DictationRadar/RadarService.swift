@@ -27,6 +27,7 @@ final class RadarService: NSObject {
     // A refresh can finish during a file transcription or a provisional model switch.
     // Keep the menu usable, but wait for a full evaluation before sending a banner.
     private var evaluatedForBanner = false
+    private var applyingCatalog = false
     var canSendBanner: Bool {
         evaluatedForBanner && !checking && !models.isBusy && lastRefreshOK && dataAge?.needsWarning == false
     }
@@ -148,7 +149,13 @@ final class RadarService: NSObject {
         guard let url = refreshURL else { lastRefreshOK = false; return }
         async let additions = refreshCatalog(beside: url)
         await refreshScores(from: url)
-        if let catalog = await additions { models.extendCatalog(catalog) }
+        if let catalog = await additions {
+            // The synchronous model change callback still sees the previous scores.
+            // Let reloadManifest above evaluate once both inputs are current.
+            applyingCatalog = true
+            models.extendCatalog(catalog)
+            applyingCatalog = false
+        }
     }
 
     private func refreshCatalog(beside url: URL) async -> RuntimeCatalog? {
@@ -200,6 +207,7 @@ final class RadarService: NSObject {
     /// Re-run the scorer and pacer, e.g. after the active model changes.
     func evaluate() {
         evaluatedForBanner = false
+        guard !applyingCatalog else { return }
         // During a switch the selection is provisional and may roll back.
         // ModelManager calls onChange when it ends, which evaluates again.
         var policy = RadarPolicy(sizeLimit: settings.radarSizeLimit)
