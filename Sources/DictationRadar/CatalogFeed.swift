@@ -1,5 +1,6 @@
 import DictationCore
 import Foundation
+import os
 
 /// Updates catalog metadata only. An unavailable feed never blocks local dictation.
 struct CatalogFeed: Sendable {
@@ -10,22 +11,40 @@ struct CatalogFeed: Sendable {
     let cache: URL
     let publicKey: Data
 
-    func cached(for bundled: RuntimeCatalog) -> CatalogUpdate? {
+    // Copies of this feed share the last verified definitions. A missing or
+    // damaged cache must not remove models the running app already offers.
+    private let retained = OSAllocatedUnfairLock<CatalogUpdate?>(initialState: nil)
+
+    private func onDisk(for bundled: RuntimeCatalog) -> CatalogUpdate? {
         guard let data = try? Data(contentsOf: cache) else { return nil }
         return try? CatalogUpdate.verified(data, publicKey: publicKey, bundled: bundled)
     }
 
+    func cached(for bundled: RuntimeCatalog) -> CatalogUpdate? {
+        retained.withLock { current in
+            if let disk = onDisk(for: bundled), current.map({ disk.extends($0) }) ?? true {
+                current = disk
+            }
+            return current
+        }
+    }
+
     func accept(_ data: Data, bundled: RuntimeCatalog) throws -> RuntimeCatalog {
         let update = try CatalogUpdate.verified(data, publicKey: publicKey, bundled: bundled)
-        if let previous = cached(for: bundled) {
-            if previous.sequence == update.sequence, previous.models == update.models {
-                return previous.applying(to: bundled)
+        return try retained.withLock { current in
+            let disk = onDisk(for: bundled)
+            if let disk, current.map({ disk.extends($0) }) ?? true { current = disk }
+            for previous in [current, disk].compactMap({ $0 }) {
+                let identical = previous.sequence == update.sequence && previous.models == update.models
+                guard identical || update.extends(previous) else { throw ModelStoreError.invalidPackage }
             }
-            guard update.extends(previous) else { throw ModelStoreError.invalidPackage }
+            if disk?.sequence != update.sequence {
+                try FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: cache, options: .atomic)
+            }
+            current = update
+            return update.applying(to: bundled)
         }
-        try FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: cache, options: .atomic)
-        return update.applying(to: bundled)
     }
 
     /// Refresh independently even on a 304 for scores. Bound the transfer

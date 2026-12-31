@@ -136,6 +136,31 @@ private final class CatalogReplay: URLProtocol, @unchecked Sendable {
         #expect(feed.cached(for: heldOut) == nil)
     }
 
+    @Test func verifiedModelsSurviveCacheLossAndRejectStaleResponses() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var bundled = try catalog()
+        let mlx = try #require(bundled.model(id: "aispeech-asr-1206"))
+        bundled.models.removeAll { $0.id == mlx.id }
+        // Use a second compatible layout as the bundled template.
+        var template = mlx
+        template.id = "another-checkpoint"
+        template.file = "another-checkpoint.mlx"
+        bundled.models.append(template)
+        let current = try signed([mlx], sequence: 2)
+        let stale = try signed([], sequence: 1)
+        let live = feed
+        _ = try live.accept(current, bundled: bundled)
+        let reader = live
+        try FileManager.default.removeItem(at: live.cache)
+        #expect(reader.cached(for: bundled)?.models == [mlx])
+        #expect(throws: ModelStoreError.invalidPackage) { try live.accept(stale, bundled: bundled) }
+        #expect(!FileManager.default.fileExists(atPath: live.cache.path))
+        try Data("broken".utf8).write(to: live.cache)
+        #expect(reader.cached(for: bundled)?.sequence == 2)
+        _ = try live.accept(current, bundled: bundled)
+        #expect(feed.cached(for: bundled)?.models == [mlx])
+    }
+
     @Test func signedRecordsCannotReplaceFilesOrAddUnrecognizedLayouts() throws {
         let bundled = try catalog()
         var good = bundled.models[0]
