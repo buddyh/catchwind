@@ -69,7 +69,7 @@ private final class CatalogReplay: URLProtocol, @unchecked Sendable {
         #expect(change.applying(to: bundled) == manager.catalog)
         manager.extendCatalog(before)
         #expect(manager.catalog == refreshed)
-        var board = try RadarManifest.decode(Data(contentsOf: root.appendingPathComponent("radar/v1.json")))
+        var board = try RadarManifest.decode(Data(contentsOf: root.appendingPathComponent("Tests/DictationCoreTests/Fixtures/radar-v1.json")))
         let linked = board.linkingPackages(from: refreshed, bundled: bundled)
         for id in ["odesa-1-mini", "musci-asr-qwen-1019"] {
             let package = try #require(change.models.first { $0.id == id })
@@ -102,7 +102,7 @@ private final class CatalogReplay: URLProtocol, @unchecked Sendable {
 
     @Test func aLanguageCanUseAnAlternatePackageOnTheSameScoreRow() throws {
         var bundled = try catalog()
-        let board = try RadarManifest.decode(Data(contentsOf: root.appendingPathComponent("radar/v1.json")))
+        let board = try RadarManifest.decode(Data(contentsOf: root.appendingPathComponent("Tests/DictationCoreTests/Fixtures/radar-v1.json")))
         let row = try #require(board.entry(runtimeID: "cohere-transcribe-2.0-nano"))
         var alternate = try #require(row.runtime)
         alternate.id = "alternate"
