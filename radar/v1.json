@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "generatedAt": "2027-01-01T15:50:56Z",
-  "checkedAt": "2027-01-01T15:50:56Z",
+  "checkedAt": "2027-01-02T14:30:09Z",
   "source": {
     "name": "Open ASR Leaderboard",
     "space": "hf-audio/open_asr_leaderboard",
